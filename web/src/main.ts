@@ -9,6 +9,7 @@ import { PostFxPipeline } from './render/postFx';
 import { createNameTagSprite } from './render/toonMaterials';
 import { buildTerrainAndCity, createElevationSampler } from './world/terrainAndCity';
 import { buildCampus } from './world/campusBuilder';
+import { buildStreetAndCommunity } from './world/streetAndCommunityBuilder';
 import { buildStylizedGrass } from './world/stylizedGrass';
 import { PlayerController } from './player/controller';
 import { buildNpcsAndMemories } from './interaction/npcsAndMemories';
@@ -42,20 +43,22 @@ async function boot() {
 
   try {
     const chunkMgr = new ChunkManager();
-    const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes] = await Promise.all([
+    const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes, detailRes] = await Promise.all([
       chunkMgr.loadChunk('0_0'),
       fetch('/api/parcel/benxi_ergao_taizicheng'),
       fetch('/api/memories'),
       fetch('/data-assets/satellite/taizicheng_z18_meta.json').catch(() => null),
       fetch('/api/gis/macro').catch(() => null),
       fetch('/api/inbox/gps-pins').catch(() => null),
+      fetch('/api/gis/details').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 V3.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 V5.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     const memories: MemoryItem[] = memRes.ok ? ((await memRes.json()).memories || []) : [];
     const satMeta: SatelliteMeta | null = satRes && satRes.ok ? await satRes.json() : null;
     const macroData: any = macroRes && macroRes.ok ? await macroRes.json() : null;
     const gpsPins: GpsPhotoPin[] = gpsRes && gpsRes.ok ? ((await gpsRes.json()).pins || []) : [];
+    const gisDetails: any = detailRes && detailRes.ok ? await detailRes.json() : null;
 
     loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
 
@@ -78,8 +81,9 @@ async function boot() {
     const sky = new SkySystem(scene);
     const getHeight = createElevationSampler(chunk);
 
-    const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData);
     const campus = buildCampus(scene, parcel);
+    const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData, campus.physics);
+    buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
     const bball = new BasketballGame(scene, campus.hoopWorldPositions);
 
@@ -324,7 +328,7 @@ async function boot() {
       else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);
       else if (name === 'corridor_pubg') setLocalView(79.5, 61.8, 1.9, 109.0, 61.8, 1.6, false, 15.5);
       else if (name === 'b1_art_center') setLocalView(15.0, 40.0, -1.9, 52.0, 38.0, -2.5, false, 15.5);
-      else if (name === 'b2_canteen') setLocalView(16.0, 91.0, -5.8, 62.0, 91.0, -6.3, false, 15.5);
+      else if (name === 'b2_canteen') setLocalView(16.0, 91.0, -5.95, 60.0, 91.0, -6.25, false, 15.5);
       else if (name === 'character_closeup') {
         const cp = localToWorld(41.5, 60.5, parcel.frame);
         const lp = localToWorld(44.0, 58.0, parcel.frame);
@@ -337,6 +341,8 @@ async function boot() {
         postFx.render();
       } else if (name === 'aerial_campus') setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
       else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
+      else if (name === 'underground_entrances') setLocalView(38, 128, 48, 22, 58, -1.0, false, 14.8);
+      else if (name === 'street_community') setLocalView(132.5, 124, 5.2, 168, 94, 4.0, false, 16.0);
       else {
         debugCamOverride = null;
         player.avatar.visible = !player.isAerial;
@@ -357,8 +363,66 @@ async function boot() {
     (window as any).__BENXI_DEBUG__ = {
       ready: true,
       errors: runtimeErrors,
-      presets: ['photo_day', 'photo_rain', 'class13_front', 'class13_back', 'corridor_pubg', 'b1_art_center', 'b2_canteen', 'character_closeup'],
+      presets: [
+        'photo_day',
+        'photo_rain',
+        'class13_front',
+        'class13_back',
+        'corridor_pubg',
+        'b1_art_center',
+        'b2_canteen',
+        'underground_entrances',
+        'street_community',
+        'character_closeup',
+      ],
       setPreset,
+      testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {
+        if (!Array.isArray(waypoints) || waypoints.length < 2) {
+          return { ok: false, blockedSteps: 0, error: '需要至少 2 个路径点' };
+        }
+        let curU = waypoints[0].u;
+        let curV = waypoints[0].v;
+        let curY = waypoints[0].y ?? 0.16;
+        let minY = curY;
+        let maxY = curY;
+        let blockedSteps = 0;
+        let firstBlock: { u: number; v: number; y: number; segment: number } | null = null;
+        const stepSize = 0.35;
+
+        for (let s = 1; s < waypoints.length; s++) {
+          const tgt = waypoints[s];
+          const dist = Math.hypot(tgt.u - curU, tgt.v - curV);
+          const steps = Math.max(1, Math.ceil(dist / stepSize));
+          const du = (tgt.u - curU) / steps;
+          const dv = (tgt.v - curV) / steps;
+          for (let i = 0; i < steps; i++) {
+            const nu = curU + du;
+            const nv = curV + dv;
+            const wp = localToWorld(nu, nv, parcel.frame);
+            const terrainY = Math.max(0.16, getHeight(wp.x, wp.z));
+            const nextY = campus.physics.resolveSurfaceHeight(nu, nv, curY, terrainY);
+            if (campus.physics.isBlocked(nu, nv, nextY)) {
+              blockedSteps++;
+              if (!firstBlock) {
+                firstBlock = { u: Number(nu.toFixed(2)), v: Number(nv.toFixed(2)), y: Number(nextY.toFixed(2)), segment: s };
+              }
+            }
+            curU = nu;
+            curV = nv;
+            curY = nextY;
+            if (curY < minY) minY = curY;
+            if (curY > maxY) maxY = curY;
+          }
+        }
+        return {
+          ok: blockedSteps === 0,
+          blockedSteps,
+          minY: Number(minY.toFixed(2)),
+          maxY: Number(maxY.toFixed(2)),
+          endPos: { u: Number(curU.toFixed(2)), v: Number(curV.toFixed(2)), y: Number(curY.toFixed(2)) },
+          firstBlock,
+        };
+      },
       setHudVisible: (visible: boolean) => {
         ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt'].forEach((id) => {
           const el = document.getElementById(id);

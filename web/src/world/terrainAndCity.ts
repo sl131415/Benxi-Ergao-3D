@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { ChunkData, ParcelData, SatelliteMeta } from '../types';
-import { toonMat, createNameTagSprite, createSignTexture, createTaizichengTowerFacadeTexture } from '../render/toonMaterials';
 import { localToWorld } from '../types';
+import { toonMat, createNameTagSprite, createTaizichengTowerFacadeTexture } from '../render/toonMaterials';
+import type { WalkPhysics } from '../player/walkPhysics';
+import { UNDERGROUND_ENTRANCES } from './undergroundBuilder';
 
 export function createElevationSampler(chunk: ChunkData) {
   const { size, bbox, baseElevationM, values } = chunk.elevation;
@@ -27,9 +29,9 @@ export function createElevationSampler(chunk: ChunkData) {
     const h1 = values[r1][c0] * (1 - fx) + values[r1][c1] * fx;
     const rawRel = (h0 * (1 - fz) + h1 * fz) - baseElevationM;
 
-    // Keep campus + surrounding Taizicheng apartment block flat so 22 towers & ortho map align cleanly
+    // Keep campus + surrounding Taizicheng apartment block flat so 22 towers & streets align cleanly
     const dist = Math.hypot(worldX - cb.centerX, worldZ - cb.centerZ);
-    const blend = Math.min(1, Math.max(0, (dist - 230) / 160));
+    const blend = Math.min(1, Math.max(0, (dist - 260) / 160));
     const smooth = blend * blend * (3 - 2 * blend);
     return rawRel * smooth;
   };
@@ -83,6 +85,47 @@ function addRibbon(
   group.add(mesh);
 }
 
+/**
+ * Generates a grayscale alphaMap for a horizontal plane rotated by rotation.x = -PI/2.
+ * UV (0,1) -> Canvas (0,0) -> (minX, minZ) north-west corner.
+ * UV (1,0) -> Canvas (W,H) -> (maxX, maxZ) south-east corner.
+ */
+function createWorldHoleAlphaMap(
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  holeQuadsWorld: Array<Array<{ x: number; z: number }>>,
+  size = 1024
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.fillStyle = '#000000';
+  const spanX = Math.max(0.001, maxX - minX);
+  const spanZ = Math.max(0.001, maxZ - minZ);
+  for (const quad of holeQuadsWorld) {
+    ctx.beginPath();
+    quad.forEach((p, idx) => {
+      const px = ((p.x - minX) / spanX) * size;
+      const py = ((p.z - minZ) / spanZ) * size;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export interface CityBuildResult {
   group: THREE.Group;
   satellitePlane?: THREE.Mesh;
@@ -97,14 +140,24 @@ export function buildTerrainAndCity(
   parcel: ParcelData,
   getHeight: (x: number, z: number) => number,
   satMeta?: SatelliteMeta | null,
-  macroData?: any
+  macroData?: any,
+  physics?: WalkPhysics
 ): CityBuildResult {
   const group = new THREE.Group();
   group.name = 'benxi_city_layer';
   const nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void> = [];
   const beaconLights: THREE.Mesh[] = [];
 
-  // 1. Real-elevation base terrain mesh (1800m x 1800m)
+  // Precompute world quads for the two underground stairwell cutouts
+  const holeRects = [UNDERGROUND_ENTRANCES.canteen, UNDERGROUND_ENTRANCES.art];
+  const holeQuadsWorld = holeRects.map((h) => [
+    localToWorld(h.minU, h.minV, parcel.frame),
+    localToWorld(h.maxU, h.minV, parcel.frame),
+    localToWorld(h.maxU, h.maxV, parcel.frame),
+    localToWorld(h.minU, h.maxV, parcel.frame),
+  ]);
+
+  // 1. Real-elevation base terrain mesh (1800m x 1800m) with stairwell cutouts
   const terrainGeo = new THREE.PlaneGeometry(1800, 1800, 100, 100);
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position as THREE.BufferAttribute;
@@ -125,11 +178,15 @@ export function buildTerrainAndCity(
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
-  const terrain = new THREE.Mesh(terrainGeo, toonMat('#ffffff', { vertexColors: true }));
+  const terrainAlpha = createWorldHoleAlphaMap(-900, 900, -900, 900, holeQuadsWorld, 1024);
+  const terrain = new THREE.Mesh(
+    terrainGeo,
+    toonMat('#ffffff', { vertexColors: true, alphaMap: terrainAlpha, alphaTest: 0.5 })
+  );
   terrain.receiveShadow = true;
   group.add(terrain);
 
-  // 2. Georeferenced Esri Z18 ortho satellite ground layer (toggleable!)
+  // 2. Georeferenced Esri Z18 ortho satellite ground layer with exact stairwell cutouts
   let satellitePlane: THREE.Mesh | undefined;
   if (satMeta) {
     const loader = new THREE.TextureLoader();
@@ -137,7 +194,13 @@ export function buildTerrainAndCity(
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     const b = satMeta.boundsENU;
-    const satMat = new THREE.MeshBasicMaterial({ map: tex, color: '#e5e7eb' });
+    const satAlpha = createWorldHoleAlphaMap(b.minX, b.maxX, b.minZ, b.maxZ, holeQuadsWorld, 1024);
+    const satMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: '#e5e7eb',
+      alphaMap: satAlpha,
+      alphaTest: 0.5,
+    });
     satellitePlane = new THREE.Mesh(new THREE.PlaneGeometry(b.widthM, b.depthM), satMat);
     satellitePlane.rotation.x = -Math.PI / 2;
     satellitePlane.position.set(b.centerX, 0.06, b.centerZ);
@@ -162,7 +225,7 @@ export function buildTerrainAndCity(
     group.add(cone);
   }
 
-  // 4. OSM Roads + Shendan Railway + Waterways (hidden gently when satellite ortho is active, shown in anime map mode)
+  // 4. OSM Roads + Shendan Railway + Waterways (shown in anime map mode)
   const roadGroup = new THREE.Group();
   const roadMainMat = toonMat('#475569', { side: THREE.DoubleSide });
   const roadSecMat = toonMat('#526072', { side: THREE.DoubleSide });
@@ -183,7 +246,7 @@ export function buildTerrainAndCity(
   roadGroup.visible = !satMeta;
   group.add(roadGroup);
 
-  // 5. Real Campus Ground Pad + Perimeter Fence around OSM way/692268405
+  // 5. Real Campus Ground Pad with true geometric holes for both underground stairwells!
   const cbPts = chunk.campusBoundary.points;
   const shape = new THREE.Shape();
   cbPts.forEach((p, idx) => {
@@ -191,6 +254,17 @@ export function buildTerrainAndCity(
     else shape.lineTo(p.x, -p.z);
   });
   shape.closePath();
+
+  for (const quad of holeQuadsWorld) {
+    const hole = new THREE.Path();
+    quad.forEach((p, idx) => {
+      if (idx === 0) hole.moveTo(p.x, -p.z);
+      else hole.lineTo(p.x, -p.z);
+    });
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+
   const campusFloorGeo = new THREE.ShapeGeometry(shape);
   campusFloorGeo.rotateX(-Math.PI / 2);
   const campusFloorMat = new THREE.MeshStandardMaterial({ color: '#c7cbc2', roughness: 0.85, metalness: 0.05 });
@@ -205,8 +279,11 @@ export function buildTerrainAndCity(
     campusFloorMat.metalness = isRainy ? 0.35 : 0.05;
   });
 
-  // Perimeter iron fence leaving clean opening at southeast main gate
+  // Perimeter iron fence leaving clean openings at BOTH South Main Gate & East Street Gate!
   const gateWorld = localToWorld(parcel.gate.u, parcel.gate.v, parcel.frame);
+  const eastGateWorld = parcel.eastGate
+    ? localToWorld(parcel.eastGate.u, parcel.eastGate.v, parcel.frame)
+    : null;
   const wallBaseMat = toonMat('#d9d4c9');
   const wallPillarMat = toonMat('#63382e');
   const railBarMat = toonMat('#1e293b');
@@ -221,7 +298,8 @@ export function buildTerrainAndCity(
       const t1 = (s + 1) / steps;
       const mx = a.x + (b.x - a.x) * ((t0 + t1) / 2);
       const mz = a.z + (b.z - a.z) * ((t0 + t1) / 2);
-      if (Math.hypot(mx - gateWorld.x, mz - gateWorld.z) < 10) continue;
+      if (Math.hypot(mx - gateWorld.x, mz - gateWorld.z) < 9.5) continue;
+      if (eastGateWorld && Math.hypot(mx - eastGateWorld.x, mz - eastGateWorld.z) < 7.5) continue;
 
       const x0 = a.x + (b.x - a.x) * t0;
       const z0 = a.z + (b.z - a.z) * t0;
@@ -246,7 +324,7 @@ export function buildTerrainAndCity(
     }
   }
 
-  // 6. Iconic Surrounding Fuhong Taizicheng High-Rise Towers + Commercial Strip (aligned to campus rotation!)
+  // 6. Iconic Surrounding Fuhong Taizicheng High-Rise Towers (commercial strip moved to streetAndCommunityBuilder!)
   const cityRotGroup = new THREE.Group();
   cityRotGroup.position.set(parcel.frame.originX, 0, parcel.frame.originZ);
   cityRotGroup.rotation.y = parcel.frame.rotationY;
@@ -281,7 +359,6 @@ export function buildTerrainAndCity(
     body.receiveShadow = true;
     towerG.add(body);
 
-    // Classic stepped orange crown
     const crown = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.8, 3.2, t.d + 0.8), darkRoofTrim);
     crown.position.y = h + 1.6;
     towerG.add(crown);
@@ -290,53 +367,28 @@ export function buildTerrainAndCity(
     topCap.position.y = h + 5.1;
     towerG.add(topCap);
 
-    // Signature European conical corner spire seen in IMG_6183 & IMG_6185!
     if (t.hasSpire) {
       const spire = new THREE.Mesh(new THREE.ConeGeometry(2.6, 8.8, 6), orangeRoofMat);
       spire.position.set(t.w * 0.34, h + 7.2, -t.d * 0.25);
       towerG.add(spire);
     }
 
-    // Flashing red aviation beacon on roof
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), beaconMat.clone());
     beacon.position.set(-t.w * 0.22, h + 7.5, 0);
     towerG.add(beacon);
     beaconLights.push(beacon);
 
     cityRotGroup.add(towerG);
+
+    // Register solid footprint collider so players walk around towers instead of through them
+    if (physics) {
+      physics.addBoxCollider(t.u, t.v, t.w, t.d, 0, h, '太子城高层');
+    }
   }
-
-  // Opposite-road red-roofed commercial strip + "狮子托管" sign easter egg (IMG_6188!)
-  const cs = parcel.commercialStrip;
-  const csH = cs.floors * 3.8;
-  const csBody = new THREE.Mesh(
-    new THREE.BoxGeometry(cs.width, csH, cs.length),
-    toonMat('#e8dfd1')
-  );
-  csBody.position.set(cs.u, csH / 2, cs.v);
-  csBody.receiveShadow = true;
-  cityRotGroup.add(csBody);
-
-  const csRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(cs.width + 1.4, 2.2, cs.length + 1.2),
-    orangeRoofMat
-  );
-  csRoof.position.set(cs.u, csH + 1.1, cs.v);
-  cityRotGroup.add(csRoof);
-
-  // "狮子托管" lit storefront billboard facing the school across the road
-  const shopTex = createSignTexture('狮子托管', '太子城便民商业街', '#facc15', '#1e3a8a', '#0ea5e9');
-  const shopBoard = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 3.2),
-    new THREE.MeshBasicMaterial({ map: shopTex })
-  );
-  shopBoard.rotation.y = -Math.PI / 2;
-  shopBoard.position.set(cs.u - cs.width / 2 - 0.12, 3.8, cs.v + 18);
-  cityRotGroup.add(shopBoard);
 
   group.add(cityRotGroup);
 
-  // 7. Macro Open-World Benxi (Mingshan + Pingshan 6km x 5.5km) skyline, Taizi River & landmark beacons!
+  // 7. Macro Open-World Benxi (Mingshan + Pingshan 6km x 5.5km) skyline, Taizi River & landmark beacons
   if (macroData && Array.isArray(macroData.landmarks)) {
     const farRoadMat = toonMat('#475569', { side: THREE.DoubleSide });
     const farWaterMat = toonMat('#0ea5e9', { side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
@@ -346,7 +398,6 @@ export function buildTerrainAndCity(
     for (const w of macroData.waterways || []) {
       if (w.points?.length >= 2) addRibbon(group, w.points, 65, 0.04, farWaterMat, () => -0.6, 3400);
     }
-    // Render real OSM macro buildings far outside the Taizicheng core
     const farBldgMat = toonMat('#94a3b8');
     for (const b of macroData.buildings || []) {
       const p0 = b.points?.[0];
@@ -360,7 +411,6 @@ export function buildTerrainAndCity(
       m.position.set(cx, bh / 2, cz);
       group.add(m);
     }
-    // Glowing landmark sky-beacons (Genshin-like Teleport Waypoint beams across Benxi!)
     for (const lm of macroData.landmarks) {
       if (lm.id === 'taizicheng_campus') continue;
       const beam = new THREE.Mesh(

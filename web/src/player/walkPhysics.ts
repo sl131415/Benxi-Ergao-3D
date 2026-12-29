@@ -114,7 +114,7 @@ export class WalkPhysics {
     }
 
     // Outside ground holes & above underground ceiling, terrain/ground supports the player
-    const allowGround = currentY > -1.0 && !this.isInGroundHole(u, v);
+    const allowGround = currentY > -1.2 && !this.isInGroundHole(u, v);
     if (allowGround && terrainGroundY <= maxStep && terrainGroundY > best) {
       best = terrainGroundY;
     }
@@ -127,10 +127,18 @@ export class WalkPhysics {
   }
 }
 
-export function getFloorBadgeLabel(y: number): string {
+export function getFloorBadgeLabel(y: number, localU?: number, localV?: number): string {
   if (y < -6.0) return 'B2 地下食堂';
   if (y < -1.8) return 'B1 艺术中心';
-  if (y < 2.2) return '1F 地面操场';
+  if (y < 2.2) {
+    if (localU !== undefined && localV !== undefined) {
+      if (localU >= 153 && localU <= 176 && localV >= -25 && localV <= 145) return '校外商业街';
+      if (localU > 176 || localU < -8 || localV > 158 || localV < -8) return '富虹太子城社区';
+      if (localU > 126 || localV > 141 || localU < 0 || localV < 0) return '太子城街道';
+      if (localU >= 74) return '1F 教学楼';
+    }
+    return '1F 地面操场';
+  }
   if (y < 6.0) return '2F 教学楼';
   if (y < 9.8) return '3F 教学楼';
   if (y < 13.6) return '4F 教学楼';

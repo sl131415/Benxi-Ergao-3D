@@ -97,6 +97,8 @@ export interface NpcSpec {
   role: string;
   u: number;
   v: number;
+  y?: number;
+  isFemale?: boolean;
   shirtColor: string;
   pantsColor: string;
   hairColor: string;
@@ -130,6 +132,13 @@ export interface ParcelData {
     v: number;
     width: number;
     depth: number;
+    signText: string;
+    subText: string;
+  };
+  eastGate?: {
+    u: number;
+    v: number;
+    width: number;
     signText: string;
     subText: string;
   };

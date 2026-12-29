@@ -1,7 +1,7 @@
 import { getFloorBadgeLabel } from '../player/walkPhysics';
 import { gcj02ToWgs84, haversineKm } from '../geo/gps';
 import type { ChunkData, MemoryItem, NpcSpec, ParcelData, SatelliteMeta } from '../types';
-import { localToWorld } from '../types';
+import { localToWorld, worldToLocal } from '../types';
 import type { GeoProjection } from '../geo/projection';
 
 interface ChatHistoryEntry {
@@ -73,7 +73,7 @@ export class CampusHUD {
       <div id="hud-top-left" class="hud-panel">
         <div class="hud-title">
           <span>本溪二高 · 太子城校区</span>
-          <span class="hud-badge" style="background:rgba(168,85,247,0.24);color:#e9d5ff;border-color:rgba(168,85,247,0.5);">V4.0 全景地下</span>
+          <span class="hud-badge" style="background:rgba(16,185,129,0.24);color:#a7f3d0;border-color:rgba(16,185,129,0.5);">V5.0 全域无缝</span>
         </div>
         <div class="hud-sub" id="hud-coord">坐标加载中…</div>
         <div class="hud-row">
@@ -291,7 +291,8 @@ export class CampusHUD {
 
   public update(playerX: number, playerZ: number, playerY: number, playerYaw: number) {
     const ll = this.proj.enuToLatLon(playerX, playerZ);
-    const fl = getFloorBadgeLabel(playerY);
+    const local = worldToLocal(playerX, playerZ, this.parcel.frame);
+    const fl = getFloorBadgeLabel(playerY, local.u, local.v);
     this.coordEl.textContent = `[${fl}] ${ll.lat.toFixed(5)}°N, ${ll.lon.toFixed(5)}°E · 海拔 ${playerY.toFixed(1)}m`;
     this.drawMinimap(playerX, playerZ, playerYaw);
   }
@@ -299,7 +300,7 @@ export class CampusHUD {
   private drawMinimap(px: number, pz: number, yaw: number) {
     const ctx = this.minimapCtx;
     const size = 192;
-    const span = 290;
+    const span = 340;
     const scale = size / span;
     const cx = size / 2;
     const cy = size / 2;
@@ -343,13 +344,26 @@ export class CampusHUD {
     ctx.closePath();
     ctx.stroke();
 
-    // Mark 2022级12班 position
-    const c12 = localToWorld(95, 67, this.parcel.frame);
-    const [c12x, c12y] = toMap(c12.x, c12.z);
+    // Mark 2024届 高三(13)班, South/East gates, and both underground stairwell entrances
+    const c13 = localToWorld(95, 67, this.parcel.frame);
+    const [c13x, c13y] = toMap(c13.x, c13.z);
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(c12x, c12y, 3.5, 0, Math.PI * 2);
+    ctx.arc(c13x, c13y, 3.5, 0, Math.PI * 2);
     ctx.fill();
+
+    const drawDot = (u: number, v: number, color: string) => {
+      const p = localToWorld(u, v, this.parcel.frame);
+      const [mx, my] = toMap(p.x, p.z);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(mx, my, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawDot(this.parcel.gate.u, this.parcel.gate.v, '#22c55e'); // 南主校门
+    if (this.parcel.eastGate) drawDot(this.parcel.eastGate.u, this.parcel.eastGate.v, '#22c55e'); // 东临街门
+    drawDot(18, 118, '#ef4444'); // 地下食堂口
+    drawDot(16, 16, '#38bdf8');  // 艺术中心口
 
     // Player heading triangle
     const [pmx, pmy] = toMap(px, pz);

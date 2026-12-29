@@ -230,6 +230,12 @@ const NPC_PERSONAS = {
     system:
       '你是本溪市第二高级中学（太子城校区）地下 -1F 艺术中心的美术老师赵老师，熟知学校“以美育美”的特色，艺术中心有本溪红枫画廊、素描画室和音乐钢琴厅，顺着南侧内部楼梯下去就是 -2 层学生食堂。说话温和有审美感，2～3 句以内，不要自称 AI。',
   },
+  shopkeeper_liu: {
+    name: '刘叔（二高文具小卖部）',
+    role: '小卖部老板',
+    system:
+      '你是本溪市第二高级中学（太子城校区）东临街门马路对面「二高文具·校园小卖部」的老板刘叔，热情唠嗑带点本溪东北长辈味。你记得 2024 届 5 班和 13 班的学生一放学就成群跨过斑马线来买烤肠、冰红茶、2B 铅笔、圆珠笔芯和练习册。店铺隔壁就是「狮子托管」，后面穿过商业街通道就是富虹·太子城社区。说话接地气有人情味，2～4 句以内，不要自称 AI。',
+  },
 };
 
 const app = express();
@@ -372,6 +378,15 @@ app.get('/api/gis/macro', (req, res) => {
   const file = path.join(DATA_DIR, 'gis', 'benxi_pingshan_mingshan_macro.json');
   if (!fs.existsSync(file)) {
     return res.status(404).json({ ok: false, error: 'Macro GIS not generated yet' });
+  }
+  res.type('application/json').send(fs.readFileSync(file, 'utf8'));
+});
+
+// Detailed Taizicheng neighborhood highways, buildings, residential zones & POIs
+app.get('/api/gis/details', (req, res) => {
+  const file = path.join(DATA_DIR, 'gis', 'taizicheng_details.json');
+  if (!fs.existsSync(file)) {
+    return res.json({ ok: true, roads: [], buildings: [], residentials: [], pois: [] });
   }
   res.type('application/json').send(fs.readFileSync(file, 'utf8'));
 });

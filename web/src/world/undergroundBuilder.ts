@@ -2,6 +2,15 @@ import * as THREE from 'three';
 import { createNameTagSprite, createSignTexture, toonMat } from '../render/toonMaterials';
 import type { WalkPhysics } from '../player/walkPhysics';
 
+/**
+ * Exact surface stairwell footprints in campus-local (u, v) coordinates.
+ * Shared across ground/track/satellite cutouts so the player sees straight down the steps!
+ */
+export const UNDERGROUND_ENTRANCES = {
+  canteen: { minU: 14.0, maxU: 22.0, minV: 112.0, maxV: 122.0 },
+  art: { minU: 12.0, maxU: 20.0, minV: 10.0, maxV: 22.0 },
+} as const;
+
 function createArtPaintingTexture(idx: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 320;
@@ -18,7 +27,6 @@ function createArtPaintingTexture(idx: number): THREE.CanvasTexture {
   ];
   const [bg, accent, title] = themes[idx % themes.length];
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 320);
-  // Stylized brush strokes
   ctx.fillStyle = accent;
   ctx.globalAlpha = 0.78;
   if (idx < 6) {
@@ -59,6 +67,28 @@ function createMenuSignTexture(num: string, name: string, price: string, bg: str
   return tex;
 }
 
+function createTileFloorTexture(base: string, line: string, tiles = 8): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+  const step = 512 / tiles;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= tiles; i++) {
+    const p = i * step;
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(512, p); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 5);
+  return tex;
+}
+
 function addWall(
   g: THREE.Group,
   physics: WalkPhysics,
@@ -91,7 +121,8 @@ function buildVisualSteps(
   yStart: number,
   yEnd: number,
   steps: number,
-  mat: THREE.Material
+  mat: THREE.Material,
+  stripMat?: THREE.Material
 ) {
   const len = axis === 'u' ? maxU - minU : maxV - minV;
   const width = axis === 'u' ? maxV - minV : maxU - minU;
@@ -100,21 +131,46 @@ function buildVisualSteps(
     const t = (i + 0.5) / steps;
     const y = yStart + (yEnd - yStart) * t;
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(axis === 'u' ? stepRun + 0.04 : width, 0.24, axis === 'u' ? width : stepRun + 0.04),
+      new THREE.BoxGeometry(axis === 'u' ? stepRun + 0.06 : width, 0.28, axis === 'u' ? width : stepRun + 0.06),
       mat
     );
-    if (axis === 'u') mesh.position.set(minU + stepRun * (i + 0.5), y - 0.12, (minV + maxV) / 2);
-    else mesh.position.set((minU + maxU) / 2, y - 0.12, minV + stepRun * (i + 0.5));
+    if (axis === 'u') mesh.position.set(minU + stepRun * (i + 0.5), y - 0.14, (minV + maxV) / 2);
+    else mesh.position.set((minU + maxU) / 2, y - 0.14, minV + stepRun * (i + 0.5));
     mesh.receiveShadow = true;
     g.add(mesh);
+    if (stripMat && i % 2 === 0) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(axis === 'u' ? 0.08 : width - 0.3, 0.03, axis === 'u' ? width - 0.3 : 0.08),
+        stripMat
+      );
+      strip.position.set(mesh.position.x, y + 0.01, mesh.position.z);
+      g.add(strip);
+    }
+  }
+}
+
+function addSurfaceGuardRail(g: THREE.Group, x: number, zCenter: number, length: number, color: string) {
+  const railMat = toonMat(color);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, length), railMat);
+  top.position.set(x, 1.18, zCenter);
+  g.add(top);
+  const mid = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, length), railMat);
+  mid.position.set(x, 0.68, zCenter);
+  g.add(mid);
+  const posts = Math.max(2, Math.floor(length / 3) + 1);
+  for (let i = 0; i < posts; i++) {
+    const pz = zCenter - length / 2 + (length * i) / (posts - 1);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.18, 0.12), railMat);
+    post.position.set(x, 0.59, pz);
+    g.add(post);
   }
 }
 
 /**
  * Connected Underground Campus World under the Taizicheng Sports Field:
- * - Left surface entrance (u=14..22, v=104..120) -> B2 Student Canteen (y = -8.0m)
- * - Upper-right surface entrance (u=7..15, v=14..30) -> B1 Art Center (y = -4.0m)
- * - Grand internal underground staircase connecting B1 Art Center (-4.0m) <-> B2 Canteen (-8.0m)!
+ * - Left surface entrance (u=14..22, v=112..124, open from south v=124) -> B2 Student Canteen (y = -8.0m)
+ * - Upper-right surface entrance (u=12..20, v=10..22, open from north v=10) -> B1 Art Center (y = -4.0m)
+ * - Grand internal underground staircase (u=32..42, v=58..70) connecting B1 Art Center (-4.0m) <-> B2 Canteen (-8.0m)!
  */
 export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhysics) {
   const g = new THREE.Group();
@@ -125,83 +181,107 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   const WALL_H = 3.85;
 
   const artWallMat = toonMat('#f2ede1');
-  const artFloorMat = toonMat('#b8926a');
+  const artFloorMat = toonMat('#ffffff', { map: createTileFloorTexture('#be976e', '#8e6c49', 8) });
   const canteenWallMat = toonMat('#f4f6f8');
-  const canteenFloorMat = toonMat('#94a3b8');
+  const canteenFloorMat = toonMat('#ffffff', { map: createTileFloorTexture('#cbd5e1', '#94a3b8', 8) });
   const ceilingMat = toonMat('#cbd5e1');
   const stairMat = toonMat('#94a3b8');
+  const noseStripMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
   const railMat = toonMat('#334155');
   const steelMat = toonMat('#d1d5db');
 
-  // === 1. SURFACE STAIRWELL #1: Left side -> B2 Canteen (y: 0.16 -> -8.0m) ===
-  // Ground hole carved in physics so player walks straight down!
-  physics.addGroundHole(13.5, 22.5, 106.0, 121.0);
-  // Canopy & glowing signboard at ground level
-  const cCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.35, 14.5), toonMat('#b91c1c'));
-  cCanopy.position.set(18.0, 3.2, 113.5);
+  // === 1. SURFACE STAIRWELL #1: Left side -> B2 Canteen (u: 14..22, v: 112..124, y: 0.16 -> -8.0m) ===
+  const ce = UNDERGROUND_ENTRANCES.canteen;
+  physics.addGroundHole(ce.minU - 0.4, ce.maxU + 0.4, ce.minV - 0.2, ce.maxV + 0.2);
+
+  // Canopy & glowing double-sided signboard over stairwell (south edge at v=122, clear of fence at v=125.3!)
+  const cCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.32, 10.6), toonMat('#b91c1c'));
+  cCanopy.position.set(18.0, 3.25, 117.0);
   cCanopy.castShadow = true;
   g.add(cCanopy);
   [-4.4, 4.4].forEach((ox) => {
-    [-6.6, 6.6].forEach((oz) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.2, 0.24), railMat);
-      p.position.set(18.0 + ox, 1.6, 113.5 + oz);
+    [-4.8, 0, 4.8].forEach((oz) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.25, 0.22), railMat);
+      p.position.set(18.0 + ox, 1.62, 117.0 + oz);
       g.add(p);
     });
   });
   const cSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.8, 1.6),
+    new THREE.PlaneGeometry(8.8, 1.5),
     new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -2F 学生食堂', '直通 -1F 艺术中心', '#7f1d1d', '#fde68a', '#fbbf24') })
   );
-  cSign.position.set(18.0, 3.85, 106.2);
-  cSign.rotation.y = Math.PI;
+  cSign.position.set(18.0, 3.9, 122.35);
   g.add(cSign);
-  const cSignFront = cSign.clone();
-  cSignFront.position.z = 120.8;
-  cSignFront.rotation.y = 0;
-  g.add(cSignFront);
+  const cSignBack = cSign.clone();
+  cSignBack.position.z = 111.65;
+  cSignBack.rotation.y = Math.PI;
+  g.add(cSignBack);
 
-  // Descending ramp from ground (v=119, y=0.16) to B2 lobby (v=107, y=-8.0)
-  physics.addRamp(14.0, 22.0, 107.0, 120.0, 'v', B2_Y, 0.16);
-  buildVisualSteps(g, 14.0, 22.0, 107.0, 120.0, 'v', B2_Y, 0.16, 26, stairMat);
-  // Retaining side walls around Canteen stairwell
-  addWall(g, physics, 13.7, -3.5, 113.5, 0.4, 8.6, 14.0, canteenWallMat, true);
-  addWall(g, physics, 22.3, -3.5, 113.5, 0.4, 8.6, 14.0, canteenWallMat, true);
-  const cTag = createNameTagSprite('↓ 地下食堂 (-2F)', '走下去打饭 · 通艺术中心', '#ef4444');
-  cTag.position.set(18.0, 5.2, 113.5);
+  // Glowing entry rim lights + stainless guardrails
+  addSurfaceGuardRail(g, 13.7, 117.0, 10.2, '#e2e8f0');
+  addSurfaceGuardRail(g, 22.3, 117.0, 10.2, '#e2e8f0');
+  const cRim = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.26, 0.36), toonMat('#ef4444'));
+  cRim.position.set(18.0, 0.29, 111.82);
+  g.add(cRim);
+  const cEntryLight = new THREE.PointLight('#ffe4c4', 8.0, 18, 1.4);
+  cEntryLight.position.set(18.0, 2.8, 119.5);
+  g.add(cEntryLight);
+
+  // Descending ramp from south ground (v=122, y=0.16) to B2 south opening (v=112, y=-8.0)
+  physics.addRamp(ce.minU, ce.maxU, ce.minV, ce.maxV, 'v', B2_Y, 0.16);
+  buildVisualSteps(g, ce.minU, ce.maxU, ce.minV, ce.maxV, 'v', B2_Y, 0.16, 26, stairMat, noseStripMat);
+  // Retaining side walls strictly bound to [112, 122]
+  addWall(g, physics, 13.7, -3.9, 117.0, 0.45, 8.2, 10.0, canteenWallMat, true);
+  addWall(g, physics, 22.3, -3.9, 117.0, 0.45, 8.2, 10.0, canteenWallMat, true);
+  const cTag = createNameTagSprite('↓ 地下食堂 (-2F)', '从南侧步入 · 通艺术中心', '#ef4444');
+  cTag.position.set(18.0, 5.2, 117.0);
   cTag.scale.set(6.8, 1.4, 1);
   g.add(cTag);
 
-  // === 2. SURFACE STAIRWELL #2: Upper-right side -> B1 Art Center (y: 0.16 -> -4.0m) ===
-  physics.addGroundHole(4.5, 12.5, 14.0, 28.0);
-  const aCanopy = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.35, 13.5), toonMat('#1d4ed8'));
-  aCanopy.position.set(8.5, 3.2, 21.0);
+  // === 2. SURFACE STAIRWELL #2: Upper-right side -> B1 Art Center (u: 12..20, v: 10..22, y: 0.16 -> -4.0m) ===
+  const ae = UNDERGROUND_ENTRANCES.art;
+  physics.addGroundHole(ae.minU - 0.4, ae.maxU + 0.4, ae.minV - 0.2, ae.maxV + 0.2);
+
+  const aCanopy = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.32, 12.6), toonMat('#1d4ed8'));
+  aCanopy.position.set(16.0, 3.25, 16.0);
   aCanopy.castShadow = true;
   g.add(aCanopy);
-  [-3.9, 3.9].forEach((ox) => {
-    [-6.2, 6.2].forEach((oz) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.2, 0.24), railMat);
-      p.position.set(8.5 + ox, 1.6, 21.0 + oz);
+  [-4.0, 4.0].forEach((ox) => {
+    [-5.8, 0, 5.8].forEach((oz) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.25, 0.22), railMat);
+      p.position.set(16.0 + ox, 1.62, 16.0 + oz);
       g.add(p);
     });
   });
   const aSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.2, 1.6),
+    new THREE.PlaneGeometry(8.2, 1.5),
     new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -1F 艺术中心', '以美育美 · 通 -2F 食堂', '#1e3a8a', '#fef08a', '#38bdf8') })
   );
-  aSign.position.set(8.5, 3.85, 27.8);
+  aSign.position.set(16.0, 3.9, 9.65);
+  aSign.rotation.y = Math.PI;
   g.add(aSign);
-  const aSignBack = aSign.clone();
-  aSignBack.position.z = 14.2;
-  aSignBack.rotation.y = Math.PI;
-  g.add(aSignBack);
+  const aSignFront = aSign.clone();
+  aSignFront.position.z = 22.35;
+  aSignFront.rotation.y = 0;
+  g.add(aSignFront);
 
-  // Ramp descending from v=15 (y=0.16) to v=27 (y=-4.0)
-  physics.addRamp(4.8, 12.2, 15.0, 27.0, 'v', 0.16, B1_Y);
-  buildVisualSteps(g, 4.8, 12.2, 15.0, 27.0, 'v', 0.16, B1_Y, 16, stairMat);
-  addWall(g, physics, 4.4, -1.6, 21.0, 0.4, 4.8, 13.2, artWallMat, true);
-  addWall(g, physics, 12.6, -1.6, 21.0, 0.4, 4.8, 13.2, artWallMat, true);
-  const aTag = createNameTagSprite('↓ 艺术中心 (-1F)', '美术画廊 · 音乐厅 · 通食堂', '#38bdf8');
-  aTag.position.set(8.5, 5.2, 21.0);
+  addSurfaceGuardRail(g, 11.7, 16.0, 12.2, '#93c5fd');
+  addSurfaceGuardRail(g, 20.3, 16.0, 12.2, '#93c5fd');
+  const aRim = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.26, 0.36), toonMat('#38bdf8'));
+  aRim.position.set(16.0, 0.29, 22.18);
+  g.add(aRim);
+  const aEntryLight = new THREE.PointLight('#dbeafe', 7.5, 18, 1.4);
+  aEntryLight.position.set(16.0, 2.8, 13.0);
+  g.add(aEntryLight);
+
+  // Descending ramp from north ground (v=10, y=0.16) to B1 north opening (v=22, y=-4.0)
+  physics.addRamp(ae.minU, ae.maxU, ae.minV, ae.maxV, 'v', 0.16, B1_Y);
+  buildVisualSteps(g, ae.minU, ae.maxU, ae.minV, ae.maxV, 'v', 0.16, B1_Y, 16, stairMat, noseStripMat);
+  // Retaining side walls strictly bound to [10, 22] — never blocking B1 interior!
+  addWall(g, physics, 11.7, -1.9, 16.0, 0.45, 4.3, 12.0, artWallMat, true);
+  addWall(g, physics, 20.3, -1.9, 16.0, 0.45, 4.3, 12.0, artWallMat, true);
+  const aTag = createNameTagSprite('↓ 艺术中心 (-1F)', '从北侧步入 · 通食堂', '#38bdf8');
+  aTag.position.set(16.0, 5.2, 16.0);
   aTag.scale.set(6.8, 1.4, 1);
   g.add(aTag);
 
@@ -212,25 +292,25 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   g.add(artFloor);
   physics.addFlatSurface(10, 62, 22, 58, B1_Y);
 
-  // Ceiling slab
   const artCeil = new THREE.Mesh(new THREE.BoxGeometry(52, 0.2, 36), ceilingMat);
   artCeil.position.set(36, B1_Y + WALL_H, 40);
   g.add(artCeil);
 
-  // Perimeter walls (leaving openings at v=22..28 on west for surface stair, and u=32..42 on south for B1->B2 stair!)
-  addWall(g, physics, 36, B1_Y + WALL_H / 2, 22, 52, WALL_H, 0.4, artWallMat, true); // North
+  // Perimeter walls: North wall splits around u=12..20 entry! South splits around u=32..42 connector!
+  addWall(g, physics, 11, B1_Y + WALL_H / 2, 22, 2, WALL_H, 0.4, artWallMat, true); // North left
+  addWall(g, physics, 41, B1_Y + WALL_H / 2, 22, 42, WALL_H, 0.4, artWallMat, true); // North right
   addWall(g, physics, 62, B1_Y + WALL_H / 2, 40, 0.4, WALL_H, 36, artWallMat, true); // East
-  addWall(g, physics, 10, B1_Y + WALL_H / 2, 43, 0.4, WALL_H, 30, artWallMat, true); // West (below entry)
+  addWall(g, physics, 10, B1_Y + WALL_H / 2, 40, 0.4, WALL_H, 36, artWallMat, true); // West (full)
   addWall(g, physics, 21, B1_Y + WALL_H / 2, 58, 22, WALL_H, 0.4, artWallMat, true); // South left
   addWall(g, physics, 52, B1_Y + WALL_H / 2, 58, 20, WALL_H, 0.4, artWallMat, true); // South right
 
-  // Art Gallery: 8 framed Canvas paintings along north & east walls
+  // Art Gallery: 6 paintings along North right wall (avoiding u=12..20 opening) + 2 on East wall
   for (let i = 0; i < 6; i++) {
     const paint = new THREE.Mesh(
       new THREE.PlaneGeometry(2.6, 3.1),
       toonMat('#ffffff', { map: createArtPaintingTexture(i) })
     );
-    paint.position.set(16 + i * 7.2, B1_Y + 2.0, 22.32);
+    paint.position.set(23.5 + i * 6.4, B1_Y + 2.0, 22.32);
     g.add(paint);
   }
   for (let i = 6; i < 8; i++) {
@@ -271,7 +351,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     g.add(easel);
   }
 
-  // Music & Dance Corner (east side of B1): Black Grand Piano + Wall Mirror!
+  // Music & Dance Corner (east side of B1): Black Grand Piano + Wall Mirror
   const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 1.6), toonMat('#111827'));
   pianoBody.position.set(51, B1_Y + 0.95, 38);
   g.add(pianoBody);
@@ -290,24 +370,37 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   mirror.position.set(51, B1_Y + 1.5, 22.36);
   g.add(mirror);
 
-  // Warm museum spotlights in Art Center (balanced exposure)
+  // Warm museum spotlights in Art Center
   [[24, 34], [48, 34], [24, 48], [48, 48]].forEach(([lx, lz]) => {
     const pl = new THREE.PointLight('#ffe8c8', 6.5, 24, 1.4);
     pl.position.set(lx, B1_Y + 3.4, lz);
     g.add(pl);
   });
-  // Architectural columns & ceiling beams for depth
   [[24, 30], [48, 30], [24, 48], [48, 48]].forEach(([px, pz]) => {
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, WALL_H, 0.55), toonMat('#c4b5a0'));
     col.position.set(px, B1_Y + WALL_H / 2, pz); g.add(col);
   });
 
   // === 4. INTERNAL CONNECTOR STAIRCASE: B1 Art Center (-4.0m) <-> B2 Canteen (-8.0m) ===
-  // Wide grand staircase at u ∈ [32, 42], v ∈ [58, 70]
   physics.addRamp(32.0, 42.0, 58.0, 70.0, 'v', B1_Y, B2_Y);
-  buildVisualSteps(g, 32.0, 42.0, 58.0, 70.0, 'v', B1_Y, B2_Y, 16, stairMat);
+  buildVisualSteps(g, 32.0, 42.0, 58.0, 70.0, 'v', B1_Y, B2_Y, 16, stairMat, noseStripMat);
   addWall(g, physics, 31.7, -5.8, 64.0, 0.4, 5.2, 12.6, artWallMat, true);
   addWall(g, physics, 42.3, -5.8, 64.0, 0.4, 5.2, 12.6, artWallMat, true);
+  // Connector tunnel ceiling slab + handrails + warm sconces
+  const connCeil = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.25, 12.6), ceilingMat);
+  connCeil.position.set(37.0, -0.15, 64.0);
+  g.add(connCeil);
+  [32.2, 41.8].forEach((rx) => {
+    const hr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 12.0), toonMat('#e2e8f0'));
+    hr.position.set(rx, -4.9, 64.0);
+    hr.rotation.x = Math.atan2(4.0, 12.0);
+    g.add(hr);
+  });
+  [61.0, 67.0].forEach((lz, i) => {
+    const pl = new THREE.PointLight('#ffe8b6', 6.0, 16, 1.4);
+    pl.position.set(37.0, i === 0 ? -1.4 : -3.4, lz);
+    g.add(pl);
+  });
 
   const connSign = new THREE.Mesh(
     new THREE.PlaneGeometry(7.2, 1.4),
@@ -328,18 +421,19 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   g.add(canFloor);
   physics.addFlatSurface(10, 64, 70, 112, B2_Y);
 
-  const canCeil = new THREE.Mesh(new THREE.BoxGeometry(54, 0.2, 42), ceilingMat);
+  const canCeil = new THREE.Mesh(new THREE.BoxGeometry(54, 0.24, 42), ceilingMat);
   canCeil.position.set(37, B2_Y + WALL_H, 91);
   g.add(canCeil);
 
-  // Perimeter walls (opening north u=32..42 for B1 connector stair, opening south u=14..22 for surface stair!)
+  // Perimeter walls: North splits around u=32..42 connector! South splits around u=14..22 stairwell!
   addWall(g, physics, 21, B2_Y + WALL_H / 2, 70, 22, WALL_H, 0.4, canteenWallMat, true); // North left
   addWall(g, physics, 53, B2_Y + WALL_H / 2, 70, 22, WALL_H, 0.4, canteenWallMat, true); // North right
   addWall(g, physics, 64, B2_Y + WALL_H / 2, 91, 0.4, WALL_H, 42, canteenWallMat, true); // East
   addWall(g, physics, 10, B2_Y + WALL_H / 2, 91, 0.4, WALL_H, 42, canteenWallMat, true); // West
-  addWall(g, physics, 43, B2_Y + WALL_H / 2, 112, 42, WALL_H, 0.4, canteenWallMat, true); // South right
+  addWall(g, physics, 12, B2_Y + WALL_H / 2, 112, 4, WALL_H, 0.4, canteenWallMat, true); // South left (10..14)
+  addWall(g, physics, 43, B2_Y + WALL_H / 2, 112, 42, WALL_H, 0.4, canteenWallMat, true); // South right (22..64)
 
-  // 6 Stainless Serving Windows with glowing Menu Boards along East Wall (u = 60.5)
+  // 6 Stainless Serving Windows with glass sneeze-guards, dividers & glowing Menu Boards along East Wall
   const windows = [
     ['1号', '东北家常菜', '¥10-14', '#991b1b'],
     ['2号', '麻辣烫 / 酸辣粉', '¥12-16', '#b45309'],
@@ -351,6 +445,11 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 36), steelMat);
   counter.position.set(60.6, B2_Y + 0.5, 91);
   g.add(counter);
+  const sneezeGlassMat = toonMat('#e0f2fe', { transparent: true, opacity: 0.32, side: THREE.DoubleSide });
+  const sneezeGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 36), sneezeGlassMat);
+  sneezeGlass.position.set(59.4, B2_Y + 1.45, 91);
+  g.add(sneezeGlass);
+
   windows.forEach(([num, name, price, col], idx) => {
     const mz = 75.5 + idx * 6.0;
     const menu = new THREE.Mesh(
@@ -358,11 +457,14 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
       new THREE.MeshBasicMaterial({ map: createMenuSignTexture(num, name, price, col) })
     );
     menu.rotation.y = -Math.PI / 2;
-    menu.position.set(63.6, B2_Y + 2.8, mz);
+    menu.position.set(59.32, B2_Y + 2.8, mz);
     g.add(menu);
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, WALL_H - 1.0, 0.18), railMat);
+    pillar.position.set(59.4, B2_Y + 2.4, mz + 3.0);
+    g.add(pillar);
   });
 
-  // 24 Sets (4x6) Blue-and-White High-School Canteen Tables & Benches via InstancedMesh (2 draw calls!)
+  // 24 Sets (4x6) Blue-and-White High-School Canteen Tables & Benches via InstancedMesh
   const tableTopGeo = new THREE.BoxGeometry(2.0, 0.1, 1.0);
   const benchGeo = new THREE.BoxGeometry(2.0, 0.08, 0.34);
   const legGeo = new THREE.BoxGeometry(0.12, 0.72, 1.6);
@@ -397,7 +499,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   legInst.instanceMatrix.needsUpdate = true;
   g.add(topInst, benchInst, legInst);
 
-  // Overhead dining lights (balanced, zero bloom washout) + structural pillars
+  // Overhead dining lights + window warm glow + structural pillars
   [[24, 82], [48, 82], [24, 100], [48, 100]].forEach(([lx, lz]) => {
     const pl = new THREE.PointLight('#fff3db', 6.5, 26, 1.4);
     pl.position.set(lx, B2_Y + 3.4, lz);
@@ -405,10 +507,14 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, WALL_H, 0.6), toonMat('#64748b'));
     col.position.set(lx + 4, B2_Y + WALL_H / 2, lz); g.add(col);
   });
-  // Darker dining ceiling strip beams for strong interior contrast
+  [82, 100].forEach((lz) => {
+    const wl = new THREE.PointLight('#ffdfb0', 5.5, 20, 1.4);
+    wl.position.set(57.8, B2_Y + 2.9, lz);
+    g.add(wl);
+  });
   [78, 91, 104].forEach((bz) => {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(54, 0.25, 0.55), toonMat('#64748b'));
-    beam.position.set(37, B2_Y + WALL_H - 0.14, bz); g.add(beam);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(54, 0.12, 0.24), toonMat('#94a3b8'));
+    beam.position.set(37, B2_Y + WALL_H - 0.1, bz); g.add(beam);
   });
 
   campusGroup.add(g);

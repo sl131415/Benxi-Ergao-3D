@@ -11,7 +11,38 @@ import {
 } from '../render/toonMaterials';
 import { WalkPhysics } from '../player/walkPhysics';
 import { buildFullWalkableTeachingComplex } from './fullInteriorBuilder';
-import { buildUndergroundWorld } from './undergroundBuilder';
+import { buildUndergroundWorld, UNDERGROUND_ENTRANCES } from './undergroundBuilder';
+
+function createTrackHoleAlphaMap(
+  minU: number,
+  maxU: number,
+  minV: number,
+  maxV: number,
+  holes: Array<{ minU: number; maxU: number; minV: number; maxV: number }>,
+  size = 512
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#000000';
+  const spanU = Math.max(0.001, maxU - minU);
+  const spanV = Math.max(0.001, maxV - minV);
+  for (const h of holes) {
+    const x0 = ((h.minU - minU) / spanU) * size;
+    const y0 = ((h.minV - minV) / spanV) * size;
+    const w = ((h.maxU - h.minU) / spanU) * size;
+    const d = ((h.maxV - h.minV) / spanV) * size;
+    ctx.fillRect(x0, y0, w, d);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export interface CampusBuildResult {
   campusGroup: THREE.Group;
@@ -209,11 +240,25 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
 
   const ec = parcel.eComplex;
 
-  // 1. Sports Field: 6-lane dark red track + 6 (2x3) GREEN basketball courts
+  // 1. Sports Field: 6-lane dark red track + 6 (2x3) GREEN basketball courts (with stairwell cutouts!)
   const tr = parcel.sports.track;
   const trackTexDay = createTrackSixCourtsTexture(false);
   const trackTexWet = createTrackSixCourtsTexture(true);
-  const trackMat = new THREE.MeshStandardMaterial({ map: trackTexDay, roughness: 0.78, metalness: 0.05 });
+  const trackAlpha = createTrackHoleAlphaMap(
+    tr.u - tr.length / 2,
+    tr.u + tr.length / 2,
+    tr.v - tr.width / 2,
+    tr.v + tr.width / 2,
+    [UNDERGROUND_ENTRANCES.canteen, UNDERGROUND_ENTRANCES.art],
+    512
+  );
+  const trackMat = new THREE.MeshStandardMaterial({
+    map: trackTexDay,
+    alphaMap: trackAlpha,
+    alphaTest: 0.5,
+    roughness: 0.78,
+    metalness: 0.05,
+  });
   const trackMesh = new THREE.Mesh(new THREE.PlaneGeometry(tr.length, tr.width), trackMat);
   trackMesh.rotation.x = -Math.PI / 2;
   trackMesh.position.set(tr.u, 0.16, tr.v);
@@ -333,21 +378,58 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   banner.position.set(at.u - at.width / 2 - 0.15, 3.8, at.v);
   campusGroup.add(banner);
 
-  // 7. Southeast Gate & Guard House
+  // 7. South Main Gate (16m wide, fully walkable!) + East Street Gate (12m wide, fully walkable!) + Fence Colliders
+  const pMat = toonMat(ec.wallBrickColor);
   const gate = new THREE.Group();
   gate.position.set(parcel.gate.u, 0, parcel.gate.v);
-  const pMat = toonMat(ec.wallBrickColor);
-  [-6.2, 6.2].forEach((px) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.4, 1.6), pMat);
-    p.position.set(px, 2.7, 0); gate.add(p);
+  [-7.8, 7.8].forEach((px) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.6, 1.6), pMat);
+    p.position.set(px, 2.8, 0); gate.add(p);
   });
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(15.2, 2.0, 1.4), pMat);
-  beam.position.set(0, 5.1, 0); gate.add(beam);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(17.6, 2.1, 1.5), pMat);
+  beam.position.set(0, 5.4, 0); gate.add(beam);
   const gateSignTex = createSignTexture(parcel.gate.signText, parcel.gate.subText, '#7f1d1d', '#fde68a', '#f59e0b');
-  const signF = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 2.2), toonMat('#ffffff', { map: gateSignTex }));
-  signF.position.set(0, 5.1, 0.74); gate.add(signF);
-  const signB = signF.clone(); signB.position.z = -0.74; signB.rotation.y = Math.PI; gate.add(signB);
+  const signF = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 2.2), toonMat('#ffffff', { map: gateSignTex }));
+  signF.position.set(0, 5.4, 0.78); gate.add(signF);
+  const signB = signF.clone(); signB.position.z = -0.78; signB.rotation.y = Math.PI; gate.add(signB);
+  // Retracted sliding steel gate wings (leaving clear open driveway!)
+  [-6.0, 6.0].forEach((gx) => {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.2), toonMat('#cbd5e1'));
+    wing.position.set(gx, 0.9, 0.0); gate.add(wing);
+  });
   campusGroup.add(gate);
+
+  if (parcel.eastGate) {
+    const eg = parcel.eastGate;
+    const eGate = new THREE.Group();
+    eGate.position.set(eg.u, 0, eg.v);
+    [-6.0, 6.0].forEach((pz) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.0, 1.4), pMat);
+      p.position.set(0, 2.5, pz); eGate.add(p);
+    });
+    const eBeam = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.7, 13.8), pMat);
+    eBeam.position.set(0, 4.9, 0); eGate.add(eBeam);
+    const eSignTex = createSignTexture(eg.signText, eg.subText, '#7f1d1d', '#fde68a', '#38bdf8');
+    const eSignOut = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 1.8), toonMat('#ffffff', { map: eSignTex }));
+    eSignOut.rotation.y = Math.PI / 2;
+    eSignOut.position.set(0.68, 4.9, 0); eGate.add(eSignOut);
+    const eSignIn = eSignOut.clone(); eSignIn.position.x = -0.68; eSignIn.rotation.y = -Math.PI / 2; eGate.add(eSignIn);
+    // Raised yellow/black barrier arms (open for walking!)
+    const barrier = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.6, 0.16), toonMat('#facc15'));
+    barrier.position.set(0.9, 2.6, -5.0); eGate.add(barrier);
+    campusGroup.add(eGate);
+  }
+
+  // Exact perimeter fence physics colliders (solid walls, clean openings ONLY at South Gate [76..92] & East Gate [122..134]!)
+  const wallH = 2.4;
+  physics.addBoxCollider(62.85, 0.0, 125.7, 0.45, 0, wallH, '北围墙');
+  physics.addBoxCollider(0.1, 62.65, 0.45, 125.3, 0, wallH, '西围墙');
+  physics.addBoxCollider(21.05, 125.3, 41.7, 0.45, 0, wallH, '西南围墙');
+  physics.addBoxCollider(41.9, 132.95, 0.45, 15.3, 0, wallH, '西南凹墙');
+  physics.addBoxCollider(58.95, 140.6, 34.1, 0.45, 0, wallH, '南围墙西段');
+  physics.addBoxCollider(108.95, 140.6, 33.9, 0.45, 0, wallH, '南围墙东段');
+  physics.addBoxCollider(125.8, 61.0, 0.45, 122.0, 0, wallH, '东围墙北段');
+  physics.addBoxCollider(125.8, 137.3, 0.45, 6.6, 0, wallH, '东围墙南段');
 
   const gh = parcel.guardHouse;
   const guardHouse = new THREE.Mesh(new THREE.BoxGeometry(gh.width, 3.2, gh.depth), toonMat(ec.wallTopWhiteColor));

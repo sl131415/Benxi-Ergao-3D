@@ -20,6 +20,7 @@ const WHITELIST_PATHS = new Set([
   'web/src/world/campusBuilder.ts',
   'web/src/world/fullInteriorBuilder.ts',
   'web/src/world/undergroundBuilder.ts',
+  'web/src/world/streetAndCommunityBuilder.ts',
   'web/src/world/terrainAndCity.ts',
   'web/src/world/stylizedGrass.ts',
   'web/src/render/toonMaterials.ts',
@@ -101,20 +102,20 @@ const TRACKS = [
     refImages: ['20261229152441_IMG_6185.jpeg'],
   },
   {
-    id: 't9_campus_props',
-    name: '操场入口导视、校园树木与地下通道指引升级',
-    files: ['web/src/world/campusBuilder.ts', 'web/src/world/undergroundBuilder.ts'],
-    previewPreset: 'photo_day',
-    refPresets: ['photo_day', 'b2_canteen'],
-    refImages: ['20261229152441_IMG_6185.jpeg'],
+    id: 't9_street_community',
+    name: '校外街道、商业街(狮子托管/文具小卖部)与太子城社区细节升级',
+    files: ['web/src/world/streetAndCommunityBuilder.ts', 'web/src/world/terrainAndCity.ts'],
+    previewPreset: 'street_community',
+    refPresets: ['street_community', 'photo_day'],
+    refImages: ['20261229152441_IMG_6188.jpeg'],
   },
   {
-    id: 't10_final_polish',
-    name: '第 10 轮总检：角色与教室光影综合抛光',
-    files: ['web/src/player/animeCharacter.ts', 'web/src/world/fullInteriorBuilder.ts'],
-    previewPreset: 'class13_back',
-    refPresets: ['class13_back', 'character_closeup'],
-    refImages: ['20261229152443_IMG_6194.jpeg'],
+    id: 't10_underground_entrances',
+    name: '操场双地下入口井口、护栏雨棚与连通楼梯精修',
+    files: ['web/src/world/undergroundBuilder.ts', 'web/src/world/campusBuilder.ts'],
+    previewPreset: 'underground_entrances',
+    refPresets: ['underground_entrances', 'b2_canteen'],
+    refImages: [],
   },
 ];
 
@@ -233,26 +234,25 @@ function applyEdits(relPath, edits) {
   if (!fs.existsSync(abs)) {
     return { ok: false, error: `文件不存在：${relPath}` };
   }
-  let content = fs.readFileSync(abs, 'utf8');
+  let raw = fs.readFileSync(abs, 'utf8');
+  const hadCRLF = raw.includes('\r\n');
+  let content = raw.replace(/\r\n/g, '\n');
   const orig = content;
   const failures = [];
   for (let i = 0; i < edits.length; i++) {
-    const { target, replacement } = edits[i] || {};
+    let { target, replacement } = edits[i] || {};
     if (typeof target !== 'string' || !target.length || typeof replacement !== 'string') {
       failures.push(`edit[${i}] 缺少有效的 target/replacement`);
       continue;
     }
+    target = target.replace(/\r\n/g, '\n');
+    replacement = replacement.replace(/\r\n/g, '\n');
     const idx = content.indexOf(target);
     if (idx === -1) {
       failures.push(`edit[${i}] 的 target 未在文件中精确匹配（前60字: ${target.slice(0, 60).replace(/\n/g, '\\n')}）`);
       continue;
     }
-    if (content.indexOf(target, idx + target.length) !== -1) {
-      // Only replace first occurrence safely
-      content = content.slice(0, idx) + replacement + content.slice(idx + target.length);
-    } else {
-      content = content.slice(0, idx) + replacement + content.slice(idx + target.length);
-    }
+    content = content.slice(0, idx) + replacement + content.slice(idx + target.length);
   }
   if (failures.length > 0 && content === orig) {
     return { ok: false, error: failures.join('；') };
@@ -260,7 +260,7 @@ function applyEdits(relPath, edits) {
   if (content === orig) {
     return { ok: false, error: '补丁没有产生任何内容变化' };
   }
-  fs.writeFileSync(abs, content, 'utf8');
+  fs.writeFileSync(abs, hadCRLF ? content.replace(/\n/g, '\r\n') : content, 'utf8');
   return { ok: true, applied: edits.length - failures.length, warnings: failures };
 }
 
