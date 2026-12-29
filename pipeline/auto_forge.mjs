@@ -147,10 +147,10 @@ im.save(${JSON.stringify(tmpOut)}, format='JPEG', quality=80, optimize=True)
 }
 
 function runCapture(outDir) {
-  const out = execFileSync(process.execPath, [path.join(__dirname, 'capture_views.mjs'), '--out', outDir], {
+  execFileSync(process.execPath, [path.join(__dirname, 'capture_views.mjs'), '--out', outDir], {
     cwd: ROOT_DIR,
     encoding: 'utf8',
-    timeout: 120000,
+    timeout: 240000,
   });
   return JSON.parse(fs.readFileSync(path.join(outDir, 'capture_report.json'), 'utf8'));
 }
