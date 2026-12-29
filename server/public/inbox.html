@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本溪二高 · 手机素材无损收件箱</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.25);
+      --accent: #38bdf8;
+      --accent2: #22c55e;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 16px;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .btn-link {
+      color: #0f172a; background: var(--accent); text-decoration: none;
+      padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 13px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-bottom: 14px;
+      backdrop-filter: blur(10px);
+    }
+    .net-grid { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+    @media (max-width: 560px) { .net-grid { grid-template-columns: 1fr; } }
+    .addr {
+      font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+      background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border);
+      padding: 8px 10px; border-radius: 10px; margin-top: 6px; word-break: break-all;
+    }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.2); color: #7dd3fc; margin-right: 6px; }
+    .tag.ok { background: rgba(34,197,94,0.2); color: #86efac; }
+    .qr-box { background: #fff; padding: 8px; border-radius: 12px; text-align: center; }
+    .qr-box img { display: block; width: 150px; height: 150px; }
+    .qr-tip { color: #334155; font-size: 11px; margin-top: 4px; font-weight: 600; }
+    .cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .cat-btn {
+      border: 1px solid var(--border); background: rgba(15, 23, 42, 0.6); color: var(--text);
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; cursor: pointer;
+    }
+    .cat-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
+    .pick-zone {
+      border: 2px dashed rgba(56, 189, 248, 0.5); border-radius: 14px;
+      padding: 26px 16px; text-align: center; cursor: pointer;
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .pick-zone:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .pick-btn {
+      display: inline-block; margin-top: 10px; padding: 10px 22px; border-radius: 999px;
+      background: var(--accent2); color: #052e16; font-weight: 800; font-size: 15px; border: none; cursor: pointer;
+    }
+    .progress {
+      height: 10px; background: rgba(255,255,255,0.1); border-radius: 999px;
+      overflow: hidden; margin-top: 12px; display: none;
+    }
+    .progress > div { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width .15s; }
+    #statusText { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+    .item {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; font-size: 12px;
+    }
+    .item img, .item video { width: 100%; height: 104px; object-fit: cover; display: block; background: #020617; }
+    .item .meta { padding: 7px 8px; }
+    .item .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e2e8f0; }
+    .item .sub { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>📷 本溪二高 · 手机素材无损收件箱</h1>
+      <a class="btn-link" href="/">← 回到 3D 校园</a>
+    </div>
+
+    <div class="card">
+      <div class="net-grid">
+        <div>
+          <div><span class="tag ok">原图原视频零压缩</span><span class="tag">上传视频自动拆成清晰画面</span></div>
+          <div class="muted" style="margin-top:8px;">
+            电脑落盘位置：<code id="inboxDir">E:\Benxi3D\inbox\</code>
+          </div>
+          <div class="addr">同 Wi-Fi / 手机热点打开：<strong id="lanUrl">加载中…</strong></div>
+          <div class="addr">异地开 Tailscale 后打开：<strong id="tsUrl">检测中…</strong></div>
+          <div class="muted" style="margin-top:6px;">
+            如果学校 Wi-Fi 互屏蔽导致手机打不开，直接让<strong>手机开热点给电脑连</strong>，或改用电脑已打开的 <strong>LocalSend</strong>。
+          </div>
+        </div>
+        <div class="qr-box" id="qrBox" style="display:none;">
+          <img id="qrImg" alt="手机扫码上传" />
+          <div class="qr-tip">手机相机扫码直接传</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;font-size:15px;">第一步：先点一下这批素材属于哪类</div>
+      <div class="cats" id="catBar">
+        <button class="cat-btn active" data-cat="satellite">卫星俯视图</button>
+        <button class="cat-btn" data-cat="gate">校门</button>
+        <button class="cat-btn" data-cat="teaching">教学楼</button>
+        <button class="cat-btn" data-cat="playground">操场 / 篮球场</button>
+        <button class="cat-btn" data-cat="dorm_canteen">宿舍 / 食堂</button>
+        <button class="cat-btn" data-cat="interior">教室 / 走廊室内</button>
+        <button class="cat-btn" data-cat="videos">航拍 / 校园视频</button>
+        <button class="cat-btn" data-cat="photos">其他照片</button>
+      </div>
+
+      <div class="pick-zone" id="dropZone">
+        <div style="font-size:15px;font-weight:700;">第二步：一次多选手机相册里的原图 / 原视频</div>
+        <div class="muted" style="margin-top:6px;">支持 JPG / PNG / WebP / MP4 / MOV 等（单文件最大 1 GB），传完自动通知系统拆帧</div>
+        <input id="fileInput" type="file" multiple accept="image/*,video/*" style="display:none;" />
+        <button class="pick-btn" id="pickBtn" type="button">选择照片 / 视频并上传</button>
+      </div>
+
+      <div class="progress" id="progressBox"><div id="progressBar"></div></div>
+      <div id="statusText">等待选择文件…</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-weight:700;font-size:15px;">已收到的素材（<span id="totalCount">0</span> 项 / <span id="totalMB">0</span> MB）</div>
+        <button class="cat-btn" id="refreshBtn" type="button">刷新列表</button>
+      </div>
+      <div class="list" id="fileList"></div>
+    </div>
+  </div>
+
+  <script>
+    const CAT_LABELS = {
+      satellite: '卫星图',
+      gate: '校门',
+      teaching: '教学楼',
+      playground: '操场',
+      dorm_canteen: '宿舍食堂',
+      interior: '室内',
+      videos: '视频',
+      photos: '其他',
+    };
+    let currentCat = 'satellite';
+
+    document.getElementById('catBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.cat-btn');
+      if (!btn) return;
+      document.querySelectorAll('#catBar .cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCat = btn.dataset.cat;
+    });
+
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('pickBtn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files && fileInput.files.length > 0) {
+        uploadFiles(fileInput.files);
+      }
+    });
+
+    function uploadFiles(files) {
+      const form = new FormData();
+      form.append('category', currentCat);
+      for (const f of files) form.append('files', f);
+
+      const pBox = document.getElementById('progressBox');
+      const pBar = document.getElementById('progressBar');
+      const st = document.getElementById('statusText');
+      pBox.style.display = 'block';
+      pBar.style.width = '0%';
+      st.textContent = `正在上传 ${files.length} 个文件（${CAT_LABELS[currentCat] || currentCat}）…`;
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/inbox/upload');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.round((ev.loaded / ev.total) * 100);
+          pBar.style.width = pct + '%';
+          st.textContent = `上传进度 ${pct}%（${(ev.loaded / 1048576).toFixed(1)} / ${(ev.total / 1048576).toFixed(1)} MB）`;
+        }
+      };
+      xhr.onload = () => {
+        try {
+          const res = JSON.parse(xhr.responseText);
+          if (xhr.status === 200 && res.ok) {
+            const vCount = res.files.filter(x => x.isVideo).length;
+            st.textContent = `✅ 已无损收到 ${res.count} 个文件！` + (vCount ? `其中 ${vCount} 个视频正在自动抽取高清关键帧。` : '');
+            fileInput.value = '';
+            loadList();
+            if (vCount) setTimeout(loadList, 3500);
+          } else {
+            st.textContent = `❌ 上传失败：${res.error || xhr.status}`;
+          }
+        } catch {
+          st.textContent = `❌ 上传异常（HTTP ${xhr.status}）`;
+        }
+      };
+      xhr.onerror = () => { st.textContent = '❌ 网络中断，请确认手机和电脑处于同一网络或已开 Tailscale。'; };
+      xhr.send(form);
+    }
+
+    async function loadHealth() {
+      try {
+        const r = await fetch('/api/health');
+        const j = await r.json();
+        document.getElementById('inboxDir').textContent = j.inboxDir || 'E:\\Benxi3D\\inbox\\';
+        document.getElementById('lanUrl').textContent = j.lanInboxUrl || '未检测到局域网地址';
+        document.getElementById('tsUrl').textContent = j.tailscaleInboxUrl || 'Tailscale 服务尚未连通';
+        if (j.qrDataUrl) {
+          document.getElementById('qrImg').src = j.qrDataUrl;
+          document.getElementById('qrBox').style.display = 'block';
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    async function loadList() {
+      try {
+        const r = await fetch('/api/inbox/list');
+        const j = await r.json();
+        document.getElementById('totalCount').textContent = j.count;
+        document.getElementById('totalMB').textContent = j.totalMB;
+        const box = document.getElementById('fileList');
+        if (!j.items || j.items.length === 0) {
+          box.innerHTML = '<div class="muted">还没有上传任何素材。传完后告诉我一声“素材传好了”，我立刻开始看图精修校园。</div>';
+          return;
+        }
+        box.innerHTML = j.items.map(it => {
+          const media = it.kind === 'image'
+            ? `<img src="${it.url}" loading="lazy" />`
+            : (it.kind === 'video'
+              ? `<video src="${it.url}" muted preload="metadata"></video>`
+              : `<div style="height:104px;display:flex;align-items:center;justify-content:center;color:#94a3b8;">文件</div>`);
+          const extra = it.kind === 'video'
+            ? (it.frameStatus === 'done' ? ` · 已拆 ${it.frameCount} 帧` : (it.frameStatus === 'running' ? ' · 拆帧中…' : ''))
+            : '';
+          return `
+            <div class="item">
+              ${media}
+              <div class="meta">
+                <div class="name" title="${it.filename}">${it.filename}</div>
+                <div class="sub">${CAT_LABELS[it.category] || it.category} · ${it.sizeMB} MB${extra}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch {
+        // ignore
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', loadList);
+    loadHealth();
+    loadList();
+  </script>
+</body>
+</html>

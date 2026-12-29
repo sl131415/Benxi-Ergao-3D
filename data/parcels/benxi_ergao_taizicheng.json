@@ -1,0 +1,217 @@
+{
+  "id": "benxi_ergao_taizicheng",
+  "version": "2.0.0-real-survey",
+  "name": "本溪市第二高级中学（太子城校区）",
+  "district": "辽宁省本溪市 · 明山区 · 太子城片区",
+  "note": "V2.0 实景精修版：严格依据 9 张校内实景照片（IMG_6183–6200）与 Esri Z18 高清正射卫星图逐项校正。还原西南 6 道红塑胶跑道 + 内场 6 片绿色篮球场、东北红砖白顶 E 字形 5 层教学楼 + 3 座黑绿玻璃斜顶楼梯塔 + 西北半圆形标语角楼 + 中庭大厅、L3 实景「2022级12班」教室、22 栋周边欧式橙红尖顶太子城高层及街对面红顶商铺（含狮子托管）。",
+  "frame": {
+    "originX": -93.73,
+    "originZ": -10.99,
+    "rotationY": 0.7235,
+    "widthU": 128.0,
+    "depthV": 130.0,
+    "comment": "对齐 OSM way/692268405：u 沿西北围墙向东北(0→128m)，v 沿西南围墙向东南(0→130m)"
+  },
+  "gate": {
+    "u": 68.0,
+    "v": 120.5,
+    "width": 14.0,
+    "depth": 3.6,
+    "signText": "本溪市第二高级中学",
+    "subText": "崇德尚美 · 开智养正"
+  },
+  "sports": {
+    "track": {
+      "u": 38.0,
+      "v": 62.0,
+      "length": 60.0,
+      "width": 110.0,
+      "lanes": 6,
+      "courtCols": 2,
+      "courtRows": 3
+    },
+    "flagpole": {
+      "u": 71.5,
+      "v": 52.0
+    },
+    "bleachers": {
+      "u": 6.5,
+      "v": 62.0,
+      "length": 44.0,
+      "depth": 5.5
+    }
+  },
+  "eComplex": {
+    "wallBrickColor": "#63382e",
+    "wallTopWhiteColor": "#e7e4dc",
+    "beltWhiteColor": "#eceae4",
+    "roofColor": "#6b7078",
+    "towerGlassColor": "#152623",
+    "spine": {
+      "u": 118.0,
+      "v": 62.0,
+      "width": 16.0,
+      "depth": 112.0,
+      "floors": 5,
+      "floorHeight": 3.8
+    },
+    "wings": [
+      {
+        "id": "wing_north",
+        "name": "北翼教学楼",
+        "u": 95.0,
+        "v": 31.0,
+        "width": 34.0,
+        "depth": 14.0,
+        "floors": 5,
+        "floorHeight": 3.8,
+        "tower": { "u": 78.5, "v": 31.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.2, "slopeDir": -1 }
+      },
+      {
+        "id": "wing_mid",
+        "name": "中翼教学楼（1F · 2022级12班）",
+        "u": 95.0,
+        "v": 67.0,
+        "width": 34.0,
+        "depth": 14.0,
+        "floors": 5,
+        "floorHeight": 3.8,
+        "hasInterior": true,
+        "tower": { "u": 78.5, "v": 67.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.6, "slopeDir": -1 }
+      },
+      {
+        "id": "wing_south",
+        "name": "南翼教学楼",
+        "u": 95.0,
+        "v": 104.0,
+        "width": 34.0,
+        "depth": 15.0,
+        "floors": 5,
+        "floorHeight": 3.8,
+        "tower": { "u": 78.5, "v": 104.0, "width": 10.5, "depth": 10.0, "extraHeight": 3.6, "slopeDir": -1 }
+      }
+    ],
+    "curvedWing": {
+      "name": "西北半圆形综合角楼",
+      "u": 96.0,
+      "v": 13.0,
+      "width": 36.0,
+      "depth": 16.5,
+      "rotundaU": 79.0,
+      "rotundaV": 13.0,
+      "rotundaRadius": 8.4,
+      "floors": 5,
+      "floorHeight": 3.8,
+      "slogans": [
+        "自由 平等 公正 法治",
+        "民主 文明 和谐",
+        "敬业 诚信 友善",
+        "少年共谱中国梦"
+      ]
+    },
+    "atrium": {
+      "name": "青灰玻璃采光中庭大厅",
+      "u": 98.0,
+      "v": 49.0,
+      "width": 24.0,
+      "depth": 22.0,
+      "floors": 2,
+      "floorHeight": 4.2,
+      "bannerText": "热烈欢迎校友重返本溪市第二高级中学 · 崇德尚美 开智养正"
+    }
+  },
+  "guardHouse": {
+    "u": 60.5,
+    "v": 119.5,
+    "width": 6.0,
+    "depth": 4.2
+  },
+  "surroundingTowers": [
+    { "u": -28, "v": 10, "w": 22, "d": 15, "floors": 20, "hasSpire": true, "hasGreenLift": false },
+    { "u": -42, "v": 48, "w": 24, "d": 16, "floors": 24, "hasSpire": true, "hasGreenLift": true },
+    { "u": -38, "v": 86, "w": 26, "d": 16, "floors": 27, "hasSpire": true, "hasGreenLift": true },
+    { "u": -22, "v": 122, "w": 24, "d": 16, "floors": 22, "hasSpire": true, "hasGreenLift": false },
+    { "u": -62, "v": 112, "w": 22, "d": 16, "floors": 19, "hasSpire": true, "hasGreenLift": false },
+    { "u": -68, "v": 70, "w": 24, "d": 16, "floors": 23, "hasSpire": true, "hasGreenLift": false },
+    { "u": -72, "v": 28, "w": 22, "d": 15, "floors": 18, "hasSpire": false, "hasGreenLift": false },
+
+    { "u": 14, "v": -28, "w": 26, "d": 15, "floors": 22, "hasSpire": true, "hasGreenLift": false },
+    { "u": 54, "v": -26, "w": 26, "d": 15, "floors": 24, "hasSpire": true, "hasGreenLift": true },
+    { "u": 96, "v": -28, "w": 28, "d": 16, "floors": 26, "hasSpire": true, "hasGreenLift": true },
+    { "u": 134, "v": -34, "w": 22, "d": 16, "floors": 20, "hasSpire": true, "hasGreenLift": false },
+    { "u": -18, "v": -34, "w": 22, "d": 15, "floors": 17, "hasSpire": false, "hasGreenLift": false },
+
+    { "u": 16, "v": 152, "w": 24, "d": 15, "floors": 21, "hasSpire": true, "hasGreenLift": false },
+    { "u": 56, "v": 158, "w": 24, "d": 16, "floors": 23, "hasSpire": true, "hasGreenLift": false },
+    { "u": 98, "v": 154, "w": 24, "d": 15, "floors": 22, "hasSpire": true, "hasGreenLift": true },
+    { "u": 134, "v": 156, "w": 24, "d": 16, "floors": 25, "hasSpire": true, "hasGreenLift": false },
+    { "u": 116, "v": 188, "w": 22, "d": 15, "floors": 20, "hasSpire": true, "hasGreenLift": false },
+    { "u": 68, "v": 192, "w": 22, "d": 15, "floors": 18, "hasSpire": false, "hasGreenLift": false },
+
+    { "u": 186, "v": 16, "w": 22, "d": 16, "floors": 18, "hasSpire": true, "hasGreenLift": false },
+    { "u": 218, "v": 52, "w": 24, "d": 16, "floors": 22, "hasSpire": true, "hasGreenLift": false },
+    { "u": 224, "v": 98, "w": 24, "d": 16, "floors": 24, "hasSpire": true, "hasGreenLift": false },
+    { "u": 196, "v": 138, "w": 22, "d": 15, "floors": 19, "hasSpire": true, "hasGreenLift": false }
+  ],
+  "commercialStrip": {
+    "u": 164.0,
+    "v": 58.0,
+    "width": 13.0,
+    "length": 168.0,
+    "floors": 3,
+    "shopSign": "狮子托管 · 太子城便民商业街"
+  },
+  "spawnPoints": [
+    { "id": "photo_spot", "label": "操场实景机位", "u": 24.0, "v": 72.0, "yaw": -1.35 },
+    { "id": "class_2022_12", "label": "2022级12班", "u": 99.5, "v": 67.2, "yaw": 1.57 },
+    { "id": "gate", "label": "东南主校门", "u": 68.0, "v": 112.0, "yaw": 0.1 },
+    { "id": "courtyard", "label": "教学楼中庭", "u": 76.0, "v": 52.0, "yaw": -1.57 },
+    { "id": "aerial", "label": "航拍全景", "u": 68.0, "v": 62.0, "aerial": true }
+  ],
+  "npcs": [
+    {
+      "id": "guard_zhang",
+      "name": "老张 · 校门保安",
+      "role": "门卫大叔",
+      "u": 63.5,
+      "v": 115.0,
+      "shirtColor": "#1e40af",
+      "pantsColor": "#0f172a",
+      "hairColor": "#374151",
+      "greeting": "回来啦！这刚下过雨操场湿滑，慢点儿走。中翼一楼的2022级12班给你留着门呢，进去坐会儿不？"
+    },
+    {
+      "id": "teacher_li",
+      "name": "李老师 · 高三班主任",
+      "role": "班主任",
+      "u": 88.5,
+      "v": 66.0,
+      "shirtColor": "#475569",
+      "pantsColor": "#0f172a",
+      "hairColor": "#1f2937",
+      "greeting": "来啦，还是你坐过的那套白桌套课桌吧？黑板上还写着数学和地理作业呢，快回头看看咱班那排蓝橙柜子。"
+    },
+    {
+      "id": "classmate_chen",
+      "name": "小陈 · 12班老同学",
+      "role": "老同学",
+      "u": 44.0,
+      "v": 58.0,
+      "shirtColor": "#0284c7",
+      "pantsColor": "#1f2937",
+      "hairColor": "#111827",
+      "greeting": "哎！雨停了操场亮得跟镜子似的，对面太子城楼顶红灯一闪一闪的。咱当年天天在这六片篮球场上抢球，记得不？"
+    }
+  ],
+  "trees": [
+    [76, 118], [52, 118], [40, 118], [84, 118], [96, 118],
+    [74, 86], [74, 42], [74, 20], [116, 122], [108, 122],
+    [10, 12], [12, 112], [126, 20], [126, 52], [126, 86],
+    [126, 116], [136, 36], [136, 76], [136, 108]
+  ],
+  "lamps": [
+    [72, 112], [72, 90], [72, 68], [72, 46], [72, 24],
+    [12, 96], [12, 62], [12, 28], [38, 118], [38, 6],
+    [66, 82], [66, 38]
+  ]
+}

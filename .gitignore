@@ -1,0 +1,10 @@
+.env.local
+.env
+node_modules/
+web/node_modules/
+web/dist/
+inbox/
+forge_runs/
+pipeline/usage_log.jsonl
+_*.json
+*.bak.json
