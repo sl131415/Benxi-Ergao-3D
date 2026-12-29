@@ -1,6 +1,19 @@
 import * as THREE from 'three';
 import { toonMat } from '../render/toonMaterials';
 
+// ---- 本溪二高太子城校区 学生角色统一调色板 ----
+const HAIR = '#1b1b24';
+const HAIR_HI = '#3c3c50';
+const SKIN = '#f6d9c2';
+const JACKET = '#2f7fb5';
+const JACKET_DARK = '#1f5f96';
+const SHIRT = '#f2f4f8';
+const TIE = '#c0392b';
+const PANTS = '#1e2228';
+const SHOE = '#f0f0f0';
+const SOLE = '#d8d8d8';
+const BUTTON = '#d9d9e0';
+
 export interface AnimeCharOptions {
   hairColor?: string;
   jacketColor?: string;
@@ -166,9 +179,12 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   const shirtMat = toonMat(shirtColor);
   const pantsMat = toonMat(pantsColor);
   const hairMat = toonMat(hairColor);
-  const shoeMat = toonMat('#f1f5f9');
-  const soleMat = toonMat('#1d4ed8');
+  const shoeMat = toonMat(SHOE);
+  const soleMat = toonMat(SOLE);
   const tieMat = toonMat(tieColor);
+  const jacketDarkMat = toonMat(JACKET_DARK);
+  const buttonMat = toonMat(BUTTON);
+  const hairHiMat = toonMat(HAIR_HI);
 
   // Pelvis / Skirt
   if (isSkirt) {
@@ -190,6 +206,23 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   shirtFront.position.set(0, 0.42, 0.01);
   bodyGroup.add(shirtFront);
 
+  // 校服门襟两条竖直薄板 + 三颗纽扣
+  [-0.045, 0.045].forEach((px) => {
+    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.34, 0.012), jacketDarkMat);
+    placket.position.set(px, 0.30, 0.118);
+    bodyGroup.add(placket);
+  });
+  [0.20, 0.30, 0.40].forEach((by) => {
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 10), buttonMat);
+    btn.rotation.x = Math.PI / 2;
+    btn.position.set(0, by, 0.128);
+    bodyGroup.add(btn);
+  });
+
+  // 领结小方块 + 领带
+  const tieKnot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.25), tieMat);
+  tieKnot.position.set(0, 0.505, 0.015);
+  bodyGroup.add(tieKnot);
   const tie = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.245), tieMat);
   tie.position.set(0, 0.37, 0.015);
   bodyGroup.add(tie);
@@ -202,6 +235,15 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   collarR.position.x = 0.08;
   collarR.rotation.z = 0.35;
   bodyGroup.add(collarL, collarR);
+
+  // 外套翻领（深色折叠三角）
+  const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.15, 0.02), jacketDarkMat);
+  lapelL.position.set(-0.085, 0.47, 0.115);
+  lapelL.rotation.z = -0.42;
+  const lapelR = lapelL.clone();
+  lapelR.position.x = 0.085;
+  lapelR.rotation.z = 0.42;
+  bodyGroup.add(lapelL, lapelR);
 
   // Stylized backpack with front pocket
   if (hasBag) {
@@ -250,12 +292,27 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
     bang.rotation.z = i * -0.14;
     headGroup.add(bang);
   }
-  // Side locks
+  // Side locks + 鬓角细长楔形
   [-0.19, 0.19].forEach((sx) => {
     const lock = new THREE.Mesh(new THREE.BoxGeometry(0.06, isFemaleHair ? 0.36 : 0.19, 0.11), hairMat);
     lock.position.set(sx, isFemaleHair ? 0.16 : 0.23, 0.07);
     headGroup.add(lock);
+    const sideburn = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.13, 4), hairMat);
+    sideburn.position.set(sx * 0.92, 0.20, 0.13);
+    sideburn.rotation.x = Math.PI;
+    sideburn.rotation.z = sx > 0 ? -0.1 : 0.1;
+    headGroup.add(sideburn);
   });
+  // 呆毛
+  const ahoge = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.12, 6), hairMat);
+  ahoge.position.set(0.02, 0.50, -0.01);
+  ahoge.rotation.z = -0.44;
+  headGroup.add(ahoge);
+  // 发丝高光带
+  const hairHi = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.012, 0.004), hairHiMat);
+  hairHi.position.set(0, 0.44, 0.152);
+  hairHi.rotation.x = -0.6;
+  headGroup.add(hairHi);
   // Back hair puff / ponytail
   const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.36, isFemaleHair ? 0.42 : 0.24, 0.16), hairMat);
   backHair.position.set(0, isFemaleHair ? 0.15 : 0.22, -0.16);
@@ -279,8 +336,13 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
     fore.position.y = -0.12;
     addOutlined(elbow, fore, outline, 1.06);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
-    hand.position.y = -0.26;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), jacketDarkMat);
+    cuff.position.y = -0.235;
+    elbow.add(cuff);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), skinMat);
+    hand.scale.set(0.9, 1.1, 0.6);
+    hand.position.y = -0.275;
     elbow.add(hand);
 
     return { shoulder, elbow };
@@ -309,6 +371,17 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.09, 0.22), shoeMat);
     shoe.position.set(0, -0.38, 0.05);
     addOutlined(knee, shoe, outline, 1.06);
+
+    // 鞋头略前伸 + 两条细白鞋带
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), shoeMat);
+    toe.scale.set(1.0, 0.75, 1.0);
+    toe.position.set(0, -0.385, 0.155);
+    knee.add(toe);
+    [-0.03, 0.03].forEach((lz) => {
+      const lace = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.008, 0.012), shirtMat);
+      lace.position.set(0, -0.332, 0.05 + lz);
+      knee.add(lace);
+    });
 
     const sole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.23), soleMat);
     sole.position.set(0, -0.43, 0.05);
