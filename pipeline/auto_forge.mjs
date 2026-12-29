@@ -18,12 +18,17 @@ const PYTHON_EXE = 'D:\\python.exe';
 // Strict whitelist: Auto-Forge may ONLY edit visual/scene/data files, NEVER server/, pipeline/, or .env.local
 const WHITELIST_PATHS = new Set([
   'web/src/world/campusBuilder.ts',
-  'web/src/world/interiorBuilder.ts',
+  'web/src/world/fullInteriorBuilder.ts',
+  'web/src/world/undergroundBuilder.ts',
   'web/src/world/terrainAndCity.ts',
+  'web/src/world/stylizedGrass.ts',
   'web/src/render/toonMaterials.ts',
   'web/src/render/skySystem.ts',
-  'web/src/interaction/npcsAndMemories.ts',
+  'web/src/render/postFx.ts',
+  'web/src/player/animeCharacter.ts',
   'web/src/player/controller.ts',
+  'web/src/interaction/npcsAndMemories.ts',
+  'web/src/interaction/basketballGame.ts',
   'web/src/ui/hud.ts',
   'web/src/styles.css',
   'data/parcels/benxi_ergao_taizicheng.json',
@@ -32,52 +37,84 @@ const WHITELIST_PATHS = new Set([
 
 const TRACKS = [
   {
-    id: 'track_1_facade',
-    name: '教学楼红砖白顶与黑绿玻璃楼梯塔外立面精修',
+    id: 't1_anime_char',
+    name: '高精二次元动漫人物造型、发型与校服细节升级',
+    files: ['web/src/player/animeCharacter.ts'],
+    previewPreset: 'character_closeup',
+    refPresets: ['character_closeup', 'photo_day'],
+    refImages: ['20261229152441_IMG_6185.jpeg'],
+  },
+  {
+    id: 't2_b2_canteen',
+    name: '地下 -2F 学生食堂打饭窗口、灯箱与用餐氛围精修',
+    files: ['web/src/world/undergroundBuilder.ts'],
+    previewPreset: 'b2_canteen',
+    refPresets: ['b2_canteen', 'b1_art_center'],
+    refImages: [],
+  },
+  {
+    id: 't3_b1_art',
+    name: '地下 -1F 艺术中心画廊、画架素描区与钢琴厅精修',
+    files: ['web/src/world/undergroundBuilder.ts'],
+    previewPreset: 'b1_art_center',
+    refPresets: ['b1_art_center', 'b2_canteen'],
+    refImages: [],
+  },
+  {
+    id: 't4_pubg_corridor',
+    name: 'PUBG 全通 1-5F 楼道、门框与教室光照质感升级',
+    files: ['web/src/world/fullInteriorBuilder.ts'],
+    previewPreset: 'corridor_pubg',
+    refPresets: ['corridor_pubg', 'class13_front'],
+    refImages: ['20261229152442_IMG_6193.jpeg'],
+  },
+  {
+    id: 't5_facade_towers',
+    name: '红砖白顶教学楼与黑绿玻璃楼梯塔外立面精修',
     files: ['web/src/world/campusBuilder.ts', 'web/src/render/toonMaterials.ts'],
     previewPreset: 'photo_day',
     refPresets: ['photo_day', 'photo_rain'],
     refImages: ['20261229152441_IMG_6185.jpeg'],
   },
   {
-    id: 'track_2_class12',
-    name: '2024届 高三(13)班与高三(5)班教室 1:1 细节雕琢',
-    files: ['web/src/world/interiorBuilder.ts', 'web/src/render/toonMaterials.ts'],
-    previewPreset: 'class12_front',
-    refPresets: ['class12_front', 'class12_back'],
+    id: 't6_class13_5',
+    name: '2024届 高三(13)班与(5)班教室 1:1 细节雕琢',
+    files: ['web/src/world/fullInteriorBuilder.ts', 'web/src/render/toonMaterials.ts'],
+    previewPreset: 'class13_front',
+    refPresets: ['class13_front', 'class13_back'],
     refImages: ['20261229152442_IMG_6193.jpeg', '20261229152443_IMG_6194.jpeg'],
   },
   {
-    id: 'track_3_rain_skyline',
-    name: '操场6片绿篮球场、雨夜反光与太子城尖顶天际线',
-    files: ['web/src/world/terrainAndCity.ts', 'web/src/render/skySystem.ts', 'web/src/world/campusBuilder.ts'],
+    id: 't7_rain_skyline',
+    name: '操场6片绿篮球场、雨夜氛围与太子城尖顶高层',
+    files: ['web/src/world/terrainAndCity.ts', 'web/src/render/skySystem.ts'],
     previewPreset: 'photo_rain',
-    refPresets: ['photo_rain', 'street_gate'],
+    refPresets: ['photo_rain', 'photo_day'],
     refImages: ['20261229152441_IMG_6183.jpeg', '20261229152441_IMG_6188.jpeg'],
   },
   {
-    id: 'track_4_campus_life',
-    name: '校园生活设施、交互氛围与界面精致度升级',
-    files: ['web/src/world/campusBuilder.ts', 'web/src/interaction/npcsAndMemories.ts', 'web/src/ui/hud.ts', 'web/src/styles.css'],
-    previewPreset: 'street_gate',
-    refPresets: ['street_gate', 'photo_day'],
-    refImages: ['20261229152441_IMG_6185.jpeg'],
-  },
-  {
-    id: 'track_5_blueprint',
-    name: '真实卫星图核对与太子城周边街区蓝图扩展',
-    files: ['data/parcels/benxi_ergao_taizicheng.json', 'data/memories.json'],
-    previewPreset: 'aerial_campus',
-    refPresets: ['aerial_campus', 'street_gate'],
-    refImages: ['__SAT_ORTHO__'],
-  },
-  {
-    id: 'track_6_lighting',
-    name: '全局光影、材质质感与主角漫游体验抛光',
-    files: ['web/src/render/skySystem.ts', 'web/src/render/toonMaterials.ts', 'web/src/player/controller.ts'],
+    id: 't8_grass_postfx',
+    name: '柔和泛光、天空色调与风动草地层次优化',
+    files: ['web/src/render/postFx.ts', 'web/src/world/stylizedGrass.ts', 'web/src/render/skySystem.ts'],
     previewPreset: 'photo_day',
     refPresets: ['photo_day', 'photo_rain'],
     refImages: ['20261229152441_IMG_6185.jpeg'],
+  },
+  {
+    id: 't9_campus_props',
+    name: '操场入口导视、校园树木与地下通道指引升级',
+    files: ['web/src/world/campusBuilder.ts', 'web/src/world/undergroundBuilder.ts'],
+    previewPreset: 'photo_day',
+    refPresets: ['photo_day', 'b2_canteen'],
+    refImages: ['20261229152441_IMG_6185.jpeg'],
+  },
+  {
+    id: 't10_final_polish',
+    name: '第 10 轮总检：角色与教室光影综合抛光',
+    files: ['web/src/player/animeCharacter.ts', 'web/src/world/fullInteriorBuilder.ts'],
+    previewPreset: 'class13_back',
+    refPresets: ['class13_back', 'character_closeup'],
+    refImages: ['20261229152443_IMG_6194.jpeg'],
   },
 ];
 
@@ -400,7 +437,7 @@ async function runSingleIteration(state, control) {
     `【具体改造说明】：${critique.edit_instructions}\n` +
     `【硬性要求】：\n` +
     `1. 调用 propose_code_edits 提交精确搜索替换补丁；每个 target 必须一字不差出现在下方原代码中（建议 1-3 个小而稳的 edits，总替换行数控制在 120 行以内，切勿重写无关代码）。\n` +
-    `2. 严禁引入新 npm 依赖或外部网络 URL，严禁删除已有公开导出类型/函数签名，确保 TypeScript 严格模式 0 错误。\n` +
+    `2. 严禁引入新 npm 依赖或外部网络 URL，严禁删除已有公开导出类型/函数签名，保持地下 -1F 艺术中心 / -2F 食堂连通与 1-5F 全通楼道结构完整，确保 TypeScript 严格模式 0 错误。\n` +
     `3. 保持所有中文名称、2024届 高三(13)班与高三(5)班（绝对不要写成 2022级12班！）、崇德尚美/开智养正等真实设定准确无误。\n` +
     `\n【当前完整文件内容】：\n\`\`\`\n${origCode}\n\`\`\``;
 

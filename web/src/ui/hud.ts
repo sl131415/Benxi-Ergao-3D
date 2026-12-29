@@ -1,3 +1,4 @@
+import { getFloorBadgeLabel } from '../player/walkPhysics';
 import { gcj02ToWgs84, haversineKm } from '../geo/gps';
 import type { ChunkData, MemoryItem, NpcSpec, ParcelData, SatelliteMeta } from '../types';
 import { localToWorld } from '../types';
@@ -72,7 +73,7 @@ export class CampusHUD {
       <div id="hud-top-left" class="hud-panel">
         <div class="hud-title">
           <span>本溪二高 · 太子城校区</span>
-          <span class="hud-badge" style="background:rgba(34,197,94,0.22);color:#86efac;border-color:rgba(34,197,94,0.5);">V3.0 开放世界</span>
+          <span class="hud-badge" style="background:rgba(168,85,247,0.24);color:#e9d5ff;border-color:rgba(168,85,247,0.5);">V4.0 全景地下</span>
         </div>
         <div class="hud-sub" id="hud-coord">坐标加载中…</div>
         <div class="hud-row">
@@ -290,7 +291,8 @@ export class CampusHUD {
 
   public update(playerX: number, playerZ: number, playerY: number, playerYaw: number) {
     const ll = this.proj.enuToLatLon(playerX, playerZ);
-    this.coordEl.textContent = `北纬 ${ll.lat.toFixed(5)}° · 东经 ${ll.lon.toFixed(5)}° · 高度 ${playerY.toFixed(1)} m（已对齐 Z18 卫星图）`;
+    const fl = getFloorBadgeLabel(playerY);
+    this.coordEl.textContent = `[${fl}] ${ll.lat.toFixed(5)}°N, ${ll.lon.toFixed(5)}°E · 海拔 ${playerY.toFixed(1)}m`;
     this.drawMinimap(playerX, playerZ, playerYaw);
   }
 

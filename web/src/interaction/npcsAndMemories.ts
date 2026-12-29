@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import type { CampusFrame, MemoryItem, NpcSpec } from '../types';
 import { localToWorld } from '../types';
-import { createNameTagSprite, toonMat } from '../render/toonMaterials';
+import { createNameTagSprite } from '../render/toonMaterials';
+import { animateAnimeCharacter, buildAnimeCharacter } from '../player/animeCharacter';
+import type { AnimeCharRig } from '../player/animeCharacter';
 
 export interface InteractiveNpc {
-  spec: NpcSpec;
+  spec: NpcSpec & { y?: number; isFemale?: boolean };
+  rig: AnimeCharRig;
   mesh: THREE.Group;
   worldPos: THREE.Vector3;
 }
@@ -15,59 +18,10 @@ export interface InteractiveMemory {
   worldPos: THREE.Vector3;
 }
 
-function createNpcCharacter(spec: NpcSpec): THREE.Group {
-  const g = new THREE.Group();
-  const skin = toonMat('#fde2c4');
-  const shirt = toonMat(spec.shirtColor);
-  const pants = toonMat(spec.pantsColor);
-  const hair = toonMat(spec.hairColor);
-
-  const legGeo = new THREE.BoxGeometry(0.2, 0.72, 0.22);
-  const l1 = new THREE.Mesh(legGeo, pants);
-  l1.position.set(-0.14, 0.36, 0);
-  l1.castShadow = true;
-  g.add(l1);
-  const l2 = l1.clone();
-  l2.position.x = 0.14;
-  g.add(l2);
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.74, 0.32), shirt);
-  body.position.y = 1.09;
-  body.castShadow = true;
-  g.add(body);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), skin);
-  head.position.y = 1.74;
-  head.castShadow = true;
-  g.add(head);
-
-  const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.275, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
-    hair
-  );
-  hairCap.position.y = 1.78;
-  g.add(hairCap);
-
-  // Subtle glow ring underfoot
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.65, 0.85, 24),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.05;
-  g.add(ring);
-
-  const tag = createNameTagSprite(spec.name, '靠近按 E 聊天', '#38bdf8');
-  tag.position.set(0, 2.75, 0);
-  g.add(tag);
-
-  return g;
-}
-
 export function buildNpcsAndMemories(
   scene: THREE.Scene,
   frame: CampusFrame,
-  npcSpecs: NpcSpec[],
+  npcSpecs: Array<NpcSpec & { y?: number; isFemale?: boolean }>,
   memories: MemoryItem[],
   getHeight: (x: number, z: number) => number
 ) {
@@ -78,11 +32,33 @@ export function buildNpcsAndMemories(
 
   for (const spec of npcSpecs) {
     const wp = localToWorld(spec.u, spec.v, frame);
-    const gy = Math.max(0.16, getHeight(wp.x, wp.z));
-    const mesh = createNpcCharacter(spec);
+    const gy = spec.y !== undefined ? spec.y : Math.max(0.16, getHeight(wp.x, wp.z));
+    const rig = buildAnimeCharacter({
+      jacketColor: spec.shirtColor,
+      pantsColor: spec.pantsColor,
+      hairColor: spec.hairColor,
+      hasBag: false,
+      isFemaleHair: Boolean(spec.isFemale),
+      isSkirt: Boolean(spec.isFemale),
+      outline: true,
+    });
+    const mesh = rig.root;
     mesh.position.set(wp.x, gy, wp.z);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.72, 24),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    mesh.add(ring);
+
+    const tag = createNameTagSprite(spec.name, '靠近按 E 聊天', '#38bdf8');
+    tag.position.set(0, 2.3, 0);
+    mesh.add(tag);
+
     group.add(mesh);
-    npcs.push({ spec, mesh, worldPos: new THREE.Vector3(wp.x, gy, wp.z) });
+    npcs.push({ spec, rig, mesh, worldPos: new THREE.Vector3(wp.x, gy, wp.z) });
   }
 
   const addMemoryMesh = (item: MemoryItem) => {
@@ -121,18 +97,15 @@ export function buildNpcsAndMemories(
   };
 
   for (const m of memories) addMemoryMesh(m);
-
   scene.add(group);
 
-  const update = (time: number, playerPos: THREE.Vector3) => {
+  const update = (time: number, dt: number, playerPos: THREE.Vector3) => {
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
-      npc.mesh.position.y = npc.worldPos.y + Math.sin(time * 2.2 + i) * 0.04;
-      // Gently turn toward player when nearby
+      animateAnimeCharacter(npc.rig, dt, 0, true, false);
       const dist = playerPos.distanceTo(npc.worldPos);
       if (dist < 14) {
-        const ang = Math.atan2(playerPos.x - npc.worldPos.x, playerPos.z - npc.worldPos.z);
-        npc.mesh.rotation.y = ang;
+        npc.mesh.rotation.y = Math.atan2(playerPos.x - npc.worldPos.x, playerPos.z - npc.worldPos.z);
       }
     }
     for (let i = 0; i < memoryMarkers.length; i++) {

@@ -118,15 +118,15 @@ async function boot() {
       camera,
       renderer.domElement,
       parcel.frame,
-      campus.colliders,
+      campus.physics,
       getHeight,
       (isAerial) => hud?.setModeLabel(isAerial)
     );
 
     const defaultSpawn = parcel.spawnPoints[0];
     player.teleportLocal(defaultSpawn.u, defaultSpawn.v, defaultSpawn.yaw ?? -1.35, false);
-    player.pitch = 0.08;
-    player.camDist = 9.2;
+    player.pitch = 0.14;
+    player.camDist = 6.2;
 
     hud = new CampusHUD(chunk, parcel, proj, satMeta, {
       onHourChange: (hour) => sky.setHour(hour).label,
@@ -144,13 +144,17 @@ async function boot() {
       onTeleport: (id) => {
         const sp = parcel.spawnPoints.find((x) => x.id === id);
         if (!sp) return;
-        player.teleportLocal(sp.u, sp.v, sp.yaw ?? 0, Boolean(sp.aerial));
+        let cy: number | undefined;
+        if (id === 'b1_art') cy = campus.artCenterSpawn.y;
+        else if (id === 'b2_canteen') cy = campus.canteenSpawn.y;
+        else if (id === 'rooftop') cy = 19.0;
+        player.teleportLocal(sp.u, sp.v, sp.yaw ?? 0, Boolean(sp.aerial), cy);
         if (id === 'class_2022_12') {
-          player.camDist = 2.8;
-          player.pitch = 0.14;
+          player.camDist = 2.6;
+          player.pitch = 0.12;
         } else if (id === 'photo_spot') {
-          player.camDist = 9.2;
-          player.pitch = 0.08;
+          player.camDist = 6.2;
+          player.pitch = 0.14;
         }
       },
       onTeleportLatLon: (lat, lon, aerial = true) => {
@@ -199,7 +203,7 @@ async function boot() {
       if (!hud.isModalOpen()) player.update(dt);
       sky.updateRain(dt, player.position);
       grass.update(elapsed);
-      interactables.update(elapsed, player.position);
+      interactables.update(elapsed, dt, player.position);
 
       const shotMsg = bball.update(dt);
       if (shotMsg) hud.showToast(shotMsg);
@@ -316,9 +320,22 @@ async function boot() {
     const setPreset = (name: string) => {
       if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 16.3);
       else if (name === 'photo_rain') setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
-      else if (name === 'class12_front') setLocalView(99.6, 68.0, 1.85, 89.2, 68.0, 1.75, false, 15.0);
-      else if (name === 'class12_back') setLocalView(90.5, 68.0, 1.85, 100.4, 68.0, 1.7, false, 15.0);
-      else if (name === 'aerial_campus') setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
+      else if (name === 'class12_front' || name === 'class13_front') setLocalView(88.8, 68.0, 1.85, 78.6, 68.0, 1.75, false, 15.0);
+      else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);
+      else if (name === 'corridor_pubg') setLocalView(79.5, 61.8, 1.9, 109.0, 61.8, 1.6, false, 15.5);
+      else if (name === 'b1_art_center') setLocalView(15.0, 40.0, -1.9, 52.0, 38.0, -2.5, false, 15.5);
+      else if (name === 'b2_canteen') setLocalView(16.0, 91.0, -5.8, 62.0, 91.0, -6.3, false, 15.5);
+      else if (name === 'character_closeup') {
+        const cp = localToWorld(41.5, 60.5, parcel.frame);
+        const lp = localToWorld(44.0, 58.0, parcel.frame);
+        debugCamOverride = { pos: new THREE.Vector3(cp.x, 1.75, cp.z), look: new THREE.Vector3(lp.x, 1.15, lp.z) };
+        player.avatar.visible = false;
+        sky.setRainyNight(false);
+        sky.setHour(15.5);
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        postFx.render();
+      } else if (name === 'aerial_campus') setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
       else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
       else {
         debugCamOverride = null;
@@ -340,7 +357,7 @@ async function boot() {
     (window as any).__BENXI_DEBUG__ = {
       ready: true,
       errors: runtimeErrors,
-      presets: ['photo_day', 'photo_rain', 'class12_front', 'class12_back', 'aerial_campus', 'street_gate'],
+      presets: ['photo_day', 'photo_rain', 'class13_front', 'class13_back', 'corridor_pubg', 'b1_art_center', 'b2_canteen', 'character_closeup'],
       setPreset,
       setHudVisible: (visible: boolean) => {
         ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt'].forEach((id) => {
