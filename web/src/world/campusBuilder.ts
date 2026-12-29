@@ -392,7 +392,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   // 6. Subtle floating campus landmark tags
   const mainTag = createNameTagSprite('本溪市第二高级中学 · 太子城校区', '崇德尚美 · 开智养正', '#ef4444');
   mainTag.position.set(96, 26.5, 62);
-  mainTag.scale.set(14, 3.4, 1);
+  mainTag.scale.set(14, 2.8, 1);
   campusGroup.add(mainTag);
 
   // 7. Southeast Main Gate Archway & Guard House

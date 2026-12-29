@@ -686,31 +686,43 @@ export function createSignTexture(
 
 export function createNameTagSprite(text: string, subText = '', accent = '#38bdf8'): THREE.Sprite {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = subText ? 140 : 96;
+  canvas.width = 640;
+  canvas.height = subText ? 128 : 88;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.80)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(14, 12, canvas.width - 28, canvas.height - 24, 24);
+  ctx.roundRect(12, 10, canvas.width - 24, canvas.height - 20, 22);
   ctx.fill();
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 38px "Microsoft YaHei", sans-serif';
-  ctx.fillText(text, canvas.width / 2, subText ? 54 : canvas.height / 2 + 2);
+  // Auto-shrink font so long Chinese titles NEVER overflow the pill border
+  const maxTextW = canvas.width - 68;
+  let titlePx = 34;
+  ctx.font = `bold ${titlePx}px "Microsoft YaHei", sans-serif`;
+  while (titlePx > 18 && ctx.measureText(text).width > maxTextW) {
+    titlePx -= 2;
+    ctx.font = `bold ${titlePx}px "Microsoft YaHei", sans-serif`;
+  }
+  ctx.fillText(text, canvas.width / 2, subText ? 46 : canvas.height / 2 + 2);
   if (subText) {
     ctx.fillStyle = '#bae6fd';
-    ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
-    ctx.fillText(subText, canvas.width / 2, 99);
+    let subPx = 22;
+    ctx.font = `bold ${subPx}px "Microsoft YaHei", sans-serif`;
+    while (subPx > 14 && ctx.measureText(subText).width > maxTextW) {
+      subPx -= 2;
+      ctx.font = `bold ${subPx}px "Microsoft YaHei", sans-serif`;
+    }
+    ctx.fillText(subText, canvas.width / 2, 86);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(4.5, subText ? 1.2 : 0.85, 1);
-  sprite.renderOrder = 20;
+  sprite.scale.set(2.8, subText ? 0.56 : 0.42, 1);
+  sprite.renderOrder = 10;
   return sprite;
 }

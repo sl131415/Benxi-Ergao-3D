@@ -121,10 +121,10 @@ export class SkySystem {
     const rainGeo = new THREE.BufferGeometry();
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
     const rainMat = new THREE.PointsMaterial({
-      color: '#cbd5e1',
-      size: 0.24,
+      color: '#94a3b8',
+      size: 0.14,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.34,
       depthWrite: false,
     });
     this.rainPoints = new THREE.Points(rainGeo, rainMat);

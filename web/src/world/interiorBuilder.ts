@@ -312,9 +312,9 @@ export function buildClass12Interior(
   upperBody.receiveShadow = true;
   g.add(upperBody);
 
-  const tag = createNameTagSprite('中翼 1F · 2022级12班（可进入）', '实景复刻：崇德尚美/白桌套/蓝橙柜', '#facc15');
-  tag.position.set(-2, h1 + upperH + 5.2, 0);
-  tag.scale.set(11.5, 2.7, 1);
+  const tag = createNameTagSprite('中翼 1F · 2022级12班（可进入）', '崇德尚美 · 白桌套 · 蓝橙柜', '#facc15');
+  tag.position.set(-2, h1 + upperH + 4.8, 0);
+  tag.scale.set(11.0, 2.2, 1);
   g.add(tag);
 
   return {

@@ -96,24 +96,24 @@ export function buildNpcsAndMemories(
     mGroup.position.set(wp.x, gy, wp.z);
 
     const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45, 0),
+      new THREE.OctahedronGeometry(0.22, 0),
       new THREE.MeshBasicMaterial({ color: '#fde047' })
     );
-    crystal.position.y = 1.65;
+    crystal.position.y = 1.05;
     crystal.name = 'crystal';
     mGroup.add(crystal);
 
     const base = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.78, 24),
-      new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+      new THREE.RingGeometry(0.32, 0.45, 24),
+      new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide, transparent: true, opacity: 0.62 })
     );
     base.rotation.x = -Math.PI / 2;
     base.position.y = 0.08;
     mGroup.add(base);
 
     const tag = createNameTagSprite(`★ ${item.title}`, '按 E 查看/留言', '#facc15');
-    tag.position.set(0, 2.7, 0);
-    tag.scale.set(4.4, 1.15, 1);
+    tag.position.set(0, 1.72, 0);
+    tag.scale.set(2.3, 0.48, 1);
     mGroup.add(tag);
 
     group.add(mGroup);
@@ -140,7 +140,7 @@ export function buildNpcsAndMemories(
       const cry = mm.mesh.getObjectByName('crystal');
       if (cry) {
         cry.rotation.y = time * 1.6 + i;
-        cry.position.y = 1.65 + Math.sin(time * 2.6 + i) * 0.18;
+        cry.position.y = 1.05 + Math.sin(time * 2.6 + i) * 0.1;
       }
     }
   };
