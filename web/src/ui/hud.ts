@@ -79,6 +79,7 @@ export class CampusHUD {
         </div>
         <div class="hud-row" style="margin-top:6px;">
           <button id="btn-add-mem" class="hud-btn">记一条回忆</button>
+          <a class="hud-btn" href="/forge" target="_blank">夜航战报</a>
           <a class="hud-btn primary" href="/inbox" target="_blank">传新照片/视频</a>
         </div>
       </div>

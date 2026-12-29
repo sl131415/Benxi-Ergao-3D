@@ -18,6 +18,8 @@ const FFMPEG_PATH = process.env.FFMPEG_PATH || 'D:\\QQBrowser\\20.1.7237.400\\ff
 const INBOX_DIR = path.join(ROOT_DIR, 'inbox');
 const FRAMES_DIR = path.join(INBOX_DIR, 'frames');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
+const FORGE_DIR = path.join(ROOT_DIR, 'forge_runs');
+const USAGE_LOG = path.join(ROOT_DIR, 'pipeline', 'usage_log.jsonl');
 const MEMORIES_FILE = path.join(DATA_DIR, 'memories.json');
 const WEB_DIST = path.join(ROOT_DIR, 'web', 'dist');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -230,9 +232,59 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve inbox files & satellite data assets
+// Serve inbox files, satellite data assets & Auto-Forge visual diffs
 app.use('/inbox-files', express.static(INBOX_DIR));
 app.use('/data-assets', express.static(DATA_DIR));
+app.use('/forge-runs', express.static(FORGE_DIR));
+
+// Forge dashboard page
+app.get('/forge', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'forge.html'));
+});
+
+app.get('/api/forge/status', (req, res) => {
+  const stateFile = path.join(FORGE_DIR, 'state.json');
+  const controlFile = path.join(FORGE_DIR, 'control.json');
+  const logFile = path.join(FORGE_DIR, 'forge.log');
+  const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { status: 'idle', currentIter: 0, accepted: 0, rolledBack: 0, history: [] };
+  const control = fs.existsSync(controlFile) ? JSON.parse(fs.readFileSync(controlFile, 'utf8')) : { paused: false, userQueue: [] };
+  const recentLogs = fs.existsSync(logFile)
+    ? fs.readFileSync(logFile, 'utf8').split(/\r?\n/).filter(Boolean).slice(-30)
+    : [];
+
+  let totalTokens = 0;
+  let reasoningTokens = 0;
+  let calls = 0;
+  if (fs.existsSync(USAGE_LOG)) {
+    const lines = fs.readFileSync(USAGE_LOG, 'utf8').split(/\r?\n/).filter(Boolean);
+    for (const ln of lines) {
+      try {
+        const j = JSON.parse(ln);
+        totalTokens += (j.prompt_tokens || 0) + (j.completion_tokens || 0);
+        reasoningTokens += j.reasoning_tokens || 0;
+        calls++;
+      } catch {
+        // skip
+      }
+    }
+  }
+  res.json({ ok: true, state, control, recentLogs, usageSummary: { totalTokens, reasoningTokens, calls } });
+});
+
+app.post('/api/forge/control', (req, res) => {
+  fs.mkdirSync(FORGE_DIR, { recursive: true });
+  const controlFile = path.join(FORGE_DIR, 'control.json');
+  const control = fs.existsSync(controlFile) ? JSON.parse(fs.readFileSync(controlFile, 'utf8')) : { paused: false, userQueue: [] };
+  if (typeof req.body?.paused === 'boolean') {
+    control.paused = req.body.paused;
+  }
+  if (typeof req.body?.enqueue === 'string' && req.body.enqueue.trim()) {
+    control.userQueue = Array.isArray(control.userQueue) ? control.userQueue : [];
+    control.userQueue.push(req.body.enqueue.trim().slice(0, 200));
+  }
+  fs.writeFileSync(controlFile, JSON.stringify(control, null, 2), 'utf8');
+  res.json({ ok: true, control });
+});
 
 // Inbox page
 app.get('/inbox', (req, res) => {

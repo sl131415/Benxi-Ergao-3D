@@ -1,7 +1,7 @@
 import './styles.css';
 import * as THREE from 'three';
 import type { MemoryItem, ParcelData, SatelliteMeta } from './types';
-import { worldToLocal } from './types';
+import { localToWorld, worldToLocal } from './types';
 import { ChunkManager, GeoProjection } from './geo/projection';
 import { SkySystem } from './render/skySystem';
 import { buildTerrainAndCity, createElevationSampler } from './world/terrainAndCity';
@@ -218,6 +218,85 @@ async function boot() {
 
     hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
     renderer.render(scene, camera);
+
+    const runtimeErrors: string[] = [];
+    window.addEventListener('error', (ev) => runtimeErrors.push(String(ev.message || ev.error || 'unknown error')));
+    window.addEventListener('unhandledrejection', (ev) => runtimeErrors.push(String(ev.reason || 'unhandledrejection')));
+
+    let debugCamOverride: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
+    const setLocalView = (
+      camU: number, camV: number, camY: number,
+      lookU: number, lookV: number, lookY: number,
+      rainy: boolean, hour?: number
+    ) => {
+      sky.setRainyNight(rainy);
+      if (hour !== undefined && !rainy) sky.setHour(hour);
+      const cp = localToWorld(camU, camV, parcel.frame);
+      const lp = localToWorld(lookU, lookV, parcel.frame);
+      debugCamOverride = {
+        pos: new THREE.Vector3(cp.x, camY, cp.z),
+        look: new THREE.Vector3(lp.x, lookY, lp.z),
+      };
+      player.avatar.visible = false;
+      camera.position.copy(debugCamOverride.pos);
+      camera.lookAt(debugCamOverride.look);
+      hud.update(cp.x, cp.z, camY, Math.atan2(cp.x - lp.x, cp.z - lp.z));
+      renderer.render(scene, camera);
+    };
+
+    const setPreset = (name: string) => {
+      if (name === 'photo_day') {
+        setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 16.3);
+      } else if (name === 'photo_rain') {
+        setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
+      } else if (name === 'class12_front') {
+        setLocalView(99.6, 68.0, 1.85, 89.2, 68.0, 1.75, false, 15.0);
+      } else if (name === 'class12_back') {
+        setLocalView(90.5, 68.0, 1.85, 100.4, 68.0, 1.7, false, 15.0);
+      } else if (name === 'aerial_campus') {
+        setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
+      } else if (name === 'street_gate') {
+        setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
+      } else {
+        debugCamOverride = null;
+        player.avatar.visible = !player.isAerial;
+      }
+      return true;
+    };
+
+    const origUpdate = player.update.bind(player);
+    player.update = (dt: number) => {
+      if (debugCamOverride) {
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        return;
+      }
+      origUpdate(dt);
+    };
+
+    (window as any).__BENXI_DEBUG__ = {
+      ready: true,
+      errors: runtimeErrors,
+      presets: ['photo_day', 'photo_rain', 'class12_front', 'class12_back', 'aerial_campus', 'street_gate'],
+      setPreset,
+      setHudVisible: (visible: boolean) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.opacity = visible ? '1' : '0';
+        });
+      },
+      clearOverride: () => {
+        debugCamOverride = null;
+        player.avatar.visible = !player.isAerial;
+      },
+      getStats: () => ({
+        ready: true,
+        errors: runtimeErrors,
+        triangles: renderer.info.render.triangles,
+        calls: renderer.info.render.calls,
+      }),
+    };
+
     loader.hide();
     animate();
   } catch (err: any) {
