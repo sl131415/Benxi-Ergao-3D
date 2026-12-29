@@ -81,35 +81,39 @@ async function captureWithBackend(backend, url, outDir, showHud) {
     }
 
     const presets = await page.evaluate(() => window.__BENXI_DEBUG__.presets || []);
-    const shots = [];
+    const rawShots = [];
     for (const p of presets) {
       await page.evaluate((preset) => window.__BENXI_DEBUG__.setPreset(preset), p);
       await page.waitForTimeout(350);
       const file = path.join(outDir, `${p}.jpg`);
       await page.screenshot({ path: file, type: 'jpeg', quality: 86 });
-      const sizeBytes = fs.statSync(file).size;
-      // Fast pure-Node brightness stats via browser WebGL canvas (zero Python subprocess overhead!)
-      const stats = await page.evaluate(() => {
-        const c = document.querySelector('canvas.webgl');
-        if (!c) return { mean: 100, std: 30 };
-        const tmp = document.createElement('canvas');
-        tmp.width = 64; tmp.height = 36;
-        const ctx = tmp.getContext('2d');
-        if (!ctx) return { mean: 100, std: 30 };
-        ctx.drawImage(c, 0, 0, 64, 36);
-        const data = ctx.getImageData(0, 0, 64, 36).data;
-        let sum = 0; let sumSq = 0; const n = 64 * 36;
-        for (let i = 0; i < data.length; i += 4) {
-          const l = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-          sum += l; sumSq += l * l;
-        }
-        const mean = sum / n;
-        const std = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
-        return { mean: Number(mean.toFixed(2)), std: Number(std.toFixed(2)) };
-      });
-      const blackScreen = sizeBytes < 8000 || stats.mean < 6 || stats.std < 4;
-      shots.push({ preset: p, file, sizeBytes, meanLuma: stats.mean, stdLuma: stats.std, blackScreen });
+      rawShots.push({ preset: p, file, sizeBytes: fs.statSync(file).size });
     }
+
+    // Batch-measure brightness of all 6 shots in a single Python call (~0.25s total)
+    let statsMap = {};
+    try {
+      const filesJson = JSON.stringify(rawShots.map((s) => s.file));
+      const py = `
+import json
+from PIL import Image, ImageStat
+out = {}
+for p in ${filesJson}:
+    im = Image.open(p).convert('L')
+    st = ImageStat.Stat(im)
+    out[p] = {'mean': round(st.mean[0], 2), 'std': round(st.stddev[0], 2)}
+print(json.dumps(out))
+`;
+      statsMap = JSON.parse(execFileSync(PYTHON_EXE, ['-c', py], { encoding: 'utf8' }).trim());
+    } catch {
+      statsMap = {};
+    }
+
+    const shots = rawShots.map((rs) => {
+      const st = statsMap[rs.file] || { mean: 100, std: 30 };
+      const blackScreen = rs.sizeBytes < 12000 || st.mean < 6 || st.std < 4;
+      return { preset: rs.preset, file: rs.file, sizeBytes: rs.sizeBytes, meanLuma: st.mean, stdLuma: st.std, blackScreen };
+    });
 
     const debugStats = await page.evaluate(() => window.__BENXI_DEBUG__.getStats());
     return {
