@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { AABB, ParcelData } from '../types';
+import { localToWorld } from '../types';
 import {
   createCurvedSloganTexture,
   createErgaoBrickFacadeTexture,
@@ -18,6 +19,8 @@ export interface CampusBuildResult {
   treeCrowns: Array<{ mesh: THREE.Object3D; phase: number; baseRotZ: number }>;
   nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>;
   ceilingFans: THREE.Object3D[];
+  hoopWorldPositions: THREE.Vector3[];
+  seatLocal?: { u: number; v: number; lookU: number; lookV: number };
   doorToggle?: {
     position: THREE.Vector3;
     toggle: () => boolean;
@@ -246,6 +249,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   });
 
   // 12 Green Curved Outdoor Basketball Hoops placed accurately along the 2x3 courts
+  const hoopWorldPositions: THREE.Vector3[] = [];
   const courtUs = [29.5, 46.5];
   const courtRowVs = [34.0, 62.0, 90.0];
   for (const cu of courtUs) {
@@ -254,11 +258,15 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
       hNorth.rotation.y = Math.PI / 2;
       hNorth.position.set(cu, 0.16, rv - 10.2);
       campusGroup.add(hNorth);
+      const wn = localToWorld(cu, rv - 8.9, parcel.frame);
+      hoopWorldPositions.push(new THREE.Vector3(wn.x, 2.95, wn.z));
 
       const hSouth = createGreenHoop(-1);
       hSouth.rotation.y = Math.PI / 2;
       hSouth.position.set(cu, 0.16, rv + 10.2);
       campusGroup.add(hSouth);
+      const ws = localToWorld(cu, rv + 8.9, parcel.frame);
+      hoopWorldPositions.push(new THREE.Vector3(ws.x, 2.95, ws.z));
     }
   }
 
@@ -290,14 +298,15 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
 
   // 3. E-shape 3 Teaching Wings + 3 Iconic Dark-Green-Glass Sloped Stair Towers!
   let doorToggle: CampusBuildResult['doorToggle'];
+  let seatLocal: CampusBuildResult['seatLocal'];
   for (const w of ec.wings) {
     const wH = w.floors * w.floorHeight;
     if (w.hasInterior) {
-      // Middle wing houses L3 REAL 2022级12班 classroom on Level 1!
       const res = buildClass12Interior(w, ec.wallBrickColor, ec.wallTopWhiteColor, ec.roofColor, nightCallbacks);
       campusGroup.add(res.group);
       colliders.push(...res.colliders);
       ceilingFans.push(...res.ceilingFans);
+      seatLocal = res.seatLocal;
       doorToggle = res.doorToggle;
     } else {
       const wMesh = makeBrickBox(
@@ -479,5 +488,5 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   });
 
   scene.add(campusGroup);
-  return { campusGroup, colliders, flagMesh, treeCrowns, nightCallbacks, ceilingFans, doorToggle };
+  return { campusGroup, colliders, flagMesh, treeCrowns, nightCallbacks, ceilingFans, hoopWorldPositions, seatLocal, doorToggle };
 }

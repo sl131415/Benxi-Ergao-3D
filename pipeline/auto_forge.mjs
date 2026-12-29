@@ -41,7 +41,7 @@ const TRACKS = [
   },
   {
     id: 'track_2_class12',
-    name: '2022级12班教室 1:1 极客级细节雕琢',
+    name: '2024届 高三(13)班与高三(5)班教室 1:1 细节雕琢',
     files: ['web/src/world/interiorBuilder.ts', 'web/src/render/toonMaterials.ts'],
     previewPreset: 'class12_front',
     refPresets: ['class12_front', 'class12_back'],
@@ -401,7 +401,7 @@ async function runSingleIteration(state, control) {
     `【硬性要求】：\n` +
     `1. 调用 propose_code_edits 提交精确搜索替换补丁；每个 target 必须一字不差出现在下方原代码中（建议 1-3 个小而稳的 edits，总替换行数控制在 120 行以内，切勿重写无关代码）。\n` +
     `2. 严禁引入新 npm 依赖或外部网络 URL，严禁删除已有公开导出类型/函数签名，确保 TypeScript 严格模式 0 错误。\n` +
-    `3. 保持所有中文名称、2022级12班、崇德尚美/开智养正等真实设定准确无误。\n` +
+    `3. 保持所有中文名称、2024届 高三(13)班与高三(5)班（绝对不要写成 2022级12班！）、崇德尚美/开智养正等真实设定准确无误。\n` +
     `\n【当前完整文件内容】：\n\`\`\`\n${origCode}\n\`\`\``;
 
   const builderResp = await callGdouChat({

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ChunkData, ParcelData, SatelliteMeta } from '../types';
-import { toonMat, createSignTexture, createTaizichengTowerFacadeTexture } from '../render/toonMaterials';
+import { toonMat, createNameTagSprite, createSignTexture, createTaizichengTowerFacadeTexture } from '../render/toonMaterials';
 import { localToWorld } from '../types';
 
 export function createElevationSampler(chunk: ChunkData) {
@@ -96,7 +96,8 @@ export function buildTerrainAndCity(
   chunk: ChunkData,
   parcel: ParcelData,
   getHeight: (x: number, z: number) => number,
-  satMeta?: SatelliteMeta | null
+  satMeta?: SatelliteMeta | null,
+  macroData?: any
 ): CityBuildResult {
   const group = new THREE.Group();
   group.name = 'benxi_city_layer';
@@ -334,6 +335,47 @@ export function buildTerrainAndCity(
   cityRotGroup.add(shopBoard);
 
   group.add(cityRotGroup);
+
+  // 7. Macro Open-World Benxi (Mingshan + Pingshan 6km x 5.5km) skyline, Taizi River & landmark beacons!
+  if (macroData && Array.isArray(macroData.landmarks)) {
+    const farRoadMat = toonMat('#475569', { side: THREE.DoubleSide });
+    const farWaterMat = toonMat('#0ea5e9', { side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+    for (const r of (macroData.roads || []).slice(0, 180)) {
+      if (r.points?.length >= 2) addRibbon(group, r.points, 12, 0.12, farRoadMat, () => 0, 3200);
+    }
+    for (const w of macroData.waterways || []) {
+      if (w.points?.length >= 2) addRibbon(group, w.points, 65, 0.04, farWaterMat, () => -0.6, 3400);
+    }
+    // Render real OSM macro buildings far outside the Taizicheng core
+    const farBldgMat = toonMat('#94a3b8');
+    for (const b of macroData.buildings || []) {
+      const p0 = b.points?.[0];
+      if (!p0 || Math.hypot(p0.x, p0.z) < 260) continue;
+      let cx = 0, cz = 0;
+      for (const p of b.points) { cx += p.x; cz += p.z; }
+      cx /= b.points.length; cz /= b.points.length;
+      const bw = Math.min(48, Math.max(12, Math.abs((b.points[1]?.x ?? cx + 10) - p0.x) * 1.6));
+      const bh = Math.min(90, Math.max(10, b.height || 18));
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw * 0.85), farBldgMat);
+      m.position.set(cx, bh / 2, cz);
+      group.add(m);
+    }
+    // Glowing landmark sky-beacons (Genshin-like Teleport Waypoint beams across Benxi!)
+    for (const lm of macroData.landmarks) {
+      if (lm.id === 'taizicheng_campus') continue;
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 2.2, 260, 8),
+        new THREE.MeshBasicMaterial({ color: lm.color || '#38bdf8', transparent: true, opacity: 0.28 })
+      );
+      beam.position.set(lm.x, 130, lm.z);
+      group.add(beam);
+      const tag = createNameTagSprite(lm.name, '航拍可飞往', lm.color || '#38bdf8');
+      tag.position.set(lm.x, 155, lm.z);
+      tag.scale.set(90, 20, 1);
+      group.add(tag);
+    }
+  }
+
   scene.add(group);
 
   return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights };

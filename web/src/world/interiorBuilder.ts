@@ -7,6 +7,7 @@ import {
   createErgaoBrickFacadeTexture,
   createNameTagSprite,
   createRulesPosterTexture,
+  createSignTexture,
   toonMat,
 } from '../render/toonMaterials';
 
@@ -118,13 +119,13 @@ export function buildClass12Interior(
     g.add(curt);
   });
 
-  // Inner plaster back-fill for south wall sides
+  // Inner plaster back-fill for south wall pillar (avoid floating over glass!)
   const rulesPoster = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.85, 1.25),
+    new THREE.PlaneGeometry(0.75, 1.1),
     toonMat('#ffffff', { map: createRulesPosterTexture() })
   );
   rulesPoster.rotation.y = Math.PI;
-  rulesPoster.position.set(2.2, 1.95, w.depth / 2 - 0.42);
+  rulesPoster.position.set(4.5, 1.95, w.depth / 2 - 0.42);
   g.add(rulesPoster);
 
   // North corridor wall (z = zNorth = -3.2) with wooden door opening at x ∈ [-4.4, -3.1]
@@ -270,11 +271,11 @@ export function buildClass12Interior(
     });
   });
 
-  // Interior warm ceiling fluorescent glow
-  const lightA = new THREE.PointLight('#fffbeb', 24, 18, 1.3);
+  // Interior warm ceiling fluorescent glow (balanced for crisp Bloom)
+  const lightA = new THREE.PointLight('#fffbeb', 9, 16, 1.4);
   lightA.position.set(-2.6, h1 - 0.5, roomCz);
   g.add(lightA);
-  const lightB = new THREE.PointLight('#fffbeb', 24, 18, 1.3);
+  const lightB = new THREE.PointLight('#fffbeb', 9, 16, 1.4);
   lightB.position.set(2.6, h1 - 0.5, roomCz);
   g.add(lightB);
 
@@ -299,8 +300,8 @@ export function buildClass12Interior(
     matShort.emissiveMap = isNight ? nightShort : null;
     matShort.needsUpdate = true;
 
-    lightA.intensity = isNight ? 34 : 20;
-    lightB.intensity = isNight ? 34 : 20;
+    lightA.intensity = isNight ? 18 : 8;
+    lightB.intensity = isNight ? 18 : 8;
   });
 
   const upperBody = new THREE.Mesh(
@@ -312,15 +313,49 @@ export function buildClass12Interior(
   upperBody.receiveShadow = true;
   g.add(upperBody);
 
-  const tag = createNameTagSprite('中翼 1F · 2022级12班（可进入）', '崇德尚美 · 白桌套 · 蓝橙柜', '#facc15');
+  // White radiator under window (IMG_6193!)
+  const rad = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.56, 0.16), toonMat('#f8fafc'));
+  rad.position.set(-1.5, 0.42, w.depth / 2 - 0.52);
+  g.add(rad);
+
+  // Printer & water dispenser next to podium
+  const printer = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.42), toonMat('#e2e8f0'));
+  printer.position.set(xFront + 0.55, 1.05, zNorth + 0.9);
+  g.add(printer);
+  const sideDesk = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.86, 0.72), toonMat('#a17a55'));
+  sideDesk.position.set(xFront + 0.55, 0.48, zNorth + 0.9);
+  g.add(sideDesk);
+
+  // Red fire extinguisher cabinet on corridor wall
+  const fireBox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.78, 0.22), toonMat('#dc2626'));
+  fireBox.position.set(2.4, 1.2, zNorth - 0.16);
+  g.add(fireBox);
+
+  // Corridor door plaques: 高三(13)班 & adjacent 高三(5)班
+  const p13 = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 0.34, 0.08),
+    toonMat('#ffffff', { map: createSignTexture('2024届 高三(13)班', '', '#1e3a8a', '#f8fafc', '#93c5fd') })
+  );
+  p13.position.set(-3.75, 2.55, zNorth - 0.18);
+  g.add(p13);
+
+  const p5 = new THREE.Mesh(
+    new THREE.BoxGeometry(1.3, 0.34, 0.08),
+    toonMat('#ffffff', { map: createSignTexture('2024届 高三(5)班', '', '#1d4ed8', '#fef08a', '#facc15') })
+  );
+  p5.position.set(7.6, 2.55, zNorth - 0.18);
+  g.add(p5);
+
+  const tag = createNameTagSprite('中翼 1F · 2024届 高三(13)班 / (5)班', '崇德尚美 · 白桌套 · 蓝橙柜', '#facc15');
   tag.position.set(-2, h1 + upperH + 4.8, 0);
-  tag.scale.set(11.0, 2.2, 1);
+  tag.scale.set(11.5, 2.2, 1);
   g.add(tag);
 
   return {
     group: g,
     colliders,
     ceilingFans,
+    seatLocal: { u: w.u + 1.0, v: w.v + 3.4, lookU: w.u + xFront + 0.5, lookV: w.v + roomCz },
     doorToggle: {
       position: new THREE.Vector3(w.u - 3.7, 1.5, w.v + zNorth),
       toggle: () => {

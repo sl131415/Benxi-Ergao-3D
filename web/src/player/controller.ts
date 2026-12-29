@@ -5,12 +5,17 @@ import { toonMat } from '../render/toonMaterials';
 
 export class PlayerController {
   public avatar: THREE.Group;
+  public gliderWing: THREE.Group;
   public position = new THREE.Vector3();
-  public yaw = 0; // camera yaw in world space
+  public yaw = 0;
   public pitch = 0.28;
   public camDist = 11.5;
   public isAerial = false;
+  public isGliding = false;
+  public isSitting = false;
 
+  private sitLookTarget: THREE.Vector3 | null = null;
+  private savedPosBeforeSit = new THREE.Vector3();
   private velocityY = 0;
   private grounded = true;
   private keys = new Set<string>();
@@ -46,7 +51,6 @@ export class PlayerController {
     this.getHeight = getHeight;
     this.onModeChange = onModeChange;
 
-    // Stylized anime-school-uniform protagonist
     this.avatar = new THREE.Group();
     const skin = toonMat('#fde2c4');
     const shirt = toonMat('#f8fafc');
@@ -74,6 +78,21 @@ export class PlayerController {
     );
     hairCap.position.set(0, 1.79, -0.02);
     this.avatar.add(hairCap);
+
+    // Genshin-like stylized blue glider wing (appears when pressing Space again in mid-air!)
+    this.gliderWing = new THREE.Group();
+    this.gliderWing.position.set(0, 2.38, -0.1);
+    const wingMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+    const leftWing = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), wingMat);
+    leftWing.position.set(-0.82, 0.1, 0);
+    leftWing.rotation.x = Math.PI / 2 - 0.15;
+    leftWing.rotation.y = 0.2;
+    const rightWing = leftWing.clone();
+    rightWing.position.x = 0.82;
+    rightWing.rotation.y = -0.2;
+    this.gliderWing.add(leftWing, rightWing);
+    this.gliderWing.visible = false;
+    this.avatar.add(this.gliderWing);
 
     const legGeo = new THREE.BoxGeometry(0.2, 0.68, 0.22);
     this.legL = new THREE.Mesh(legGeo, pants);
@@ -105,9 +124,16 @@ export class PlayerController {
     window.addEventListener('keydown', (e) => {
       if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
       const code = e.code;
+      const isFresh = !this.keys.has(code);
       this.keys.add(code);
-      if (code === 'KeyF') {
+      if (code === 'KeyF' && !this.isSitting) {
         this.setAerial(!this.isAerial);
+      } else if (code === 'Space' && isFresh && !this.isAerial && !this.isSitting && !this.grounded) {
+        // Double-tap Space mid-air to deploy / close Wind Glider!
+        this.isGliding = !this.isGliding;
+        this.gliderWing.visible = this.isGliding;
+      } else if (this.isSitting && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(code)) {
+        this.standUp();
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -127,19 +153,40 @@ export class PlayerController {
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
       this.yaw -= dx * 0.0052;
-      this.pitch = Math.max(this.isAerial ? -1.35 : -0.22, Math.min(1.38, this.pitch + dy * 0.0046));
+      this.pitch = Math.max(this.isAerial ? -1.35 : -0.25, Math.min(1.38, this.pitch + dy * 0.0046));
     });
     this.domElement.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        this.camDist = Math.max(2.6, Math.min(110, this.camDist + e.deltaY * 0.015));
+        this.camDist = Math.max(2.2, Math.min(180, this.camDist + e.deltaY * 0.018));
       },
       { passive: false }
     );
   }
 
+  public sitAtSeat(worldPos: THREE.Vector3, lookTarget: THREE.Vector3) {
+    this.savedPosBeforeSit.copy(this.position);
+    this.isSitting = true;
+    this.isGliding = false;
+    this.gliderWing.visible = false;
+    this.avatar.visible = false;
+    this.position.copy(worldPos);
+    this.sitLookTarget = lookTarget.clone();
+  }
+
+  public standUp() {
+    if (!this.isSitting) return;
+    this.isSitting = false;
+    this.sitLookTarget = null;
+    this.avatar.visible = !this.isAerial;
+    if (this.savedPosBeforeSit.lengthSq() > 0) this.position.copy(this.savedPosBeforeSit);
+  }
+
   public setAerial(enabled: boolean) {
+    this.isSitting = false;
+    this.isGliding = false;
+    this.gliderWing.visible = false;
     this.isAerial = enabled;
     this.avatar.visible = !enabled;
     if (enabled && this.position.y < 18) {
@@ -155,14 +202,21 @@ export class PlayerController {
 
   public teleportLocal(u: number, v: number, yawLocal = 0, aerial = false) {
     const wp = localToWorld(u, v, this.frame);
-    this.position.set(wp.x, aerial ? 78 : Math.max(this.getHeight(wp.x, wp.z), 0.16), wp.z);
-    this.yaw = this.frame.rotationY + yawLocal;
+    this.teleportWorld(wp.x, wp.z, this.frame.rotationY + yawLocal, aerial);
+  }
+
+  public teleportWorld(wx: number, wz: number, worldYaw = 0, aerial = false) {
+    this.isSitting = false;
+    this.isGliding = false;
+    this.gliderWing.visible = false;
+    this.position.set(wx, aerial ? 88 : Math.max(this.getHeight(wx, wz), 0.16), wz);
+    this.yaw = worldYaw;
     this.velocityY = 0;
     this.grounded = true;
     this.isAerial = aerial;
     this.avatar.visible = !aerial;
     if (aerial) {
-      this.pitch = 0.65;
+      this.pitch = 0.62;
       this.camDist = 36;
     } else {
       this.pitch = 0.26;
@@ -188,6 +242,12 @@ export class PlayerController {
   }
 
   public update(dt: number) {
+    if (this.isSitting && this.sitLookTarget) {
+      this.camera.position.set(this.position.x, this.position.y + 1.38, this.position.z);
+      this.camera.lookAt(this.sitLookTarget);
+      return;
+    }
+
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
@@ -202,23 +262,22 @@ export class PlayerController {
     const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
     if (this.isAerial) {
-      const speed = (sprint ? 95 : 42) * dt;
+      const speed = (sprint ? 160 : 58) * dt;
       if (moving) {
         const len = Math.hypot(mx, mz);
         this.position.x += (mx / len) * speed;
         this.position.z += (mz / len) * speed;
       }
-      if (this.keys.has('Space') || this.keys.has('KeyQ')) this.position.y += speed * 0.75;
-      if (this.keys.has('KeyC') || this.keys.has('ControlLeft')) this.position.y -= speed * 0.75;
+      if (this.keys.has('Space') || this.keys.has('KeyQ')) this.position.y += speed * 0.78;
+      if (this.keys.has('KeyC') || this.keys.has('ControlLeft')) this.position.y -= speed * 0.78;
       const minY = this.getHeight(this.position.x, this.position.z) + 2;
-      this.position.y = Math.max(minY, Math.min(480, this.position.y));
+      this.position.y = Math.max(minY, Math.min(720, this.position.y));
     } else {
-      const speed = (sprint ? 16.5 : 8.2) * dt;
+      const speed = (this.isGliding ? 16.0 : sprint ? 16.5 : 8.2) * dt;
       if (moving) {
         const len = Math.hypot(mx, mz);
         const dx = (mx / len) * speed;
         const dz = (mz / len) * speed;
-
         if (!this.collides(this.position.x + dx, this.position.z)) this.position.x += dx;
         if (!this.collides(this.position.x, this.position.z + dz)) this.position.z += dz;
 
@@ -230,10 +289,14 @@ export class PlayerController {
       }
 
       if (this.keys.has('Space') && this.grounded) {
-        this.velocityY = 7.4;
+        this.velocityY = 8.4;
         this.grounded = false;
       }
-      this.velocityY -= 20.5 * dt;
+      if (this.isGliding) {
+        this.velocityY = Math.max(-1.6, this.velocityY - 6.0 * dt);
+      } else {
+        this.velocityY -= 20.5 * dt;
+      }
       this.position.y += this.velocityY * dt;
 
       const groundY = Math.max(0.16, this.getHeight(this.position.x, this.position.z));
@@ -241,9 +304,10 @@ export class PlayerController {
         this.position.y = groundY;
         this.velocityY = 0;
         this.grounded = true;
+        this.isGliding = false;
+        this.gliderWing.visible = false;
       }
 
-      // Simple walk cycle animation
       if (moving && this.grounded) {
         this.animTime += dt * (sprint ? 13 : 8.5);
         const swing = Math.sin(this.animTime) * 0.65;
@@ -259,12 +323,11 @@ export class PlayerController {
       }
     }
 
-    // Clamp player within the 1.8km chunk area
-    this.position.x = Math.max(-850, Math.min(850, this.position.x));
-    this.position.z = Math.max(-850, Math.min(850, this.position.z));
+    // Expanded open-world bounds: ±3,200m covering Mingshan Taizicheng → Xiaofang Rd → Taizi River → Pingshan!
+    this.position.x = Math.max(-3200, Math.min(3200, this.position.x));
+    this.position.z = Math.max(-3200, Math.min(3200, this.position.z));
     this.avatar.position.copy(this.position);
 
-    // Smooth orbit camera behind player (or drone view in aerial mode)
     if (this.isAerial) {
       const lookDir = new THREE.Vector3(
         -Math.sin(this.yaw) * Math.cos(this.pitch),

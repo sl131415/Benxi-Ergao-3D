@@ -538,7 +538,7 @@ export function createClass12BlackboardTexture(): THREE.CanvasTexture {
   ctx.fillText('    2.全书刷特色题', 784, 152);
   ctx.fillText('    3.背第三单元第16课', 784, 186);
   ctx.fillText('英：读背核心词汇', 784, 232);
-  ctx.fillText('十二十二，加油冲刺！', 784, 276);
+  ctx.fillText('十 三 班，加油冲刺！', 784, 276);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -574,7 +574,10 @@ export function createClass12BackBoardTexture(): THREE.CanvasTexture {
   ctx.fillText('争做文明二高人', 165, 185);
   ctx.fillStyle = '#9b2c2c';
   ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
-  ctx.fillText('2022级12班', 165, 224);
+  ctx.fillText('2024届 高三(13)班', 165, 224);
+  ctx.fillStyle = '#336b58';
+  ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
+  ctx.fillText('5班 · 13班 青春记忆', 165, 250);
 
   // Red label pills
   const drawPill = (x: number, y: number, label: string, lines: string[]) => {
@@ -593,9 +596,9 @@ export function createClass12BackBoardTexture(): THREE.CanvasTexture {
   };
 
   drawPill(380, 56, '班级理念', ['积跬步以至千里', '积小流以成江海']);
-  drawPill(380, 196, '口  号', ['十二十二', '永不言弃', '奋发图强', '共创辉煌']);
+  drawPill(380, 196, '口  号', ['2024届', '永不言弃', '奋发图强', '共创辉煌']);
   drawPill(595, 56, '班  训', ['宁静致远', '厚积薄发']);
-  drawPill(595, 196, '班级寄语', ['学而时习之', '不亦说乎', '笃行致远']);
+  drawPill(595, 196, '青春寄语', ['5班 · 13班', '携手同行', '前程似锦']);
 
   // Right bamboo circle illustration
   ctx.fillStyle = '#fef3c7';

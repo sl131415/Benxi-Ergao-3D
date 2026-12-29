@@ -1,13 +1,18 @@
 import './styles.css';
 import * as THREE from 'three';
+import type { GpsPhotoPin } from './geo/gps';
 import type { MemoryItem, ParcelData, SatelliteMeta } from './types';
 import { localToWorld, worldToLocal } from './types';
 import { ChunkManager, GeoProjection } from './geo/projection';
 import { SkySystem } from './render/skySystem';
+import { PostFxPipeline } from './render/postFx';
+import { createNameTagSprite } from './render/toonMaterials';
 import { buildTerrainAndCity, createElevationSampler } from './world/terrainAndCity';
 import { buildCampus } from './world/campusBuilder';
+import { buildStylizedGrass } from './world/stylizedGrass';
 import { PlayerController } from './player/controller';
 import { buildNpcsAndMemories } from './interaction/npcsAndMemories';
+import { BasketballGame } from './interaction/basketballGame';
 import { CampusHUD } from './ui/hud';
 
 function createLoadingOverlay() {
@@ -15,8 +20,8 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城校区 V2.0 实景世界…</div>
-    <div style="font-size:12px;color:#94a3b8;" id="load-status">读取 Z18 高清卫星图与真实建筑蓝图</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 V3.0…</div>
+    <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
   return {
@@ -37,43 +42,71 @@ async function boot() {
 
   try {
     const chunkMgr = new ChunkManager();
-    const [chunk, parcelRes, memRes, satRes] = await Promise.all([
+    const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes] = await Promise.all([
       chunkMgr.loadChunk('0_0'),
       fetch('/api/parcel/benxi_ergao_taizicheng'),
       fetch('/api/memories'),
       fetch('/data-assets/satellite/taizicheng_z18_meta.json').catch(() => null),
+      fetch('/api/gis/macro').catch(() => null),
+      fetch('/api/inbox/gps-pins').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 V2.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 V3.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     const memories: MemoryItem[] = memRes.ok ? ((await memRes.json()).memories || []) : [];
     const satMeta: SatelliteMeta | null = satRes && satRes.ok ? await satRes.json() : null;
+    const macroData: any = macroRes && macroRes.ok ? await macroRes.json() : null;
+    const gpsPins: GpsPhotoPin[] = gpsRes && gpsRes.ok ? ((await gpsRes.json()).pins || []) : [];
 
-    loader.setText('重建 E 字形红砖白顶教学楼、6 片操场篮球场与 2022级12班教室…');
+    loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#cbe8fc', 0.00068);
+    scene.fog = new THREE.FogExp2('#cbe8fc', 0.00055);
 
-    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 4200);
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 6500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.04;
     renderer.domElement.className = 'webgl';
     app.appendChild(renderer.domElement);
 
+    const postFx = new PostFxPipeline(renderer, scene, camera);
     const proj = new GeoProjection(chunk.origin);
     const sky = new SkySystem(scene);
     const getHeight = createElevationSampler(chunk);
 
-    const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta);
+    const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData);
     const campus = buildCampus(scene, parcel);
+    const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
+    const bball = new BasketballGame(scene, campus.hoopWorldPositions);
+
+    // Place tiny cyan photo-pins at exact EXIF GPS locations from uploaded phone photos!
+    const pinMeshes: Array<{ pin: GpsPhotoPin; worldPos: THREE.Vector3 }> = [];
+    const pinGroup = new THREE.Group();
+    for (const pin of gpsPins) {
+      const py = Math.max(0.18, getHeight(pin.x, pin.z));
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.65, 6),
+        new THREE.MeshBasicMaterial({ color: '#22d3ee' })
+      );
+      cone.rotation.x = Math.PI;
+      cone.position.set(pin.x, py + 0.65, pin.z);
+      pinGroup.add(cone);
+      const t = createNameTagSprite('实景原图点', pin.filename.slice(-11, -5), '#22d3ee');
+      t.position.set(pin.x, py + 1.3, pin.z);
+      t.scale.set(1.5, 0.34, 1);
+      pinGroup.add(t);
+      pinMeshes.push({ pin, worldPos: new THREE.Vector3(pin.x, py, pin.z) });
+    }
+    scene.add(pinGroup);
 
     sky.onModeChange((isNight, isRainy) => {
       city.nightCallbacks.forEach((cb) => cb(isNight, isRainy));
       campus.nightCallbacks.forEach((cb) => cb(isNight, isRainy));
+      postFx.setRainyMood(isRainy, isNight);
     });
 
     const interactables = buildNpcsAndMemories(scene, parcel.frame, parcel.npcs, memories, getHeight);
@@ -90,7 +123,6 @@ async function boot() {
       (isAerial) => hud?.setModeLabel(isAerial)
     );
 
-    // Default V2.0 spawn: exact photo-match angle on the sports field facing the E-complex & curved rotunda!
     const defaultSpawn = parcel.spawnPoints[0];
     player.teleportLocal(defaultSpawn.u, defaultSpawn.v, defaultSpawn.yaw ?? -1.35, false);
     player.pitch = 0.08;
@@ -105,12 +137,15 @@ async function boot() {
         city.roadGroup.visible = !isSatLayer;
         return isSatLayer;
       },
+      onToggleBloom: () => {
+        postFx.enabled = !postFx.enabled;
+        return postFx.enabled;
+      },
       onTeleport: (id) => {
         const sp = parcel.spawnPoints.find((x) => x.id === id);
         if (!sp) return;
         player.teleportLocal(sp.u, sp.v, sp.yaw ?? 0, Boolean(sp.aerial));
         if (id === 'class_2022_12') {
-          // Cozy close camera inside 2022级12班 looking directly at 崇德尚美/开智养正 & white ruffled desks!
           player.camDist = 2.8;
           player.pitch = 0.14;
         } else if (id === 'photo_spot') {
@@ -118,30 +153,42 @@ async function boot() {
           player.pitch = 0.08;
         }
       },
+      onTeleportLatLon: (lat, lon, aerial = true) => {
+        const enu = proj.latLonToENU(lat, lon);
+        player.teleportWorld(enu.x, enu.z, 0, aerial);
+        hud.showToast(`已空降至 ${lat.toFixed(5)}°N, ${lon.toFixed(5)}°E`);
+      },
       onToggleMode: () => player.setAerial(!player.isAerial),
       onMemoryAdded: (mem) => interactables.addMemoryMesh(mem),
       getPlayerPos: () => ({ x: player.position.x, z: player.position.z }),
+      getGpsPinCount: () => gpsPins.length,
     });
 
-    // Apply initial sky callbacks once
     city.nightCallbacks.forEach((cb) => cb(false, false));
     campus.nightCallbacks.forEach((cb) => cb(false, false));
+    postFx.setRainyMood(false, false);
 
     let pendingAction: (() => void) | null = null;
     window.addEventListener('keydown', (e) => {
       if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-      if (e.code === 'KeyE' && pendingAction && !hud.isModalOpen()) pendingAction();
-      else if (e.code === 'Escape' && hud.isModalOpen()) hud.closeModal();
+      if (e.code === 'KeyE' && !hud.isModalOpen()) {
+        if (player.isSitting) player.standUp();
+        else if (pendingAction) pendingAction();
+      } else if (e.code === 'Escape' && hud.isModalOpen()) hud.closeModal();
     });
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      postFx.resize(window.innerWidth, window.innerHeight);
     });
 
     const flagGeo = campus.flagMesh.geometry as THREE.PlaneGeometry;
     const flagBasePos = new Float32Array((flagGeo.attributes.position as THREE.BufferAttribute).array);
+
+    const seatWorld = campus.seatLocal ? localToWorld(campus.seatLocal.u, campus.seatLocal.v, parcel.frame) : null;
+    const seatLook = campus.seatLocal ? localToWorld(campus.seatLocal.lookU, campus.seatLocal.lookV, parcel.frame) : null;
 
     const clock = new THREE.Clock();
     const animate = () => {
@@ -151,25 +198,22 @@ async function boot() {
 
       if (!hud.isModalOpen()) player.update(dt);
       sky.updateRain(dt, player.position);
+      grass.update(elapsed);
       interactables.update(elapsed, player.position);
 
-      // Gentle breeze on trees
+      const shotMsg = bball.update(dt);
+      if (shotMsg) hud.showToast(shotMsg);
+
       for (const t of campus.treeCrowns) {
         t.mesh.rotation.z = t.baseRotZ + Math.sin(elapsed * 1.15 + t.phase) * 0.032;
       }
+      for (const fan of campus.ceilingFans) fan.rotation.y += dt * 2.2;
 
-      // Spin 4 ceiling fans inside 2022级12班
-      for (const fan of campus.ceilingFans) {
-        fan.rotation.y += dt * 2.2;
-      }
-
-      // Blink red rooftop beacons on Taizicheng apartment towers
       const blinkOn = Math.sin(elapsed * 3.1) > 0.2;
       for (let i = 0; i < city.beaconLights.length; i++) {
-        city.beaconLights[i].visible = (i % 2 === 0 ? blinkOn : !blinkOn);
+        city.beaconLights[i].visible = i % 2 === 0 ? blinkOn : !blinkOn;
       }
 
-      // Waving school flag
       const fPos = flagGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < fPos.count; i++) {
         const bx = flagBasePos[i * 3];
@@ -180,10 +224,11 @@ async function boot() {
       }
       fPos.needsUpdate = true;
 
-      // Nearest interactable prompt
       pendingAction = null;
       let promptLabel: string | null = null;
-      if (!player.isAerial) {
+      if (player.isSitting) {
+        promptLabel = '正在 2024届 高三(13)班 听课 · 按 E 或 WASD 起身';
+      } else if (!player.isAerial) {
         let bestDist = 5.4;
         for (const npc of interactables.npcs) {
           const d = player.position.distanceTo(npc.worldPos);
@@ -201,11 +246,38 @@ async function boot() {
             pendingAction = () => hud.openMemoryModal(mem.item);
           }
         }
+        for (const pm of pinMeshes) {
+          const d = player.position.distanceTo(pm.worldPos);
+          if (d < 4.0 && d < bestDist) {
+            bestDist = d;
+            promptLabel = '按 E 查看该 GPS 点的实景原图';
+            pendingAction = () => window.open(pm.pin.url, '_blank');
+          }
+        }
+        if (seatWorld && seatLook) {
+          const sd = Math.hypot(player.position.x - seatWorld.x, player.position.z - seatWorld.z);
+          if (sd < 3.6 && sd < bestDist) {
+            bestDist = sd;
+            promptLabel = '按 E 坐下听课（看崇德尚美黑板）';
+            pendingAction = () =>
+              player.sitAtSeat(
+                new THREE.Vector3(seatWorld.x, 0.18, seatWorld.z),
+                new THREE.Vector3(seatLook.x, 1.78, seatLook.z)
+              );
+          }
+        }
+        if (!promptLabel) {
+          const hoop = bball.findNearestHoop(player.position, 11.5);
+          if (hoop) {
+            promptLabel = `按 E 投篮！（当前 ${bball.score}/${bball.attempts}）`;
+            pendingAction = () => bball.shoot(player.position, hoop);
+          }
+        }
         if (campus.doorToggle) {
           const localP = worldToLocal(player.position.x, player.position.z, parcel.frame);
           const dd = Math.hypot(localP.u - campus.doorToggle.position.x, localP.v - campus.doorToggle.position.z);
-          if (dd < 4.5 && dd < bestDist) {
-            promptLabel = campus.doorToggle.isOpen() ? '按 E 关上12班教室门' : '按 E 推开12班教室门';
+          if (dd < 4.0 && dd < bestDist) {
+            promptLabel = campus.doorToggle.isOpen() ? '按 E 关上13班教室门' : '按 E 推开13班教室门';
             pendingAction = () => campus.doorToggle?.toggle();
           }
         }
@@ -213,11 +285,11 @@ async function boot() {
       hud.setPrompt(promptLabel, pendingAction ?? undefined);
       hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
 
-      renderer.render(scene, camera);
+      postFx.render();
     };
 
     hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
-    renderer.render(scene, camera);
+    postFx.render();
 
     const runtimeErrors: string[] = [];
     window.addEventListener('error', (ev) => runtimeErrors.push(String(ev.message || ev.error || 'unknown error')));
@@ -233,31 +305,22 @@ async function boot() {
       if (hour !== undefined && !rainy) sky.setHour(hour);
       const cp = localToWorld(camU, camV, parcel.frame);
       const lp = localToWorld(lookU, lookV, parcel.frame);
-      debugCamOverride = {
-        pos: new THREE.Vector3(cp.x, camY, cp.z),
-        look: new THREE.Vector3(lp.x, lookY, lp.z),
-      };
+      debugCamOverride = { pos: new THREE.Vector3(cp.x, camY, cp.z), look: new THREE.Vector3(lp.x, lookY, lp.z) };
       player.avatar.visible = false;
       camera.position.copy(debugCamOverride.pos);
       camera.lookAt(debugCamOverride.look);
       hud.update(cp.x, cp.z, camY, Math.atan2(cp.x - lp.x, cp.z - lp.z));
-      renderer.render(scene, camera);
+      postFx.render();
     };
 
     const setPreset = (name: string) => {
-      if (name === 'photo_day') {
-        setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 16.3);
-      } else if (name === 'photo_rain') {
-        setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
-      } else if (name === 'class12_front') {
-        setLocalView(99.6, 68.0, 1.85, 89.2, 68.0, 1.75, false, 15.0);
-      } else if (name === 'class12_back') {
-        setLocalView(90.5, 68.0, 1.85, 100.4, 68.0, 1.7, false, 15.0);
-      } else if (name === 'aerial_campus') {
-        setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
-      } else if (name === 'street_gate') {
-        setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
-      } else {
+      if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 16.3);
+      else if (name === 'photo_rain') setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
+      else if (name === 'class12_front') setLocalView(99.6, 68.0, 1.85, 89.2, 68.0, 1.75, false, 15.0);
+      else if (name === 'class12_back') setLocalView(90.5, 68.0, 1.85, 100.4, 68.0, 1.7, false, 15.0);
+      else if (name === 'aerial_campus') setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
+      else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
+      else {
         debugCamOverride = null;
         player.avatar.visible = !player.isAerial;
       }

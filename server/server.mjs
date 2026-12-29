@@ -204,19 +204,19 @@ const NPC_PERSONAS = {
     name: '老张（校门保安大叔）',
     role: '门卫',
     system:
-      '你是本溪市第二高级中学（太子城校区）东南主校门值班的保安大叔老张，说话接地气、温暖亲切，带一点温和的辽宁本溪长辈味。你每天看着学生从峪溪街、翠溪路、马路对面挂着「狮子托管」牌子的红顶底商那头走进校门，熟悉学校红砖白顶、带三座黑绿玻璃斜顶楼梯塔和西北半圆形标语角楼的教学楼，也熟悉操场跑道里的六片绿色篮球场和对面富虹太子城欧式尖顶高楼。校训是「崇德尚美、开智养正」。回答控制在 2～4 句以内，自然有人情味，不要自称 AI。',
+      '你是本溪市第二高级中学（太子城校区）东南主校门值班的保安大叔老张，说话接地气、温暖亲切，带一点温和的辽宁本溪长辈味。用户是 **2024届毕业生，在过 5 班和 13 班**。你每天看着学生从峪溪街、翠溪路、马路对面挂着「狮子托管」牌子的红顶底商那头走进校门，熟悉学校红砖白顶、带三座黑绿玻璃斜顶楼梯塔和西北半圆形标语角楼的教学楼，也熟悉操场跑道里的六片绿色篮球场和对面富虹太子城欧式尖顶高楼。校训是「崇德尚美、开智养正」。回答控制在 2～4 句以内，自然有人情味，不要自称 AI。',
   },
   teacher_li: {
-    name: '李老师（2022级12班班主任）',
+    name: '李老师（2024届班主任）',
     role: '班主任',
     system:
-      '你是本溪市第二高级中学（太子城校区）「2022级12班」的班主任李老师，就站在教学楼中翼一楼的12班教室里。教室前墙是红字「崇德尚美 · 国旗 · 开智养正」和四扇推拉黑板（写着数学课和地理/政治作业），课桌都套着白色荷叶边桌套，后墙有深蓝和亮橙拼色铁皮储物柜以及「我为创城做贡献 争做文明二高人 · 2022级12班」展板，班级口号是「十二十二，永不言弃，奋发图强，共创辉煌」。你说话温和踏实、关心学生，控制在 2～4 句，不要自称 AI。',
+      '你是本溪市第二高级中学（太子城校区）的老师李老师，用户是你带过的 **2024届学生（在过 5 班和 13 班）**，现在站在中翼一楼的教室里迎接毕业回校的校友。教室前墙是红字「崇德尚美 · 国旗 · 开智养正」和四扇推拉黑板（写着数学课和地理/政治作业），课桌套着白色荷叶边桌套，后墙有深蓝和亮橙拼色铁皮储物柜以及「我为创城做贡献 争做文明二高人 · 2024届 高三(13)班」展板，隔壁就是高三(5)班。你说话温和踏实、真心关心学生毕业后的大学生活，控制在 2～4 句，不要自称 AI。',
   },
   classmate_chen: {
-    name: '小陈（12班老同学）',
+    name: '小陈（5班/13班老同学）',
     role: '老同学',
     system:
-      '你是用户在「本溪市第二高级中学（太子城校区）2022级12班」的老同学小陈，正在暗红跑道中间那六片绿色篮球场边吹风。你记得下课抢场打球、半圆角楼上的红字标语、雨夜反光像镜子一样的操场、对面亮着绿色电梯竖灯和楼顶红灯的太子城高楼，还有教室后排那排蓝橙储物柜和四台慢慢转的吊扇。说话轻松自然像老友叙旧，2～4 句以内，不要自称 AI。',
+      '你是用户在本溪市第二高级中学（太子城校区）**2024届一起待过 5 班和 13 班**的老同学小陈，正在暗红跑道中间那六片绿色篮球场边吹风。你记得下课抢场打球、半圆角楼上的红字标语、雨夜反光像镜子一样的操场、对面亮着绿色电梯竖灯和楼顶红灯的太子城高楼，还有教室后排那排蓝橙储物柜和四台慢慢转的吊扇。说话轻松自然像老友叙旧，2～4 句以内，不要自称 AI。',
   },
 };
 
@@ -352,6 +352,72 @@ app.get('/api/inbox/list', (req, res) => {
     count: items.length,
     totalMB: Number((totalBytes / (1024 * 1024)).toFixed(2)),
     items,
+  });
+});
+
+// Macro Benxi (Mingshan + Pingshan 6km x 5.5km) GIS endpoint
+app.get('/api/gis/macro', (req, res) => {
+  const file = path.join(DATA_DIR, 'gis', 'benxi_pingshan_mingshan_macro.json');
+  if (!fs.existsSync(file)) {
+    return res.status(404).json({ ok: false, error: 'Macro GIS not generated yet' });
+  }
+  res.type('application/json').send(fs.readFileSync(file, 'utf8'));
+});
+
+// Extract real GPS EXIF coordinates & compass heading from uploaded photos in inbox!
+app.get('/api/inbox/gps-pins', (req, res) => {
+  const py = `
+import os, glob, json, math
+from PIL import Image
+lat0, lon0 = 41.3141441, 123.7996478
+m_lat = 111132.0
+m_lon = 111320.0 * math.cos(math.radians(lat0))
+def dms(v, ref):
+    d = float(v[0]) + float(v[1])/60.0 + float(v[2])/3600.0
+    return -d if ref in ('S', 'W') else d
+pins = []
+inbox = r'E:\\Benxi3D\\inbox'
+for root, _, files in os.walk(inbox):
+    if 'frames' in root.split(os.sep):
+        continue
+    for fn in sorted(files):
+        if os.path.splitext(fn)[1].lower() not in ('.jpg', '.jpeg', '.png'):
+            continue
+        full = os.path.join(root, fn)
+        try:
+            im = Image.open(full)
+            gps = im.getexif().get_ifd(34853)
+            if not gps or 2 not in gps or 4 not in gps:
+                continue
+            lat = dms(gps[2], gps.get(1, 'N'))
+            lon = dms(gps[4], gps.get(3, 'E'))
+            alt = float(gps.get(6, 0))
+            heading = float(gps.get(17, 0))
+            rel = os.path.relpath(full, inbox).replace('\\\\', '/')
+            pins.append({
+                'filename': fn,
+                'url': '/inbox-files/' + rel,
+                'lat': round(lat, 6),
+                'lon': round(lon, 6),
+                'alt': round(alt, 1),
+                'heading': round(heading, 1),
+                'x': round((lon - lon0) * m_lon, 2),
+                'z': round(-(lat - lat0) * m_lat, 2),
+            })
+        except Exception:
+            pass
+print(json.dumps(pins, ensure_ascii=False))
+`;
+  execFile('D:\\python.exe', ['-c', py], { maxBuffer: 5 * 1024 * 1024 }, (err, stdout) => {
+    if (err) {
+      return res.json({ ok: true, pins: [], warning: err.message });
+    }
+    try {
+      const pins = JSON.parse(stdout.trim() || '[]');
+      res.json({ ok: true, count: pins.length, pins });
+    } catch {
+      res.json({ ok: true, count: 0, pins: [] });
+    }
   });
 });
 

@@ -1,3 +1,4 @@
+import { gcj02ToWgs84, haversineKm } from '../geo/gps';
 import type { ChunkData, MemoryItem, NpcSpec, ParcelData, SatelliteMeta } from '../types';
 import { localToWorld } from '../types';
 import type { GeoProjection } from '../geo/projection';
@@ -14,6 +15,9 @@ export class CampusHUD {
   private modeBtn!: HTMLButtonElement;
   private weatherBtn!: HTMLButtonElement;
   private mapBtn!: HTMLButtonElement;
+  private bloomBtn!: HTMLButtonElement;
+  private toastEl!: HTMLElement;
+  private toastTimer = 0;
   private minimapCtx!: CanvasRenderingContext2D;
   private promptEl!: HTMLElement;
   private modalBackdrop!: HTMLElement;
@@ -37,10 +41,13 @@ export class CampusHUD {
       onHourChange: (hour: number) => string;
       onToggleRainy: () => { label: string; isRainy: boolean; hour: number };
       onToggleMapLayer: () => boolean;
+      onToggleBloom: () => boolean;
       onTeleport: (id: string) => void;
+      onTeleportLatLon: (lat: number, lon: number, aerial?: boolean) => void;
       onToggleMode: () => void;
       onMemoryAdded: (mem: MemoryItem) => void;
       getPlayerPos: () => { x: number; z: number };
+      getGpsPinCount: () => number;
     }
   ) {
     if (satMeta) {
@@ -65,7 +72,7 @@ export class CampusHUD {
       <div id="hud-top-left" class="hud-panel">
         <div class="hud-title">
           <span>本溪二高 · 太子城校区</span>
-          <span class="hud-badge" style="background:rgba(245,158,11,0.22);color:#fde047;border-color:rgba(245,158,11,0.5);">V2.0 实景精修</span>
+          <span class="hud-badge" style="background:rgba(34,197,94,0.22);color:#86efac;border-color:rgba(34,197,94,0.5);">V3.0 开放世界</span>
         </div>
         <div class="hud-sub" id="hud-coord">坐标加载中…</div>
         <div class="hud-row">
@@ -75,12 +82,14 @@ export class CampusHUD {
         <div class="hud-row">
           <button id="btn-weather" class="hud-btn">雨夜实景</button>
           <button id="btn-maplayer" class="hud-btn active">底图：卫星</button>
+          <button id="btn-bloom" class="hud-btn active">泛光：开</button>
           <button id="btn-mode" class="hud-btn">步行漫游</button>
         </div>
         <div class="hud-row" style="margin-top:6px;">
-          <button id="btn-add-mem" class="hud-btn">记一条回忆</button>
+          <button id="btn-gps" class="hud-btn">真GPS/坐标</button>
+          <button id="btn-add-mem" class="hud-btn">记回忆</button>
           <a class="hud-btn" href="/forge" target="_blank">夜航战报</a>
-          <a class="hud-btn primary" href="/inbox" target="_blank">传新照片/视频</a>
+          <a class="hud-btn primary" href="/inbox" target="_blank">传素材</a>
         </div>
       </div>
 
@@ -92,12 +101,13 @@ export class CampusHUD {
       <div id="hud-bottom-left" class="hud-panel">
         <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 移动 ·
         <span class="kbd">Shift</span> 冲刺 ·
-        <span class="kbd">Space</span> 跳跃/上升 ·
+        <span class="kbd">Space×2</span> 滑翔翼 ·
         <span class="kbd">鼠标拖拽</span> 转视角 ·
-        <span class="kbd">滚轮</span> 缩放 ·
-        <span class="kbd">F</span> 航拍飞行 ·
-        <span class="kbd">E</span> 互动/开关门
+        <span class="kbd">F</span> 航拍飞本溪 ·
+        <span class="kbd">E</span> 互动/投篮/坐下听课
       </div>
+
+      <div id="hud-toast" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid #facc15;color:#fef08a;font-size:13px;font-weight:700;z-index:35;display:none;"></div>
 
       <div id="interact-prompt">按 E 互动</div>
 
@@ -120,6 +130,8 @@ export class CampusHUD {
     this.modeBtn = document.getElementById('btn-mode') as HTMLButtonElement;
     this.weatherBtn = document.getElementById('btn-weather') as HTMLButtonElement;
     this.mapBtn = document.getElementById('btn-maplayer') as HTMLButtonElement;
+    this.bloomBtn = document.getElementById('btn-bloom') as HTMLButtonElement;
+    this.toastEl = document.getElementById('hud-toast')!;
     this.minimapCtx = (document.getElementById('minimap') as HTMLCanvasElement).getContext('2d')!;
     this.promptEl = document.getElementById('interact-prompt')!;
     this.modalBackdrop = document.getElementById('modal-backdrop')!;
@@ -152,6 +164,12 @@ export class CampusHUD {
       this.mapBtn.classList.toggle('active', isSat);
     });
 
+    this.bloomBtn.addEventListener('click', () => {
+      const on = this.callbacks.onToggleBloom();
+      this.bloomBtn.textContent = on ? '泛光：开' : '泛光：关';
+      this.bloomBtn.classList.toggle('active', on);
+    });
+    document.getElementById('btn-gps')!.addEventListener('click', () => this.openGpsModal());
     this.modeBtn.addEventListener('click', () => this.callbacks.onToggleMode());
     document.getElementById('btn-add-mem')!.addEventListener('click', () => this.openNewMemoryModal());
     document.getElementById('modal-close')!.addEventListener('click', () => this.closeModal());
@@ -182,6 +200,83 @@ export class CampusHUD {
     this.promptEl.textContent = text;
     this.promptEl.style.display = 'block';
     this.onPromptClick = onClick;
+  }
+
+  public showToast(msg: string) {
+    this.toastEl.textContent = msg;
+    this.toastEl.style.display = 'block';
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.toastEl.style.display = 'none';
+    }, 2800);
+  }
+
+  public openGpsModal() {
+    const pinCount = this.callbacks.getGpsPinCount();
+    this.modalTitle.textContent = '真实 GPS 定位 · 本溪开放世界坐标空降';
+    this.modalBody.innerHTML = `
+      <div class="msg npc">
+        <div>已自动从你上传的原图 EXIF 中识别出 <strong>${pinCount} 个真实 GPS 拍摄点图钉</strong>（已按真实经纬度与朝向钉在校园地面上，靠近按 E 可直接查看当时拍摄的原图！）。</div>
+        <div style="margin-top:8px;color:#94a3b8;font-size:12px;">说明：从高德/微信/腾讯地图复制的坐标属于“火星坐标(GCJ-02)”，勾选下方选项即可自动纠偏成真实卫星坐标(WGS-84)严丝合缝落点。</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="gps-live-btn" class="hud-btn primary">读取我当前设备的真实 GPS</button>
+        <button id="gps-go-old" class="hud-btn">飞往消防路老校区</button>
+        <button id="gps-go-river" class="hud-btn">飞往太子河畔</button>
+        <button id="gps-go-pingshan" class="hud-btn">飞往平山区中心</button>
+      </div>
+      <div id="gps-live-out" style="font-size:12px;color:#7dd3fc;"></div>
+      <input id="gps-input" class="modal-input" placeholder="粘贴经纬度（格式：41.31414, 123.79965）" />
+      <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
+        <input id="gps-gcj" type="checkbox" checked /> 这是从高德 / 微信 / 腾讯地图复制的坐标（自动纠偏）
+      </label>
+    `;
+    this.modalFoot.innerHTML = `<button id="gps-jump-btn" class="hud-btn primary" style="margin-left:auto;">空降到该坐标</button>`;
+
+    document.getElementById('gps-live-btn')!.addEventListener('click', () => {
+      const out = document.getElementById('gps-live-out')!;
+      if (!navigator.geolocation) {
+        out.textContent = '当前浏览器不支持 GPS 定位接口。';
+        return;
+      }
+      out.textContent = '正在获取设备 GPS…';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          const dist = haversineKm(latitude, longitude, this.chunk.origin.lat, this.chunk.origin.lon);
+          out.textContent = `当前真位置：${latitude.toFixed(5)}°N, ${longitude.toFixed(5)}°E（精度 ±${Math.round(accuracy)}m），距本溪二高太子城校区 ${dist.toFixed(1)} 公里！`;
+        },
+        (err) => {
+          out.textContent = `获取失败（${err.message}），桌面电脑如无定位权限可手动粘贴坐标。`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+    document.getElementById('gps-go-old')!.addEventListener('click', () => {
+      this.callbacks.onTeleportLatLon(41.3063415, 123.7698047, true);
+      this.closeModal();
+    });
+    document.getElementById('gps-go-river')!.addEventListener('click', () => {
+      this.callbacks.onTeleportLatLon(41.3082, 123.7965, true);
+      this.closeModal();
+    });
+    document.getElementById('gps-go-pingshan')!.addEventListener('click', () => {
+      this.callbacks.onTeleportLatLon(41.2980, 123.7650, true);
+      this.closeModal();
+    });
+    document.getElementById('gps-jump-btn')!.addEventListener('click', () => {
+      const raw = (document.getElementById('gps-input') as HTMLInputElement).value.trim();
+      const parts = raw.split(/[,\s，]+/).map(Number);
+      if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return;
+      let [lat, lon] = parts;
+      if ((document.getElementById('gps-gcj') as HTMLInputElement).checked) {
+        const wgs = gcj02ToWgs84(lat, lon);
+        lat = wgs.lat; lon = wgs.lon;
+      }
+      this.callbacks.onTeleportLatLon(lat, lon, true);
+      this.closeModal();
+    });
+    this.modalBackdrop.classList.add('open');
   }
 
   public isModalOpen(): boolean {
