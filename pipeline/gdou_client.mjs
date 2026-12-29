@@ -99,7 +99,7 @@ export async function callGdouChat({
   tools,
   toolChoice,
   responseFormat,
-  timeoutMs = 150000,
+  timeoutMs = 360000,
   retries = 2,
 } = {}) {
   if (!API_KEY) {
