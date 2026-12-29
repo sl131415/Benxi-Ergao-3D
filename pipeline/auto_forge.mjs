@@ -436,7 +436,7 @@ async function runSingleIteration(state, control) {
     `【本轮目标】：${critique.goal}\n` +
     `【具体改造说明】：${critique.edit_instructions}\n` +
     `【硬性要求】：\n` +
-    `1. 调用 propose_code_edits 提交精确搜索替换补丁；每个 target 必须一字不差出现在下方原代码中（建议 1-3 个小而稳的 edits，总替换行数控制在 120 行以内，切勿重写无关代码）。\n` +
+    `1. 思考保持简洁直奔方案，不要在草稿里逐行复述原文件。调用 propose_code_edits 提交精确搜索替换补丁；每个 target 必须一字不差出现在下方原代码中（建议 1-3 个小而稳的 edits，总替换行数控制在 100 行以内，切勿重写无关代码）。\n` +
     `2. 严禁引入新 npm 依赖或外部网络 URL，严禁删除已有公开导出类型/函数签名，保持地下 -1F 艺术中心 / -2F 食堂连通与 1-5F 全通楼道结构完整，确保 TypeScript 严格模式 0 错误。\n` +
     `3. 保持所有中文名称、2024届 高三(13)班与高三(5)班（绝对不要写成 2022级12班！）、崇德尚美/开智养正等真实设定准确无误。\n` +
     `\n【当前完整文件内容】：\n\`\`\`\n${origCode}\n\`\`\``;
@@ -446,9 +446,9 @@ async function runSingleIteration(state, control) {
     messages: [{ role: 'user', content: builderPrompt }],
     tools: [EDIT_TOOL],
     temperature: 0.15,
-    maxTokens: 16384,
+    maxTokens: 49152,
     reasoningEffort: 'high',
-    timeoutMs: 360000,
+    timeoutMs: 540000,
     retries: 1,
   });
   iterTokens += addUsage(state, builderResp.usage);
@@ -494,14 +494,15 @@ async function runSingleIteration(state, control) {
         {
           role: 'user',
           content:
-            `刚刚修改 \`${targetFile}\` 后编译报错，请你立即调用 propose_code_edits 修复以下 TypeScript/Vite 错误：\n` +
+            `刚刚修改 \`${targetFile}\` 后编译报错，请简洁思考并立即调用 propose_code_edits 修复以下 TypeScript/Vite 错误：\n` +
             `\`\`\`\n${buildRes.output}\n\`\`\`\n\n当前 \`${targetFile}\` 全文：\n\`\`\`\n${curCode}\n\`\`\``,
         },
       ],
       tools: [EDIT_TOOL],
       temperature: 0.1,
-      maxTokens: 16384,
+      maxTokens: 32768,
       reasoningEffort: 'high',
+      timeoutMs: 360000,
     });
     iterTokens += addUsage(state, healResp.usage);
     try {
@@ -556,11 +557,13 @@ async function runSingleIteration(state, control) {
     { type: 'text', text: `[修改后 ${pv}]` },
     { type: 'image_url', image_url: { url: imgToDataUrl(path.join(afterDir, `${pv}.jpg`), 960) } },
   ];
-  const ref0 = track.refImages[0];
-  const refPath = ref0 === '__SAT_ORTHO__' ? SAT_ORTHO : path.join(INBOX_SAT, ref0);
-  if (fs.existsSync(refPath)) {
-    judgeContent.push({ type: 'text', text: '[真实参考图]' });
-    judgeContent.push({ type: 'image_url', image_url: { url: imgToDataUrl(refPath, 800) } });
+  const ref0 = track.refImages?.[0];
+  if (ref0) {
+    const refPath = ref0 === '__SAT_ORTHO__' ? SAT_ORTHO : path.join(INBOX_SAT, ref0);
+    if (fs.existsSync(refPath)) {
+      judgeContent.push({ type: 'text', text: '[真实参考图]' });
+      judgeContent.push({ type: 'image_url', image_url: { url: imgToDataUrl(refPath, 800) } });
+    }
   }
 
   const judgeResp = await callGdouChat({
@@ -568,8 +571,9 @@ async function runSingleIteration(state, control) {
     messages: [{ role: 'user', content: judgeContent }],
     tools: [JUDGE_TOOL],
     temperature: 0.15,
-    maxTokens: 16384,
+    maxTokens: 32768,
     reasoningEffort: 'high',
+    timeoutMs: 360000,
   });
   iterTokens += addUsage(state, judgeResp.usage);
 
