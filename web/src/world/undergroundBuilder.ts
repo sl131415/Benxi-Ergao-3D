@@ -149,23 +149,6 @@ function buildVisualSteps(
   }
 }
 
-function addSurfaceGuardRail(g: THREE.Group, x: number, zCenter: number, length: number, color: string) {
-  const railMat = toonMat(color);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, length), railMat);
-  top.position.set(x, 1.18, zCenter);
-  g.add(top);
-  const mid = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, length), railMat);
-  mid.position.set(x, 0.68, zCenter);
-  g.add(mid);
-  const posts = Math.max(2, Math.floor(length / 3) + 1);
-  for (let i = 0; i < posts; i++) {
-    const pz = zCenter - length / 2 + (length * i) / (posts - 1);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.18, 0.12), railMat);
-    post.position.set(x, 0.59, pz);
-    g.add(post);
-  }
-}
-
 /**
  * Connected Underground Campus World under the Taizicheng Sports Field:
  * - Left surface entrance (u=14..22, v=112..124, open from south v=124) -> B2 Student Canteen (y = -8.0m)
@@ -194,37 +177,21 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   const ce = UNDERGROUND_ENTRANCES.canteen;
   physics.addGroundHole(ce.minU - 0.4, ce.maxU + 0.4, ce.minV - 0.2, ce.maxV + 0.2);
 
-  // Canopy & glowing double-sided signboard over stairwell (south edge at v=122, clear of fence at v=125.3!)
-  const cCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.32, 10.6), toonMat('#b91c1c'));
-  cCanopy.position.set(18.0, 3.25, 117.0);
-  cCanopy.castShadow = true;
-  g.add(cCanopy);
-  [-4.4, 4.4].forEach((ox) => {
-    [-4.8, 0, 4.8].forEach((oz) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.25, 0.22), railMat);
-      p.position.set(18.0 + ox, 1.62, 117.0 + oz);
-      g.add(p);
-    });
-  });
+  // 统一井口结构（混凝土井壁 + 下行台阶 + 金属护栏 + 玻璃雨棚 + 暖白灯带），入口朝南（+v）
+  const cWell = buildEntranceWell({ x: 18.0, z: 117.0, rotY: Math.PI, width: 8.0, depth: 10.0, steps: 11 });
+  g.add(cWell);
   const cSign = new THREE.Mesh(
     new THREE.PlaneGeometry(8.8, 1.5),
     new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -2F 学生食堂', '直通 -1F 艺术中心', '#7f1d1d', '#fde68a', '#fbbf24') })
   );
-  cSign.position.set(18.0, 3.9, 122.35);
+  cSign.position.set(18.0, 3.6, 122.35);
   g.add(cSign);
   const cSignBack = cSign.clone();
   cSignBack.position.z = 111.65;
   cSignBack.rotation.y = Math.PI;
   g.add(cSignBack);
-
-  // Glowing entry rim lights + stainless guardrails
-  addSurfaceGuardRail(g, 13.7, 117.0, 10.2, '#e2e8f0');
-  addSurfaceGuardRail(g, 22.3, 117.0, 10.2, '#e2e8f0');
-  const cRim = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.26, 0.36), toonMat('#ef4444'));
-  cRim.position.set(18.0, 0.29, 111.82);
-  g.add(cRim);
   const cEntryLight = new THREE.PointLight('#ffe4c4', 8.0, 18, 1.4);
-  cEntryLight.position.set(18.0, 2.8, 119.5);
+  cEntryLight.position.set(18.0, 2.4, 119.5);
   g.add(cEntryLight);
 
   // Descending ramp from south ground (v=122, y=0.16) to B2 south opening (v=112, y=-8.0)
@@ -242,36 +209,22 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   const ae = UNDERGROUND_ENTRANCES.art;
   physics.addGroundHole(ae.minU - 0.4, ae.maxU + 0.4, ae.minV - 0.2, ae.maxV + 0.2);
 
-  const aCanopy = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.32, 12.6), toonMat('#1d4ed8'));
-  aCanopy.position.set(16.0, 3.25, 16.0);
-  aCanopy.castShadow = true;
-  g.add(aCanopy);
-  [-4.0, 4.0].forEach((ox) => {
-    [-5.8, 0, 5.8].forEach((oz) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.25, 0.22), railMat);
-      p.position.set(16.0 + ox, 1.62, 16.0 + oz);
-      g.add(p);
-    });
-  });
+  // 与左侧入口完全同款的统一井口结构，入口朝北（-v）
+  const aWell = buildEntranceWell({ x: 16.0, z: 16.0, rotY: 0, width: 8.0, depth: 12.0, steps: 11 });
+  g.add(aWell);
   const aSign = new THREE.Mesh(
     new THREE.PlaneGeometry(8.2, 1.5),
     new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -1F 艺术中心', '以美育美 · 通 -2F 食堂', '#1e3a8a', '#fef08a', '#38bdf8') })
   );
-  aSign.position.set(16.0, 3.9, 9.65);
+  aSign.position.set(16.0, 3.6, 9.65);
   aSign.rotation.y = Math.PI;
   g.add(aSign);
   const aSignFront = aSign.clone();
   aSignFront.position.z = 22.35;
   aSignFront.rotation.y = 0;
   g.add(aSignFront);
-
-  addSurfaceGuardRail(g, 11.7, 16.0, 12.2, '#93c5fd');
-  addSurfaceGuardRail(g, 20.3, 16.0, 12.2, '#93c5fd');
-  const aRim = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.26, 0.36), toonMat('#38bdf8'));
-  aRim.position.set(16.0, 0.29, 22.18);
-  g.add(aRim);
   const aEntryLight = new THREE.PointLight('#dbeafe', 7.5, 18, 1.4);
-  aEntryLight.position.set(16.0, 2.8, 13.0);
+  aEntryLight.position.set(16.0, 2.4, 13.0);
   g.add(aEntryLight);
 
   // Descending ramp from north ground (v=10, y=0.16) to B1 north opening (v=22, y=-4.0)
@@ -523,4 +476,144 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     artCenterSpawn: { u: 22.0, v: 32.0, y: B1_Y },
     canteenSpawn: { u: 32.0, v: 92.0, y: B2_Y },
   };
+}
+
+/**
+ * 统一的地下入口井口结构：混凝土井壁 + 可见下行台阶 + 深灰金属护栏 + 半透明玻璃雨棚 + 棚下暖白灯带。
+ * 局部坐标：入口开口在 -Z 侧，台阶沿 +Z 推进、沿 -Y 下降。
+ */
+function buildEntranceWell(opts: {
+  x: number;
+  z: number;
+  rotY: number;
+  width: number;
+  depth: number;
+  steps: number;
+}): THREE.Group {
+  const { x, z, rotY, width, depth, steps } = opts;
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = rotY;
+
+  // —— 材质一次性创建并复用 ——
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#b9b6ae', roughness: 0.9, metalness: 0.0 });
+  const capMat = new THREE.MeshStandardMaterial({ color: '#d8d5cc', roughness: 0.85, metalness: 0.0 });
+  const stepMat = new THREE.MeshStandardMaterial({ color: '#c9c6bd', roughness: 0.85, metalness: 0.0 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: '#e6e3da', roughness: 0.7, metalness: 0.0 });
+  const railMat = new THREE.MeshStandardMaterial({ color: '#4a4f55', roughness: 0.4, metalness: 0.6 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#3a3f45', roughness: 0.45, metalness: 0.55 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: '#9fc4d8', transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.2, side: THREE.DoubleSide,
+  });
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: '#fff8e0', emissive: new THREE.Color('#fff2cc'), emissiveIntensity: 1.2, roughness: 0.5, metalness: 0.0,
+  });
+
+  // —— 尺寸常量 ——
+  const BASE_Y = 0.16;
+  const WALL_H = 0.45;
+  const WALL_T = 0.25;
+  const CAP_T = 0.08;
+  const CAP_OUT = 0.05;
+  const STEP_H = 0.15;
+  const STEP_RUN = 0.32;
+  const STEP_W = width - 0.5;
+  const POST_H = 1.05;
+  const POST_R = 0.035;
+  const POST_GAP = 1.2;
+  const COL_H = 2.6;
+  const COL_S = 0.12;
+  const BEAM_H = 0.14;
+  const BEAM_T = 0.1;
+  const TILT = (5 * Math.PI) / 180;
+
+  const halfW = width / 2;
+  const halfD = depth / 2;
+  const wallY = BASE_Y + WALL_H / 2;
+  const capY = BASE_Y + WALL_H + CAP_T / 2;
+  const railBaseY = BASE_Y + WALL_H + CAP_T;
+
+  const box = (w: number, h: number, d: number, px: number, py: number, pz: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(px, py, pz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  };
+
+  // 1) 井壁矮墙（入口侧 -Z 留出楼梯开口）+ 压顶
+  box(WALL_T, WALL_H, depth, -halfW + WALL_T / 2, wallY, 0, wallMat);
+  box(WALL_T, WALL_H, depth, halfW - WALL_T / 2, wallY, 0, wallMat);
+  box(width, WALL_H, WALL_T, 0, wallY, halfD - WALL_T / 2, wallMat);
+  box(WALL_T, WALL_H, WALL_T, -halfW + WALL_T / 2, wallY, -halfD + WALL_T / 2, wallMat);
+  box(WALL_T, WALL_H, WALL_T, halfW - WALL_T / 2, wallY, -halfD + WALL_T / 2, wallMat);
+  box(WALL_T + CAP_OUT * 2, CAP_T, depth + CAP_OUT * 2, -halfW + WALL_T / 2, capY, 0, capMat);
+  box(WALL_T + CAP_OUT * 2, CAP_T, depth + CAP_OUT * 2, halfW - WALL_T / 2, capY, 0, capMat);
+  box(width + CAP_OUT * 2, CAP_T, WALL_T + CAP_OUT * 2, 0, capY, halfD - WALL_T / 2, capMat);
+  box(WALL_T + CAP_OUT * 2, CAP_T, WALL_T + CAP_OUT * 2, -halfW + WALL_T / 2, capY, -halfD + WALL_T / 2, capMat);
+  box(WALL_T + CAP_OUT * 2, CAP_T, WALL_T + CAP_OUT * 2, halfW - WALL_T / 2, capY, -halfD + WALL_T / 2, capMat);
+
+  // 2) 下沉台阶：每级下降 0.15、进深推进 0.32，踏面前缘加亮条
+  const stepZ0 = -halfD + WALL_T + STEP_RUN / 2;
+  for (let i = 0; i < steps; i++) {
+    const topY = BASE_Y - STEP_H * i;
+    const sz = stepZ0 + STEP_RUN * i;
+    box(STEP_W, STEP_H, STEP_RUN, 0, topY - STEP_H / 2, sz, stepMat);
+    box(STEP_W, 0.04, 0.06, 0, topY + 0.02, sz - STEP_RUN / 2 + 0.03, noseMat);
+  }
+
+  // 3) 金属护栏：三边立柱 + 顶部扶手 + 中间横杆（入口侧留空）
+  const postGeo = new THREE.CylinderGeometry(POST_R, POST_R, POST_H, 8);
+  const addPost = (px: number, pz: number) => {
+    const m = new THREE.Mesh(postGeo, railMat);
+    m.position.set(px, railBaseY + POST_H / 2, pz);
+    m.castShadow = true;
+    group.add(m);
+  };
+  const addBar = (len: number, px: number, py: number, pz: number, alongX: boolean) => {
+    box(alongX ? len : 0.06, 0.06, alongX ? 0.06 : len, px, py, pz, railMat);
+  };
+  const sideX = halfW - WALL_T / 2;
+  const backZ = halfD - WALL_T / 2;
+  const nSide = Math.max(2, Math.round(depth / POST_GAP) + 1);
+  for (let i = 0; i < nSide; i++) {
+    const pz = -halfD + (depth * i) / (nSide - 1);
+    addPost(-sideX, pz);
+    addPost(sideX, pz);
+  }
+  const nBack = Math.max(2, Math.round(width / POST_GAP) + 1);
+  for (let i = 0; i < nBack; i++) {
+    addPost(-halfW + (width * i) / (nBack - 1), backZ);
+  }
+  addBar(depth, -sideX, railBaseY + POST_H, 0, false);
+  addBar(depth, sideX, railBaseY + POST_H, 0, false);
+  addBar(width, 0, railBaseY + POST_H, backZ, true);
+  addBar(depth, -sideX, railBaseY + 0.55, 0, false);
+  addBar(depth, sideX, railBaseY + 0.55, 0, false);
+  addBar(width, 0, railBaseY + 0.55, backZ, true);
+
+  // 4) 玻璃雨棚：4 根深灰钢立柱 + 顶部一圈钢梁 + 半透明玻璃顶（绕 X 轴倾斜 5° 排水）
+  const colX = halfW - 0.1;
+  const colZ = halfD - 0.1;
+  const colY = BASE_Y + COL_H / 2;
+  [[-colX, -colZ], [colX, -colZ], [-colX, colZ], [colX, colZ]].forEach(([cx, cz]) => {
+    box(COL_S, COL_H, COL_S, cx, colY, cz, steelMat);
+  });
+  const beamY = BASE_Y + COL_H + BEAM_H / 2;
+  box(width + 0.6, BEAM_H, BEAM_T, 0, beamY, -colZ, steelMat);
+  box(width + 0.6, BEAM_H, BEAM_T, 0, beamY, colZ, steelMat);
+  box(BEAM_T, BEAM_H, depth + 0.6, -colX, beamY, 0, steelMat);
+  box(BEAM_T, BEAM_H, depth + 0.6, colX, beamY, 0, steelMat);
+  const glass = box(width + 0.6, 0.05, depth + 0.6, 0, BASE_Y + COL_H + BEAM_H + 0.03, 0, glassMat);
+  glass.rotation.x = TILT;
+  glass.castShadow = false;
+
+  // 5) 棚下暖白灯带（钢梁下 0.15 处）
+  const lampY = BASE_Y + COL_H - 0.15;
+  const lampLen = width - 0.6;
+  box(lampLen, 0.06, 0.12, 0, lampY, -depth / 4, lampMat);
+  box(lampLen, 0.06, 0.12, 0, lampY, depth / 4, lampMat);
+
+  return group;
 }
