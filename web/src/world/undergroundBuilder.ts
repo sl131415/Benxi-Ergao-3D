@@ -7,8 +7,10 @@ import type { WalkPhysics } from '../player/walkPhysics';
  * Shared across ground/track/satellite cutouts so the player sees straight down the steps!
  */
 export const UNDERGROUND_ENTRANCES = {
-  canteen: { minU: 14.0, maxU: 22.0, minV: 112.0, maxV: 122.0 },
-  art: { minU: 12.0, maxU: 20.0, minV: 10.0, maxV: 22.0 },
+  // 南口：校外楼梯（西移 + 伸出西南围墙外，入口在 v=126 校墙外一侧）
+  canteen: { minU: 0.5, maxU: 8.5, minV: 114.0, maxV: 126.0 },
+  // 北口：艺术中心（按实拍标注南移到跑道北段，入口朝南 v=42）
+  art: { minU: 12.0, maxU: 20.0, minV: 30.0, maxV: 42.0 },
 } as const;
 
 function createArtPaintingTexture(idx: number): THREE.CanvasTexture {
@@ -150,10 +152,12 @@ function buildVisualSteps(
 }
 
 /**
- * Connected Underground Campus World under the Taizicheng Sports Field:
- * - Left surface entrance (u=14..22, v=112..124, open from south v=124) -> B2 Student Canteen (y = -8.0m)
- * - Upper-right surface entrance (u=12..20, v=10..22, open from north v=10) -> B1 Art Center (y = -4.0m)
- * - Grand internal underground staircase (u=32..42, v=58..70) connecting B1 Art Center (-4.0m) <-> B2 Canteen (-8.0m)!
+ * 地下世界 V2 —— 真·大两层（入口按实拍标注重定位）：
+ * - 南口（校外楼梯）：u0.5..8.5 × v114..126，入口伸到校墙外 v=126 一侧 → B2 食堂+体育中心 (-8m)
+ * - 北口（艺术中心）：u12..20 × v30..42，入口朝南（跑道北段）→ B1 艺术中心 (-4m)
+ * - B1 艺术中心：u0..74 × v0..66，层高 3.85m（画廊 / 素描画室 / 钢琴厅 / 更衣区）
+ * - B2 食堂+体育中心：u0..88 × v70..134，层高 8m（西侧学生食堂 + 东侧室内篮球馆 / 乒乓区 / 器材更衣室）
+ * - 内部大楼梯：u40..50 × v66..70 连接 B1 ↔ B2
  */
 export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhysics) {
   const g = new THREE.Group();
@@ -161,127 +165,132 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
 
   const B1_Y = -4.0;
   const B2_Y = -8.0;
-  const WALL_H = 3.85;
+  const B1_WALL_H = 3.85;
+  const B2_WALL_H = 8.0;
 
   const artWallMat = toonMat('#f2ede1');
   const artFloorMat = toonMat('#ffffff', { map: createTileFloorTexture('#be976e', '#8e6c49', 8) });
   const canteenWallMat = toonMat('#f4f6f8');
   const canteenFloorMat = toonMat('#ffffff', { map: createTileFloorTexture('#cbd5e1', '#94a3b8', 8) });
+  const gymFloorMat = toonMat('#ffffff', { map: createGymCourtTexture() });
   const ceilingMat = toonMat('#cbd5e1');
   const stairMat = toonMat('#94a3b8');
   const noseStripMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
   const railMat = toonMat('#334155');
   const steelMat = toonMat('#d1d5db');
 
-  // === 1. SURFACE STAIRWELL #1: Left side -> B2 Canteen (u: 14..22, v: 112..124, y: 0.16 -> -8.0m) ===
+  // === 1. 南口（校外楼梯）→ B2 食堂 (-8m)：入口朝南，伸到校墙外 v=126 ===
   const ce = UNDERGROUND_ENTRANCES.canteen;
   physics.addGroundHole(ce.minU - 0.4, ce.maxU + 0.4, ce.minV - 0.2, ce.maxV + 0.2);
 
-  // 统一井口结构（混凝土井壁 + 下行台阶 + 金属护栏 + 玻璃雨棚 + 暖白灯带），入口朝南（+v）
-  const cWell = buildEntranceWell({ x: 18.0, z: 117.0, rotY: Math.PI, width: 8.0, depth: 10.0, steps: 11 });
+  const cWell = buildEntranceWell({ x: 4.5, z: 120.0, rotY: Math.PI, width: 8.0, depth: 12.0, steps: 11 });
   g.add(cWell);
   const cSign = new THREE.Mesh(
     new THREE.PlaneGeometry(8.8, 1.5),
-    new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -2F 学生食堂', '直通 -1F 艺术中心', '#7f1d1d', '#fde68a', '#fbbf24') })
+    new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -2F 食堂·篮球馆', '校门外步梯 · 通 -1F 艺术中心', '#7f1d1d', '#fde68a', '#fbbf24') })
   );
-  cSign.position.set(18.0, 3.6, 122.35);
+  cSign.position.set(4.5, 3.6, 126.35);
   g.add(cSign);
   const cSignBack = cSign.clone();
-  cSignBack.position.z = 111.65;
+  cSignBack.position.z = 113.65;
   cSignBack.rotation.y = Math.PI;
   g.add(cSignBack);
   const cEntryLight = new THREE.PointLight('#ffe4c4', 8.0, 18, 1.4);
-  cEntryLight.position.set(18.0, 2.4, 119.5);
+  cEntryLight.position.set(4.5, 2.4, 122.0);
   g.add(cEntryLight);
 
-  // Descending ramp from south ground (v=122, y=0.16) to B2 south opening (v=112, y=-8.0)
   physics.addRamp(ce.minU, ce.maxU, ce.minV, ce.maxV, 'v', B2_Y, 0.16);
   buildVisualSteps(g, ce.minU, ce.maxU, ce.minV, ce.maxV, 'v', B2_Y, 0.16, 26, stairMat, noseStripMat);
-  // Retaining side walls strictly bound to [112, 122]
-  addWall(g, physics, 13.7, -3.9, 117.0, 0.45, 8.2, 10.0, canteenWallMat, true);
-  addWall(g, physics, 22.3, -3.9, 117.0, 0.45, 8.2, 10.0, canteenWallMat, true);
-  const cTag = createNameTagSprite('↓ 地下食堂 (-2F)', '从南侧步入 · 通艺术中心', '#ef4444');
-  cTag.position.set(18.0, 5.2, 117.0);
+  addWall(g, physics, 0.2, -3.9, 120.0, 0.45, 8.2, 12.0, canteenWallMat, true);
+  addWall(g, physics, 8.8, -3.9, 120.0, 0.45, 8.2, 12.0, canteenWallMat, true);
+  const cTag = createNameTagSprite('↓ 地下食堂 (-2F)', '校门外步梯 · 通篮球馆', '#ef4444');
+  cTag.position.set(4.5, 5.2, 120.0);
   cTag.scale.set(6.8, 1.4, 1);
   g.add(cTag);
 
-  // === 2. SURFACE STAIRWELL #2: Upper-right side -> B1 Art Center (u: 12..20, v: 10..22, y: 0.16 -> -4.0m) ===
+  // === 2. 北口（艺术中心）→ B1 (-4m)：入口朝南，位于跑道北段 ===
   const ae = UNDERGROUND_ENTRANCES.art;
-  physics.addGroundHole(ae.minU - 0.4, ae.maxU + 0.4, ae.minV - 0.2, ae.maxV + 0.2);
+  // 洞的 v 上界与斜坡终点平齐（42.0），避免坡顶外沿多出 0.2m 无表面缝隙导致跌落回 B1 地面
+  physics.addGroundHole(ae.minU - 0.4, ae.maxU + 0.4, ae.minV - 0.2, ae.maxV + 0.0);
 
-  // 与左侧入口完全同款的统一井口结构，入口朝北（-v）
-  const aWell = buildEntranceWell({ x: 16.0, z: 16.0, rotY: 0, width: 8.0, depth: 12.0, steps: 11 });
+  const aWell = buildEntranceWell({ x: 16.0, z: 36.0, rotY: Math.PI, width: 8.0, depth: 12.0, steps: 11 });
   g.add(aWell);
   const aSign = new THREE.Mesh(
     new THREE.PlaneGeometry(8.2, 1.5),
     new THREE.MeshBasicMaterial({ map: createSignTexture('↓ 地下 -1F 艺术中心', '以美育美 · 通 -2F 食堂', '#1e3a8a', '#fef08a', '#38bdf8') })
   );
-  aSign.position.set(16.0, 3.6, 9.65);
-  aSign.rotation.y = Math.PI;
+  aSign.position.set(16.0, 3.6, 42.35);
   g.add(aSign);
-  const aSignFront = aSign.clone();
-  aSignFront.position.z = 22.35;
-  aSignFront.rotation.y = 0;
-  g.add(aSignFront);
+  const aSignBack = aSign.clone();
+  aSignBack.position.z = 29.65;
+  aSignBack.rotation.y = Math.PI;
+  g.add(aSignBack);
   const aEntryLight = new THREE.PointLight('#dbeafe', 7.5, 18, 1.4);
-  aEntryLight.position.set(16.0, 2.4, 13.0);
+  aEntryLight.position.set(16.0, 2.4, 39.0);
   g.add(aEntryLight);
 
-  // Descending ramp from north ground (v=10, y=0.16) to B1 north opening (v=22, y=-4.0)
-  physics.addRamp(ae.minU, ae.maxU, ae.minV, ae.maxV, 'v', 0.16, B1_Y);
-  buildVisualSteps(g, ae.minU, ae.maxU, ae.minV, ae.maxV, 'v', 0.16, B1_Y, 16, stairMat, noseStripMat);
-  // Retaining side walls strictly bound to [10, 22] — never blocking B1 interior!
-  addWall(g, physics, 11.7, -1.9, 16.0, 0.45, 4.3, 12.0, artWallMat, true);
-  addWall(g, physics, 20.3, -1.9, 16.0, 0.45, 4.3, 12.0, artWallMat, true);
-  const aTag = createNameTagSprite('↓ 艺术中心 (-1F)', '从北侧步入 · 通食堂', '#38bdf8');
-  aTag.position.set(16.0, 5.2, 16.0);
+  physics.addRamp(ae.minU, ae.maxU, ae.minV, ae.maxV, 'v', B1_Y, 0.16);
+  buildVisualSteps(g, ae.minU, ae.maxU, ae.minV, ae.maxV, 'v', B1_Y, 0.16, 16, stairMat, noseStripMat);
+  addWall(g, physics, 11.7, -1.9, 36.0, 0.45, 4.3, 12.0, artWallMat, true);
+  addWall(g, physics, 20.3, -1.9, 36.0, 0.45, 4.3, 12.0, artWallMat, true);
+  const aTag = createNameTagSprite('↓ 艺术中心 (-1F)', '从跑道北段步入 · 通食堂', '#38bdf8');
+  aTag.position.set(16.0, 5.2, 36.0);
   aTag.scale.set(6.8, 1.4, 1);
   g.add(aTag);
 
-  // === 3. B1 ART CENTER (u: 10..62, v: 22..58, y = -4.0m) ===
-  const artFloor = new THREE.Mesh(new THREE.BoxGeometry(52, 0.25, 36), artFloorMat);
-  artFloor.position.set(36, B1_Y - 0.12, 40);
+  // === 3. B1 艺术中心（u0..74 × v0..66, y=-4m）===
+  const artFloor = new THREE.Mesh(new THREE.BoxGeometry(74, 0.25, 66), artFloorMat);
+  artFloor.position.set(37, B1_Y - 0.12, 33);
   artFloor.receiveShadow = true;
   g.add(artFloor);
-  physics.addFlatSurface(10, 62, 22, 58, B1_Y);
+  physics.addFlatSurface(0, 74, 0, 66, B1_Y);
 
-  const artCeil = new THREE.Mesh(new THREE.BoxGeometry(52, 0.2, 36), ceilingMat);
-  artCeil.position.set(36, B1_Y + WALL_H, 40);
-  g.add(artCeil);
+  // B1 天花板：北口井位（u12..20 × v30..42）留真实开洞（四块拼接）
+  {
+    const ceilY = B1_Y + B1_WALL_H;
+    const ceilBox = (w: number, d: number, x: number, z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), ceilingMat);
+      m.position.set(x, ceilY, z);
+      g.add(m);
+    };
+    ceilBox(74, 30, 37, 15);
+    ceilBox(74, 24, 37, 54);
+    ceilBox(12, 12, 6, 36);
+    ceilBox(54, 12, 47, 36);
+  }
 
-  // Perimeter walls: North wall splits around u=12..20 entry! South splits around u=32..42 connector!
-  addWall(g, physics, 11, B1_Y + WALL_H / 2, 22, 2, WALL_H, 0.4, artWallMat, true); // North left
-  addWall(g, physics, 41, B1_Y + WALL_H / 2, 22, 42, WALL_H, 0.4, artWallMat, true); // North right
-  addWall(g, physics, 62, B1_Y + WALL_H / 2, 40, 0.4, WALL_H, 36, artWallMat, true); // East
-  addWall(g, physics, 10, B1_Y + WALL_H / 2, 40, 0.4, WALL_H, 36, artWallMat, true); // West (full)
-  addWall(g, physics, 21, B1_Y + WALL_H / 2, 58, 22, WALL_H, 0.4, artWallMat, true); // South left
-  addWall(g, physics, 52, B1_Y + WALL_H / 2, 58, 20, WALL_H, 0.4, artWallMat, true); // South right
+  // B1 外墙：北/西/东满铺；南墙在内部楼梯口 u40..50 留 10m 开口
+  addWall(g, physics, 37, B1_Y + B1_WALL_H / 2, 0, 74, B1_WALL_H, 0.4, artWallMat, true);
+  addWall(g, physics, 0, B1_Y + B1_WALL_H / 2, 33, 0.4, B1_WALL_H, 66, artWallMat, true);
+  addWall(g, physics, 74, B1_Y + B1_WALL_H / 2, 33, 0.4, B1_WALL_H, 66, artWallMat, true);
+  addWall(g, physics, 20, B1_Y + B1_WALL_H / 2, 66, 40, B1_WALL_H, 0.4, artWallMat, true);
+  addWall(g, physics, 62, B1_Y + B1_WALL_H / 2, 66, 24, B1_WALL_H, 0.4, artWallMat, true);
 
-  // Art Gallery: 6 paintings along North right wall (avoiding u=12..20 opening) + 2 on East wall
-  for (let i = 0; i < 6; i++) {
+  // 画廊：北墙 8 幅 + 东墙 4 幅
+  for (let i = 0; i < 8; i++) {
     const paint = new THREE.Mesh(
       new THREE.PlaneGeometry(2.6, 3.1),
       toonMat('#ffffff', { map: createArtPaintingTexture(i) })
     );
-    paint.position.set(23.5 + i * 6.4, B1_Y + 2.0, 22.32);
+    paint.position.set(9 + i * 7.4, B1_Y + 2.0, 0.36);
     g.add(paint);
   }
-  for (let i = 6; i < 8; i++) {
+  for (let i = 0; i < 4; i++) {
     const paint = new THREE.Mesh(
       new THREE.PlaneGeometry(2.6, 3.1),
-      toonMat('#ffffff', { map: createArtPaintingTexture(i) })
+      toonMat('#ffffff', { map: createArtPaintingTexture(8 + i) })
     );
     paint.rotation.y = -Math.PI / 2;
-    paint.position.set(61.68, B1_Y + 2.0, 32 + (i - 6) * 14);
+    paint.position.set(73.64, B1_Y + 2.0, 14 + i * 14);
     g.add(paint);
   }
 
-  // Sketching Studio: 12 wooden tripod easels around white plaster still-life plinth
+  // 素描画室：12 个木制三角画架环绕白色石膏静物台
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 2.2), toonMat('#f8fafc'));
-  plinth.position.set(24, B1_Y + 0.45, 42);
+  plinth.position.set(30, B1_Y + 0.45, 46);
   g.add(plinth);
   const bust = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 10), toonMat('#e2e8f0'));
-  bust.position.set(24, B1_Y + 1.38, 42);
+  bust.position.set(30, B1_Y + 1.38, 46);
   g.add(bust);
 
   const woodMat = toonMat('#925b32');
@@ -289,20 +298,18 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   const sketchMat = new THREE.MeshStandardMaterial({ map: createSketchTexture(), roughness: 0.85, metalness: 0.0 });
   for (let i = 0; i < 12; i++) {
     const ang = (i / 12) * Math.PI * 2;
-    const ex = 24 + Math.cos(ang) * 6.8;
-    const ez = 42 + Math.sin(ang) * 6.2;
+    const ex = 30 + Math.cos(ang) * 6.8;
+    const ez = 46 + Math.sin(ang) * 6.2;
     const easel = new THREE.Group();
     easel.position.set(ex, B1_Y, ez);
-    easel.lookAt(24, B1_Y, 42);
+    easel.lookAt(30, B1_Y, 46);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.06), canvasMat);
     frame.position.set(0, 1.32, 0);
     frame.rotation.x = -0.18;
     easel.add(frame);
-    // 素描内容：贴在画板正面（朝观众一侧），随画板一起倾斜
     const sketch = new THREE.Mesh(new THREE.PlaneGeometry(0.85 * 0.86, 1.05 * 0.86), sketchMat);
     sketch.position.set(0, 0, 0.032);
     frame.add(sketch);
-    // 支腿：统一退到画板背面（z 偏移 -0.07），顶部低于画板底边，不再穿出正面
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), woodMat);
     leg.position.set(-0.32, 0.39, -0.07);
     easel.add(leg);
@@ -310,19 +317,17 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     g.add(easel);
   }
 
-  // Music & Dance Corner (east side of B1): Black Grand Piano + Wall Mirror
+  // 音乐角（东侧）：黑色三角钢琴 + 落地镜
   const pianoMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.32, metalness: 0.28 });
   const pianoLidMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.2, metalness: 0.28 });
   const pianoKeyMat = new THREE.MeshStandardMaterial({ color: 0xf7f5ef, roughness: 0.55, metalness: 0.0 });
   const pianoBlackKeyMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.5, metalness: 0.1 });
   const pianoSheetMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.85, metalness: 0.0 });
   const piano = new THREE.Group();
-  piano.position.set(51, B1_Y, 38);
-  // 琴身
-  const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.30, 1.45), pianoMat);
+  piano.position.set(62, B1_Y, 28);
+  const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.3, 1.45), pianoMat);
   pianoBody.position.set(0, 0.78, 0);
   piano.add(pianoBody);
-  // 掀起的琴盖：铰接点在琴身远侧边缘，绕 X 轴掀起 -0.85 rad
   const pianoLidPivot = new THREE.Group();
   pianoLidPivot.position.set(0, 0.93, -0.725);
   const pianoLid = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.04, 1.45), pianoLidMat);
@@ -330,31 +335,27 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   pianoLidPivot.add(pianoLid);
   pianoLidPivot.rotation.x = -0.85;
   piano.add(pianoLidPivot);
-  // 三条琴腿（琴身三角三点）
   [[-0.72, -0.62], [0.72, -0.62], [0.0, 0.62]].forEach(([lx, lz]) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.78, 8), pianoMat);
     leg.position.set(lx, 0.39, lz);
     piano.add(leg);
   });
-  // 键盘（朝观众一侧 +z）+ 9 个黑键
   const pianoKeys = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.24), pianoKeyMat);
-  pianoKeys.position.set(0, 0.80, 0.80);
+  pianoKeys.position.set(0, 0.8, 0.8);
   piano.add(pianoKeys);
   for (let k = 0; k < 9; k++) {
     const bk = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.02, 0.13), pianoBlackKeyMat);
     bk.position.set(-0.68 + k * 0.17, 0.845, 0.78);
     piano.add(bk);
   }
-  // 谱架
   const pianoStand = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.03), pianoSheetMat);
-  pianoStand.position.set(0, 1.10, 0.12);
+  pianoStand.position.set(0, 1.1, 0.12);
   pianoStand.rotation.x = -0.35;
   piano.add(pianoStand);
-  // 琴凳（键盘前方 0.55）
   const pianoBench = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 0.36), pianoMat);
   pianoBench.position.set(0, 0.46, 1.35);
   piano.add(pianoBench);
-  [[-0.30, -0.13], [0.30, -0.13], [-0.30, 0.13], [0.30, 0.13]].forEach(([bx, bz]) => {
+  [[-0.3, -0.13], [0.3, -0.13], [-0.3, 0.13], [0.3, 0.13]].forEach(([bx, bz]) => {
     const bl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), pianoMat);
     bl.position.set(bx, 0.21, 1.35 + bz);
     piano.add(bl);
@@ -364,73 +365,82 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     new THREE.PlaneGeometry(10, 2.5),
     new THREE.MeshStandardMaterial({ color: '#dbeafe', metalness: 0.85, roughness: 0.15 })
   );
-  mirror.position.set(51, B1_Y + 1.5, 22.36);
+  mirror.position.set(62, B1_Y + 1.5, 0.36);
   g.add(mirror);
 
-  // Warm museum spotlights in Art Center
-  [[24, 34], [48, 34], [24, 48], [48, 48]].forEach(([lx, lz]) => {
+  // 暖色博物馆射灯 + 结构柱
+  [[22, 30], [48, 30], [22, 52], [48, 52]].forEach(([lx, lz]) => {
     const pl = new THREE.PointLight('#ffe8c8', 6.5, 24, 1.4);
     pl.position.set(lx, B1_Y + 3.4, lz);
     g.add(pl);
   });
-  [[24, 30], [48, 30], [24, 48], [48, 48]].forEach(([px, pz]) => {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, WALL_H, 0.55), toonMat('#c4b5a0'));
-    col.position.set(px, B1_Y + WALL_H / 2, pz); g.add(col);
+  [[22, 26], [48, 26], [22, 52], [48, 52]].forEach(([px, pz]) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, B1_WALL_H, 0.55), toonMat('#c4b5a0'));
+    col.position.set(px, B1_Y + B1_WALL_H / 2, pz); g.add(col);
   });
 
-  // === 4. INTERNAL CONNECTOR STAIRCASE: B1 Art Center (-4.0m) <-> B2 Canteen (-8.0m) ===
-  physics.addRamp(32.0, 42.0, 58.0, 70.0, 'v', B1_Y, B2_Y);
-  buildVisualSteps(g, 32.0, 42.0, 58.0, 70.0, 'v', B1_Y, B2_Y, 16, stairMat, noseStripMat);
-  addWall(g, physics, 31.7, -5.8, 64.0, 0.4, 5.2, 12.6, artWallMat, true);
-  addWall(g, physics, 42.3, -5.8, 64.0, 0.4, 5.2, 12.6, artWallMat, true);
-  // Connector tunnel ceiling slab + handrails + warm sconces
-  const connCeil = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.25, 12.6), ceilingMat);
-  connCeil.position.set(37.0, -0.15, 64.0);
+  // === 4. 内部大楼梯：B1 艺术中心 (-4m) ↔ B2 食堂 (-8m)，u40..50 × v66..70 ===
+  physics.addRamp(40.0, 50.0, 66.0, 70.0, 'v', B1_Y, B2_Y);
+  buildVisualSteps(g, 40.0, 50.0, 66.0, 70.0, 'v', B1_Y, B2_Y, 16, stairMat, noseStripMat);
+  addWall(g, physics, 39.7, -5.8, 68.0, 0.4, 5.2, 4.6, artWallMat, true);
+  addWall(g, physics, 50.3, -5.8, 68.0, 0.4, 5.2, 4.6, artWallMat, true);
+  const connCeil = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.25, 4.6), ceilingMat);
+  connCeil.position.set(45.0, -0.15, 68.0);
   g.add(connCeil);
-  [32.2, 41.8].forEach((rx) => {
-    const hr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 12.0), toonMat('#e2e8f0'));
-    hr.position.set(rx, -4.9, 64.0);
-    hr.rotation.x = Math.atan2(4.0, 12.0);
+  [40.2, 49.8].forEach((rx) => {
+    const hr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 4.2), toonMat('#e2e8f0'));
+    hr.position.set(rx, -4.9, 68.0);
+    hr.rotation.x = Math.atan2(4.0, 4.0);
     g.add(hr);
   });
-  [61.0, 67.0].forEach((lz, i) => {
-    const pl = new THREE.PointLight('#ffe8b6', 6.0, 16, 1.4);
-    pl.position.set(37.0, i === 0 ? -1.4 : -3.4, lz);
-    g.add(pl);
-  });
-
+  const connLight1 = new THREE.PointLight('#ffe8b6', 6.0, 16, 1.4);
+  connLight1.position.set(45.0, -2.6, 67.2);
+  g.add(connLight1);
+  const connLight2 = new THREE.PointLight('#ffe8b6', 6.0, 16, 1.4);
+  connLight2.position.set(45.0, -5.4, 68.8);
+  g.add(connLight2);
   const connSign = new THREE.Mesh(
     new THREE.PlaneGeometry(7.2, 1.4),
-    new THREE.MeshBasicMaterial({ map: createSignTexture('↓ -2F 学生食堂', '↑ -1F 艺术中心', '#0f172a', '#fde047', '#38bdf8') })
+    new THREE.MeshBasicMaterial({ map: createSignTexture('↓ -2F 食堂·篮球馆', '↑ -1F 艺术中心', '#0f172a', '#fde047', '#38bdf8') })
   );
-  connSign.position.set(37.0, B1_Y + 2.9, 58.2);
+  connSign.position.set(45.0, B1_Y + 2.9, 66.2);
   connSign.rotation.y = Math.PI;
   g.add(connSign);
   const connSignB = connSign.clone();
-  connSignB.position.set(37.0, B2_Y + 3.2, 69.8);
+  connSignB.position.set(45.0, B2_Y + 3.4, 69.8);
   connSignB.rotation.y = 0;
   g.add(connSignB);
 
-  // === 5. B2 STUDENT CANTEEN (u: 10..64, v: 70..112, y = -8.0m) ===
-  const canFloor = new THREE.Mesh(new THREE.BoxGeometry(54, 0.25, 42), canteenFloorMat);
-  canFloor.position.set(37, B2_Y - 0.12, 91);
+  // === 5. B2 食堂+体育中心（u0..88 × v70..134, y=-8m, 层高 8m）===
+  const canFloor = new THREE.Mesh(new THREE.BoxGeometry(88, 0.25, 64), canteenFloorMat);
+  canFloor.position.set(44, B2_Y - 0.12, 102);
   canFloor.receiveShadow = true;
   g.add(canFloor);
-  physics.addFlatSurface(10, 64, 70, 112, B2_Y);
+  physics.addFlatSurface(0, 88, 70, 134, B2_Y);
 
-  const canCeil = new THREE.Mesh(new THREE.BoxGeometry(54, 0.24, 42), ceilingMat);
-  canCeil.position.set(37, B2_Y + WALL_H, 91);
-  g.add(canCeil);
+  // B2 天花板：南口井位（u0.5..8.5 × v114..126）留真实开洞（四块拼接，层高 8m）
+  {
+    const ceilY = B2_Y + B2_WALL_H;
+    const ceilBox = (w: number, d: number, x: number, z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, d), ceilingMat);
+      m.position.set(x, ceilY, z);
+      g.add(m);
+    };
+    ceilBox(88, 44, 44, 92);
+    ceilBox(88, 8, 44, 130);
+    ceilBox(0.5, 12, 0.25, 120);
+    ceilBox(79.5, 12, 48.25, 120);
+  }
 
-  // Perimeter walls: North splits around u=32..42 connector! South splits around u=14..22 stairwell!
-  addWall(g, physics, 21, B2_Y + WALL_H / 2, 70, 22, WALL_H, 0.4, canteenWallMat, true); // North left
-  addWall(g, physics, 53, B2_Y + WALL_H / 2, 70, 22, WALL_H, 0.4, canteenWallMat, true); // North right
-  addWall(g, physics, 64, B2_Y + WALL_H / 2, 91, 0.4, WALL_H, 42, canteenWallMat, true); // East
-  addWall(g, physics, 10, B2_Y + WALL_H / 2, 91, 0.4, WALL_H, 42, canteenWallMat, true); // West
-  addWall(g, physics, 12, B2_Y + WALL_H / 2, 112, 4, WALL_H, 0.4, canteenWallMat, true); // South left (10..14)
-  addWall(g, physics, 43, B2_Y + WALL_H / 2, 112, 42, WALL_H, 0.4, canteenWallMat, true); // South right (22..64)
+  // B2 外墙：北墙在楼梯口 u40..50 留开口；南墙在南口 u0.5..8.5 留开口；东西满铺
+  addWall(g, physics, 20, B2_Y + B2_WALL_H / 2, 70, 40, B2_WALL_H, 0.4, canteenWallMat, true);
+  addWall(g, physics, 69, B2_Y + B2_WALL_H / 2, 70, 38, B2_WALL_H, 0.4, canteenWallMat, true);
+  addWall(g, physics, 88, B2_Y + B2_WALL_H / 2, 102, 0.4, B2_WALL_H, 64, canteenWallMat, true);
+  addWall(g, physics, 0, B2_Y + B2_WALL_H / 2, 102, 0.4, B2_WALL_H, 64, canteenWallMat, true);
+  addWall(g, physics, 0.25, B2_Y + B2_WALL_H / 2, 134, 0.5, B2_WALL_H, 0.4, canteenWallMat, true);
+  addWall(g, physics, 48.25, B2_Y + B2_WALL_H / 2, 134, 79.5, B2_WALL_H, 0.4, canteenWallMat, true);
 
-  // 6 Stainless Serving Windows with glass sneeze-guards, dividers & glowing Menu Boards along East Wall
+  // —— 5a. 学生食堂（西区 u0..44）：北墙 6 窗 + 不锈钢台面 + 发光菜单 ——
   const windows = [
     ['1号', '东北家常菜', '¥10-14', '#991b1b'],
     ['2号', '麻辣烫 / 酸辣粉', '¥12-16', '#b45309'],
@@ -439,29 +449,28 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     ['5号', '经济套餐', '¥9', '#0369a1'],
     ['6号', '豆浆 / 炸串小吃', '¥3-8', '#7c2d12'],
   ];
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 36), steelMat);
-  counter.position.set(60.6, B2_Y + 0.5, 91);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(30.4, 1.0, 0.8), steelMat);
+  counter.position.set(22.5, B2_Y + 0.5, 70.9);
   g.add(counter);
   const sneezeGlassMat = toonMat('#e0f2fe', { transparent: true, opacity: 0.32, side: THREE.DoubleSide });
-  const sneezeGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 36), sneezeGlassMat);
-  sneezeGlass.position.set(59.4, B2_Y + 1.45, 91);
+  const sneezeGlass = new THREE.Mesh(new THREE.BoxGeometry(30.4, 0.9, 0.08), sneezeGlassMat);
+  sneezeGlass.position.set(22.5, B2_Y + 1.45, 71.4);
   g.add(sneezeGlass);
 
   windows.forEach(([num, name, price, col], idx) => {
-    const mz = 75.5 + idx * 6.0;
+    const mx = 10.0 + idx * 5.0;
     const menu = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 1.55),
+      new THREE.PlaneGeometry(4.4, 1.55),
       new THREE.MeshBasicMaterial({ map: createMenuSignTexture(num, name, price, col) })
     );
-    menu.rotation.y = -Math.PI / 2;
-    menu.position.set(59.32, B2_Y + 2.8, mz);
+    menu.position.set(mx, B2_Y + 2.8, 70.46);
     g.add(menu);
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, WALL_H - 1.0, 0.18), railMat);
-    pillar.position.set(59.4, B2_Y + 2.4, mz + 3.0);
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, B2_WALL_H - 1.0, 0.18), railMat);
+    pillar.position.set(mx + 2.5, B2_Y + 3.2, 70.5);
     g.add(pillar);
   });
 
-  // 24 Sets (4x6) Blue-and-White High-School Canteen Tables & Benches via InstancedMesh
+  // 24 组（4×6）蓝白高中食堂桌椅 InstancedMesh
   const tableTopGeo = new THREE.BoxGeometry(2.0, 0.1, 1.0);
   const benchGeo = new THREE.BoxGeometry(2.0, 0.08, 0.34);
   const legGeo = new THREE.BoxGeometry(0.12, 0.72, 1.6);
@@ -473,7 +482,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   let ti = 0; let bi = 0; let li = 0;
   for (let r = 0; r < 6; r++) {
     for (let c = 0; c < 4; c++) {
-      const tx = 18.0 + c * 9.5;
+      const tx = 11.0 + c * 7.5;
       const tz = 77.0 + r * 5.6;
       dummy.position.set(tx, B2_Y + 0.78, tz);
       dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
@@ -496,28 +505,24 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   legInst.instanceMatrix.needsUpdate = true;
   g.add(topInst, benchInst, legInst);
 
-  // Overhead dining lights + window warm glow + structural pillars
-  [[24, 82], [48, 82], [24, 100], [48, 100]].forEach(([lx, lz]) => {
+  // 食堂吊灯 + 结构柱 + 窗口暖光
+  [[14, 80], [30, 80], [14, 96], [30, 96]].forEach(([lx, lz]) => {
     const pl = new THREE.PointLight('#fff3db', 6.5, 26, 1.4);
-    pl.position.set(lx, B2_Y + 3.4, lz);
+    pl.position.set(lx, B2_Y + 6.8, lz);
     g.add(pl);
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, WALL_H, 0.6), toonMat('#64748b'));
-    col.position.set(lx + 4, B2_Y + WALL_H / 2, lz); g.add(col);
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, B2_WALL_H, 0.6), toonMat('#64748b'));
+    col.position.set(lx + 3, B2_Y + B2_WALL_H / 2, lz); g.add(col);
   });
-  [82, 100].forEach((lz) => {
+  [80, 96].forEach((lz) => {
     const wl = new THREE.PointLight('#ffdfb0', 5.5, 20, 1.4);
-    wl.position.set(57.8, B2_Y + 2.9, lz);
+    wl.position.set(5.0, B2_Y + 6.4, lz);
     g.add(wl);
   });
-  [78, 91, 104].forEach((bz) => {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(54, 0.12, 0.24), toonMat('#94a3b8'));
-    beam.position.set(37, B2_Y + WALL_H - 0.1, bz); g.add(beam);
-  });
 
-  // === 5b. B2 食堂远端打饭窗口实体 + 暖色吊灯 + 天花板灯板（氛围补强层） ===
+  // —— 5b. 食堂远端打饭窗口岛台（6 窗，面向就餐区）——
   const svcBaseY = B2_Y;
-  const svcCeilY = B2_Y + WALL_H;
-  const svcZ = 111.2; // 南侧远端墙内侧 0.6m，面向就餐区（-z）
+  const svcCeilY = B2_Y + B2_WALL_H;
+  const svcZ = 110.5;
   const svcSteelMat = new THREE.MeshStandardMaterial({ color: 0xb9c2c8, metalness: 0.65, roughness: 0.32 });
   const svcStripMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffc978, emissiveIntensity: 1.4 });
   const svcGlassMat = new THREE.MeshStandardMaterial({ color: 0xd2e8f4, transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0.1 });
@@ -526,12 +531,9 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05 })
   );
   const svcShadeMat = new THREE.MeshStandardMaterial({ color: 0xfff6e2, emissive: 0xffd08a, emissiveIntensity: 1.6 });
-  const svcRodMat = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.5, metalness: 0.4 });
-  const svcPanelMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dd, emissiveIntensity: 1.1 });
 
-  // 6 个打饭窗口：不锈钢台面 + 前沿暖色灯带 + 玻璃防溅挡板 + 4 个菜品托盘 + 白色价目牌
   for (let i = 0; i < 6; i++) {
-    const sx = 28.0 + i * 3.2;
+    const sx = 27.0 + i * 3.2;
     const svcCounter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.7), svcSteelMat);
     svcCounter.position.set(sx, svcBaseY + 0.45, svcZ);
     svcCounter.castShadow = true;
@@ -556,40 +558,148 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     const svcBoard = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.34, 0.05), svcBoardMat);
     svcBoard.position.set(sx, svcBaseY + 1.62, svcZ - 0.18);
     g.add(svcBoard);
+
+    const svcShade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.28, 12), svcShadeMat);
+    svcShade.position.set(sx, svcCeilY - 1.0, svcZ - 3.2);
+    g.add(svcShade);
   }
 
-  // 6 盏暖色吊灯（与窗口一一对应，悬于食堂中部偏前）+ 3 个暖光点光源
-  const svcLampZ = svcZ - 3.5;
-  for (let i = 0; i < 6; i++) {
-    const lx = 28.0 + i * 3.2;
-    const svcShade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.28, 12), svcShadeMat);
-    svcShade.position.set(lx, svcCeilY - 0.9, svcLampZ);
-    g.add(svcShade);
-    const svcRod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), svcRodMat);
-    svcRod.position.set(lx, svcCeilY - 0.45, svcLampZ);
-    g.add(svcRod);
-  }
-  [-6, 0, 6].forEach((ox) => {
-    const svcLight = new THREE.PointLight(0xffd9a0, 0.55, 16, 2);
-    svcLight.position.set(37.0 + ox, svcCeilY - 1.2, svcLampZ);
-    g.add(svcLight);
+  // —— 5c. 室内篮球馆（东区 u44..88）：标准全场 + 两侧篮架 ——
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), gymFloorMat);
+  court.rotation.x = -Math.PI / 2;
+  court.position.set(66, B2_Y + 0.03, 102);
+  court.receiveShadow = true;
+  g.add(court);
+
+  const createHoop = (hx: number, dir: number) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.6, 10), toonMat('#e2e8f0'));
+    pole.position.set(hx, B2_Y + 1.8, 102);
+    g.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), toonMat('#cbd5e1'));
+    arm.position.set(hx - dir * 0.55, B2_Y + 3.5, 102);
+    g.add(arm);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 1.8), toonMat('#f8fafc'));
+    board.position.set(hx - dir * 0.6, B2_Y + 2.9, 102);
+    g.add(board);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 8, 20), toonMat('#ef4444'));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(hx - dir * 1.85, B2_Y + 3.05, 102);
+    g.add(rim);
+  };
+  createHoop(82.0, 1);
+  createHoop(50.0, -1);
+
+  // 乒乓区：4 张球台
+  const tableTopMat = toonMat('#1d4ed8');
+  const tableLegMat = toonMat('#94a3b8');
+  const netMat = toonMat('#f1f5f9');
+  [[47.5, 78], [47.5, 85], [51.0, 78], [51.0, 85]].forEach(([px, pz]) => {
+    const tTop = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.08, 1.525), tableTopMat);
+    tTop.position.set(px, B2_Y + 0.76, pz);
+    g.add(tTop);
+    const tNet = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.15, 0.03), netMat);
+    tNet.position.set(px, B2_Y + 0.87, pz);
+    g.add(tNet);
+    [[-1.2, -0.6], [1.2, -0.6], [-1.2, 0.6], [1.2, 0.6]].forEach(([ox, oz]) => {
+      const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), tableLegMat);
+      tLeg.position.set(px + ox, B2_Y + 0.36, pz + oz);
+      g.add(tLeg);
+    });
   });
 
-  // 天花板 8 块发光灯板（打破灰白平面）
-  for (let i = 0; i < 8; i++) {
-    const svcPanel = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.6), svcPanelMat);
-    svcPanel.position.set(26.5 + i * 3.0, svcCeilY - 0.16, 91);
-    g.add(svcPanel);
+  // 器材室 · 更衣室（东北角 u76..88 × v70..80，双开门洞）
+  const roomMat = toonMat('#dbe3ea');
+  addWall(g, physics, 76, B2_Y + 1.6, 73.25, 0.35, 3.2, 6.5, roomMat, true);
+  addWall(g, physics, 76, B2_Y + 1.6, 79.25, 0.35, 3.2, 1.5, roomMat, true);
+  addWall(g, physics, 79, B2_Y + 1.6, 80, 6.0, 3.2, 0.35, roomMat, true);
+  addWall(g, physics, 86, B2_Y + 1.6, 80, 4.0, 3.2, 0.35, roomMat, true);
+  const roomSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 1.0),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('器材室 · 更衣室', '更衣请走南侧门', '#0f766e', '#fef08a', '#38bdf8') })
+  );
+  roomSign.rotation.y = -Math.PI / 2;
+  roomSign.position.set(76.12, B2_Y + 2.4, 75);
+  g.add(roomSign);
+  const rackMat = toonMat('#64748b');
+  for (let ri = 0; ri < 8; ri++) {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.5), rackMat);
+    rack.position.set(77.6 + (ri % 4) * 2.6, B2_Y + 1.1, 71.6 + Math.floor(ri / 4) * 2.8);
+    g.add(rack);
   }
+  const roomLight = new THREE.PointLight('#fff3db', 5.5, 16, 1.4);
+  roomLight.position.set(82, B2_Y + 6.6, 75);
+  g.add(roomLight);
 
-  decorateArtCenter(g, B1_Y, WALL_H);
+  // 体育馆高区吊灯 + 天棚横梁
+  [[58, 96], [74, 96], [58, 114], [74, 114]].forEach(([lx, lz]) => {
+    const pl = new THREE.PointLight('#fff3db', 6.5, 30, 1.4);
+    pl.position.set(lx, B2_Y + 6.8, lz);
+    g.add(pl);
+  });
+  [86, 102, 118].forEach((bz) => {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(88, 0.12, 0.24), toonMat('#94a3b8'));
+    beam.position.set(44, B2_Y + B2_WALL_H - 0.1, bz); g.add(beam);
+  });
+
+  // 分区名牌
+  const gymTag = createNameTagSprite('室内篮球馆', '标准全场 · 两侧篮架', '#f97316');
+  gymTag.position.set(66, B2_Y + 6.2, 86);
+  gymTag.scale.set(7.2, 1.5, 1);
+  g.add(gymTag);
+  const canTag = createNameTagSprite('学生食堂', '1-6 号窗口 · 经济套餐', '#ef4444');
+  canTag.position.set(22, B2_Y + 6.2, 72);
+  canTag.scale.set(7.2, 1.5, 1);
+  g.add(canTag);
+  const artTag = createNameTagSprite('艺术中心 · 画廊', '油画 · 素描 · 钢琴角', '#38bdf8');
+  artTag.position.set(37, B1_Y + 2.8, 1.5);
+  artTag.scale.set(7.2, 1.5, 1);
+  g.add(artTag);
+
+  decorateArtCenter(g, B1_Y, B1_WALL_H);
 
   campusGroup.add(g);
   return {
     group: g,
-    artCenterSpawn: { u: 22.0, v: 32.0, y: B1_Y },
-    canteenSpawn: { u: 32.0, v: 92.0, y: B2_Y },
+    artCenterSpawn: { u: 22.0, v: 34.0, y: B1_Y },
+    canteenSpawn: { u: 34.0, v: 92.0, y: B2_Y },
   };
+}
+
+/** 室内篮球馆木地板贴图：橙色木纹 + 白色边线 / 中圈 / 中线 / 罚球区 */
+function createGymCourtTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#c97a3a';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = 'rgba(120, 60, 20, 0.22)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 64; i++) {
+    const y = 8 + i * 8 + Math.sin(i) * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(128, y + 4, 384, y - 4, 512, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(12, 12, 488, 488);
+  ctx.beginPath(); ctx.arc(256, 256, 56, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12, 256); ctx.lineTo(500, 256); ctx.stroke();
+  for (const side of [0, 1]) {
+    const baseX = side === 0 ? 12 : 500;
+    const dir = side === 0 ? 1 : -1;
+    ctx.strokeRect(side === 0 ? 12 : 416, 140, 84, 232);
+    ctx.beginPath();
+    ctx.arc(baseX + dir * 84, 256, 20, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(baseX, 256, 150, side === 0 ? -Math.PI / 2 : Math.PI / 2, side === 0 ? Math.PI / 2 : (3 * Math.PI) / 2, side === 1);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /**
@@ -840,15 +950,15 @@ function decorateArtCenter(g: THREE.Group, B1_Y: number, WALL_H: number) {
   for (let art_i = 0; art_i < 9; art_i++) {
     const art_pz = 26.0 + art_i * 3.2;
     if (Math.abs(art_pz - 32) < 2.2 || Math.abs(art_pz - 46) < 2.2) continue;
-    art_addPainting(61.68, art_pz, -Math.PI / 2, 20 + art_i);
+    art_addPainting(73.66, art_pz, -Math.PI / 2, 20 + art_i);
   }
-  // 后墙（南墙）扩展画作，避开 u=32..42 的 -2F 连通楼梯口
+  // 后墙（南墙）扩展画作，避开 u=40..50 的 -2F 连通楼梯口
   for (let art_i = 0; art_i < 5; art_i++) {
-    art_addPainting(14.5 + art_i * 3.2, 57.68, Math.PI, 40 + art_i);
-    art_addPainting(44.5 + art_i * 3.2, 57.68, Math.PI, 50 + art_i);
+    art_addPainting(14.5 + art_i * 3.2, 65.68, Math.PI, 40 + art_i);
+    art_addPainting(56.0 + art_i * 3.2, 65.68, Math.PI, 50 + art_i);
   }
 
-  // 天花射灯：沿画廊中线每 4m 一个（8 个），仅 2 个实时点光源
+  // 天花射灯：沿画廊北线每 4m 一个（8 个），仅 2 个实时点光源
   const art_spotBodyMat = new THREE.MeshStandardMaterial({ color: 0x3A3A3A, roughness: 0.5, metalness: 0.4 });
   const art_spotGlowMat = new THREE.MeshStandardMaterial({
     color: 0xFFF3D0, emissive: 0xFFF3D0, emissiveIntensity: 1.2, roughness: 0.4, metalness: 0.0,
@@ -857,23 +967,23 @@ function decorateArtCenter(g: THREE.Group, B1_Y: number, WALL_H: number) {
   for (let art_i = 0; art_i < 8; art_i++) {
     const art_sx = 24 + art_i * 4;
     const art_body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 10), art_spotBodyMat);
-    art_body.position.set(art_sx, art_spotY, 27.5);
+    art_body.position.set(art_sx, art_spotY, 8.5);
     g.add(art_body);
     const art_glow = new THREE.Mesh(new THREE.CircleGeometry(0.062, 10), art_spotGlowMat);
     art_glow.rotation.x = Math.PI / 2;
-    art_glow.position.set(art_sx, art_spotY - 0.075, 27.5);
+    art_glow.position.set(art_sx, art_spotY - 0.075, 8.5);
     g.add(art_glow);
   }
   [30, 48].forEach((art_lx) => {
     const art_pl = new THREE.PointLight(0xFFF0D8, 0.6, 9, 1.6);
-    art_pl.position.set(art_lx, B1_Y + WALL_H - 0.5, 27.5);
+    art_pl.position.set(art_lx, B1_Y + WALL_H - 0.5, 8.5);
     g.add(art_pl);
   });
 
   // 画廊中央深色地毯条带
   const art_carpetMat = new THREE.MeshStandardMaterial({ color: 0x8A6A4A, roughness: 0.9, metalness: 0.0 });
-  const art_carpet = new THREE.Mesh(new THREE.BoxGeometry(40, 0.01, 3.2), art_carpetMat);
-  art_carpet.position.set(36, B1_Y + 0.005, 30.5);
+  const art_carpet = new THREE.Mesh(new THREE.BoxGeometry(64, 0.01, 3.2), art_carpetMat);
+  art_carpet.position.set(37, B1_Y + 0.005, 26.5);
   art_carpet.receiveShadow = true;
   g.add(art_carpet);
 

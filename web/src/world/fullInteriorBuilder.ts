@@ -481,15 +481,16 @@ export function buildFullWalkableTeachingComplex(
       const isEven = f % 2 === 0;
       const sv0 = isEven ? stairV0 : midV;
       const sv1 = isEven ? midV : stairV1;
-      physics.addRamp(stairU0, stairU1, sv0, sv1, 'u', y0, y1);
-      // Visual stair ramp deck
-      const rLen = Math.hypot(stairU1 - stairU0, y1 - y0);
+      // 斜坡沿 v 轴（南北向）升起：与视觉台阶方向一致，1F 走廊进门即可拾级而上
+      physics.addRamp(stairU0, stairU1, sv0, sv1, 'v', y0, y1);
+      // Visual stair ramp deck（沿 v 轴倾斜，绕 X 轴翻转，高侧在南端）
+      const rLen = Math.hypot(sv1 - sv0, y1 - y0);
       const rMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(rLen, 0.18, (sv1 - sv0) * 0.92),
+        new THREE.BoxGeometry((stairU1 - stairU0) * 0.92, 0.18, rLen),
         stairMat
       );
       rMesh.position.set((stairU0 + stairU1) / 2, (y0 + y1) / 2, (sv0 + sv1) / 2);
-      rMesh.rotation.z = Math.atan2(y1 - y0, stairU1 - stairU0);
+      rMesh.rotation.x = -Math.atan2(y1 - y0, sv1 - sv0);
       g.add(rMesh);
       // Landing pad at top connecting directly into wing corridor
       physics.addFlatSurface(stairU0 - 0.5, uLeft + 1.0, vNorth, vSouth, y1);

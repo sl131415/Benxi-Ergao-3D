@@ -640,7 +640,9 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   const wallH = 2.4;
   physics.addBoxCollider(62.85, 0.0, 125.7, 0.45, 0, wallH, '北围墙');
   physics.addBoxCollider(0.1, 62.65, 0.45, 125.3, 0, wallH, '西围墙');
-  physics.addBoxCollider(21.05, 125.3, 41.7, 0.45, 0, wallH, '西南围墙');
+  // 西南围墙：中间 u0.5..8.5 为地下食堂南口楼梯豁口（校门外下穿）
+  physics.addBoxCollider(0.35, 125.3, 0.3, 0.45, 0, wallH, '西南围墙西段');
+  physics.addBoxCollider(25.2, 125.3, 33.4, 0.45, 0, wallH, '西南围墙东段');
   physics.addBoxCollider(41.9, 132.95, 0.45, 15.3, 0, wallH, '西南凹墙');
   physics.addBoxCollider(58.95, 140.6, 34.1, 0.45, 0, wallH, '南围墙西段');
   physics.addBoxCollider(108.95, 140.6, 33.9, 0.45, 0, wallH, '南围墙东段');

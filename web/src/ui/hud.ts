@@ -109,7 +109,7 @@ export class CampusHUD {
       <div id="hud-top-right" class="hud-panel">
         <div class="hud-row">
           <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">本溪晚霞</span>
-          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.7.0</span>
+          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.8.0</span>
           <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="16.5" />
         </div>
         <div class="hud-row">
@@ -443,7 +443,7 @@ export class CampusHUD {
     let road = '滨河北路';
     if (y < -0.6) {
       zone = '本溪二高 · 地下层';
-      road = v > 60 ? '地下食堂(-2F)' : '艺术中心(-1F)';
+      road = v >= 68 ? '地下 -2F 食堂·篮球馆' : '艺术中心 -1F';
     } else if (Math.hypot(u - 31.1, v - 476.1) < 130) {
       zone = '明山区 · 太子河畔';
       road = '太子河斜拉大桥';

@@ -30,8 +30,14 @@ export function buildNpcsAndMemories(
   const group = new THREE.Group();
   group.name = 'interactables';
 
+  // 地下城 V2 扩建后：王阿姨随食堂 1 号窗迁至新北墙打饭位（原坐标已落在室内篮球馆内）
+  const npcPosOverrides: Record<string, { u: number; v: number }> = {
+    王阿姨: { u: 12.0, v: 73.5 },
+  };
+
   for (const spec of npcSpecs) {
-    const wp = localToWorld(spec.u, spec.v, frame);
+    const pos = npcPosOverrides[spec.name] ?? { u: spec.u, v: spec.v };
+    const wp = localToWorld(pos.u, pos.v, frame);
     const gy = spec.y !== undefined ? spec.y : Math.max(0.16, getHeight(wp.x, wp.z));
     // 学生类 NPC（如小陈）穿 1:1 本溪二高紫色校服；教职工保留职业装配色
     const isStudentNpc = /学生|同学/.test(spec.role);

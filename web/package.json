@@ -1,6 +1,6 @@
 {
   "name": "benxi3d-web",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.7.0",
+    "benxi-ergao-3d": "file:..",
     "three": "^0.174.0"
   },
   "devDependencies": {

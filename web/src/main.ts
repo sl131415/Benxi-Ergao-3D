@@ -25,7 +25,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.7.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.8.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -57,7 +57,7 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.7.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.8.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -393,8 +393,9 @@ async function boot() {
       else if (name === 'class12_front' || name === 'class13_front') setLocalView(88.8, 68.0, 1.85, 78.6, 68.0, 1.75, false, 15.0);
       else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);
       else if (name === 'corridor_pubg') setLocalView(79.5, 61.8, 1.9, 109.0, 61.8, 1.6, false, 15.5);
-      else if (name === 'b1_art_center') setLocalView(15.0, 40.0, -1.9, 52.0, 38.0, -2.5, false, 15.5);
-      else if (name === 'b2_canteen') setLocalView(16.0, 91.0, -5.95, 60.0, 91.0, -6.25, false, 15.5);
+      else if (name === 'b1_art_center') setLocalView(14.0, 40.0, -1.9, 62.0, 38.0, -2.5, false, 15.5);
+      else if (name === 'b2_canteen') setLocalView(14.0, 92.0, -5.95, 56.0, 92.0, -6.25, false, 15.5);
+      else if (name === 'b2_gym') setLocalView(50.0, 96.0, -5.6, 80.0, 102.0, -5.9, false, 15.5);
       else if (name === 'character_closeup') {
         const cp = localToWorld(41.5, 60.5, parcel.frame);
         const lp = localToWorld(44.0, 58.0, parcel.frame);
@@ -407,7 +408,7 @@ async function boot() {
         postFx.render();
       } else if (name === 'aerial_campus') setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
       else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
-      else if (name === 'underground_entrances') setLocalView(38, 128, 48, 22, 58, -1.0, false, 14.8);
+      else if (name === 'underground_entrances') setLocalView(22.0, 138.0, 42.0, 14.0, 50.0, 0.0, false, 14.8);
       else if (name === 'street_community') setLocalView(132.5, 124, 5.2, 168, 94, 4.0, false, 16.0);
       else if (name === 'vrm_hero_closeup') {
         player.teleportLocal(28.0, 72.0, 0.0, false);
@@ -464,6 +465,7 @@ async function boot() {
         'corridor_pubg',
         'b1_art_center',
         'b2_canteen',
+        'b2_gym',
         'underground_entrances',
         'street_community',
         'vrm_hero_closeup',
@@ -476,8 +478,7 @@ async function boot() {
       get landmarksLoaded() { return landmarksLoaded; },
       setLocalView,
       setPreset,
-      testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {
-        if (!Array.isArray(waypoints) || waypoints.length < 2) {
+      testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {        if (!Array.isArray(waypoints) || waypoints.length < 2) {
           return { ok: false, blockedSteps: 0, error: '需要至少 2 个路径点' };
         }
         let curU = waypoints[0].u;

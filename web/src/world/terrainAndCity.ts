@@ -289,6 +289,8 @@ export function buildTerrainAndCity(
   const wallBaseMat = toonMat('#d9d4c9');
   const wallPillarMat = toonMat('#63382e');
   const railBarMat = toonMat('#1e293b');
+  // 地下食堂南口（校墙外下穿楼梯）：围墙视觉需在此让出豁口
+  const canteenWellWorld = localToWorld(4.5, 120.0, parcel.frame);
 
   for (let i = 0; i < cbPts.length; i++) {
     const a = cbPts[i];
@@ -302,6 +304,7 @@ export function buildTerrainAndCity(
       const mz = a.z + (b.z - a.z) * ((t0 + t1) / 2);
       if (Math.hypot(mx - gateWorld.x, mz - gateWorld.z) < 9.5) continue;
       if (eastGateWorld && Math.hypot(mx - eastGateWorld.x, mz - eastGateWorld.z) < 7.5) continue;
+      if (Math.hypot(mx - canteenWellWorld.x, mz - canteenWellWorld.z) < 7.2) continue;
 
       const x0 = a.x + (b.x - a.x) * t0;
       const z0 = a.z + (b.z - a.z) * t0;

@@ -17,3 +17,8 @@ web/public/models/generated/*.glb
 scripts/_gen_showcase.py
 .DS_Store
 Thumbs.db
+
+# 交接文档（隐私红线：永不入库）
+HANDOFF_WORKBUDDY_DOUBAO.md
+HANDOFF_WORKBUDDY_DOUBAO.html
+

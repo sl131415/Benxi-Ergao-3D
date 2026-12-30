@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.6.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.6.0)
+[![Version](https://img.shields.io/badge/Version-v0.8.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.8.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -159,6 +159,14 @@ npm start
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.8.0 · 2026-12-30 「地下城 · 双重扩张」
+<small>
+- 🕳️ **地下世界按实拍标注重做**：地下非常大——共两层。B1 艺术中心扩至 74m×66m（画廊 / 素描画室 / 钢琴厅），B2 食堂+体育中心扩至 88m×64m、层高 8m；B2 东侧新增**标准全场室内篮球馆**（两侧篮架 + 木地板标线）、乒乓区、器材室·更衣室，西侧保留 1-6 号窗口学生食堂（北墙打饭位 + 岛台 6 窗）。
+- 🪜 **两个入口按图 1/2/3 标注重定位**：南口（校门外下穿楼梯）左移至西南围墙外 `v=126` 一侧，翻新「校门外步梯」井口直通 -2F；北口艺术中心入口南移到跑道北段（入口朝南），原标注处为墙、不再开门。
+- 🐛 **修复“楼梯只能走到 2F”**：教学楼三座塔楼折返楼梯的物理斜坡轴向写反（`u`→`v`），视觉台阶同步改沿南北向倾斜——现已实测 1F→2F→3F→4F→5F→天台（19m）全程可爬，北塔/中塔/南塔全部走通。
+- 🧱 **零堵点保障**：地下大循环路径（校门外南口→食堂·篮球馆→内部大楼梯→艺术中心→跑道北口）实测走通，`verify_paths` 5/5 全 PASS；新增 14 机位自动截图验收 0 黑屏 0 报错。
+</small>
 
 ### v0.7.0 · 2026-12-30 「校服觉醒」
 <small>
