@@ -298,17 +298,23 @@ export function buildFullWalkableTeachingComplex(
           poster.position.set(rx0 + roomW - 0.9, y + 1.95, vSouth - 0.42);
           g.add(poster);
 
-          // 5x6 single desks: white tablecloth + hanging edges, book stacks & water bottles
+          // 5x6 single desks: warm-white tablecloth + hanging skirts, book stacks, bottles & tissue boxes
           const deskTopY: number = y + 0.755;
-          const clothTopGeo = new THREE.BoxGeometry(0.62, 0.02, 0.44);
-          const clothTopMat = new THREE.MeshStandardMaterial({ color: 0xF2F0EA, roughness: 0.9 });
-          const drapeLongGeo = new THREE.BoxGeometry(0.62, 0.16, 0.012);
-          const drapeSideGeo = new THREE.BoxGeometry(0.44, 0.16, 0.012);
-          const drapeMat = toonMat('#E8E5DE');
-          const bookGeo = new THREE.BoxGeometry(0.21, 0.03, 0.28);
-          const bookMats: THREE.Material[] = [toonMat('#E9E6DF'), toonMat('#CFD8E3'), toonMat('#D9C9B8'), toonMat('#B9C7B0')];
-          const bottleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8);
-          const bottleMat = toonMat('#BFD8E8', { transparent: true, opacity: 0.75 });
+          const deskW: number = 0.56;
+          const deskD: number = 0.78;
+          // 共享材质/几何（循环外只建一次，避免每桌 new）
+          const deskTopMat = new THREE.MeshStandardMaterial({ color: 0xe9e6dd, roughness: 0.9 });
+          const clothTopMat = new THREE.MeshStandardMaterial({ color: 0xf3f0e7, roughness: 0.95, metalness: 0.0 });
+          const clothSkirtMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d9, roughness: 0.95, metalness: 0.0 });
+          const bookMats: THREE.Material[] = [0xe6e2d6, 0xcdd6de, 0xd8c8a6, 0xbfc9b8].map(
+            (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })
+          );
+          const bottleMat = new THREE.MeshStandardMaterial({ color: 0xdfeaf2, roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.55 });
+          const tissueMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.9 });
+          const clothTopGeo = new THREE.BoxGeometry(1, 1, 1);
+          const bookGeo = new THREE.BoxGeometry(1, 1, 1);
+          const bottleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.20, 10);
+          const tissueGeo = new THREE.BoxGeometry(0.12, 0.06, 0.09);
           for (let col = 0; col < 5; col++) {
             for (let row = 0; row < 6; row++) {
               const i: number = col * 6 + row;
@@ -317,45 +323,51 @@ export function buildFullWalkableTeachingComplex(
               const leg = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.64, 0.68), metalMat);
               leg.position.set(dx, y + 0.32, dz);
               g.add(leg);
-              const top = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.15, 0.78), clothMat);
+              const top = new THREE.Mesh(new THREE.BoxGeometry(deskW, 0.15, deskD), deskTopMat);
               top.position.set(dx, y + 0.68, dz);
               g.add(top);
               const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.42), woodMat);
               ch.position.set(dx + 0.44, y + 0.62, dz);
               g.add(ch);
-              const hasCloth: boolean = i % 10 < 7;
-              if (hasCloth) {
-                const sheet = new THREE.Mesh(clothTopGeo, clothTopMat);
-                sheet.scale.z = 1.7;
-                sheet.position.set(dx, deskTopY + 0.011, dz);
-                sheet.castShadow = false; g.add(sheet);
-                const dFront = new THREE.Mesh(drapeSideGeo, drapeMat);
-                dFront.rotation.y = Math.PI / 2; dFront.scale.x = 1.7;
-                dFront.position.set(dx - 0.316, deskTopY - 0.07, dz);
-                dFront.castShadow = false; g.add(dFront);
-                const dLeft = new THREE.Mesh(drapeLongGeo, drapeMat);
-                dLeft.position.set(dx, deskTopY - 0.07, dz - 0.38);
-                dLeft.castShadow = false; g.add(dLeft);
-                const dRight = new THREE.Mesh(drapeLongGeo, drapeMat);
-                dRight.position.set(dx, deskTopY - 0.07, dz + 0.38);
-                dRight.castShadow = false; g.add(dRight);
+              // 白桌布布面（暖白，覆盖桌面并略微外扩）
+              const cloth = new THREE.Mesh(clothTopGeo, clothTopMat);
+              cloth.scale.set(deskW + 0.06, 0.018, deskD + 0.06);
+              cloth.position.set(dx, deskTopY + 0.012, dz);
+              cloth.castShadow = false; g.add(cloth);
+              // 垂坠裙边 3 片（前侧 + 左右两侧，后侧不挂）
+              const skirtFront = new THREE.Mesh(clothTopGeo, clothSkirtMat);
+              skirtFront.scale.set(deskW + 0.06, 0.17, 0.012);
+              skirtFront.position.set(dx, deskTopY - 0.075, dz + deskD / 2 + 0.03);
+              skirtFront.castShadow = false; g.add(skirtFront);
+              for (let s = -1; s <= 1; s += 2) {
+                const skirtSide = new THREE.Mesh(clothTopGeo, clothSkirtMat);
+                skirtSide.scale.set(0.012, 0.17, deskD + 0.06);
+                skirtSide.position.set(dx + s * (deskW / 2 + 0.03), deskTopY - 0.075, dz);
+                skirtSide.castShadow = false; g.add(skirtSide);
               }
-              if (i % 3 !== 0) {
-                const bookCount: number = 2 + (i % 2);
-                const offX: number = ((i * 37) % 13 - 6) * 0.01;
-                const offZ: number = ((i * 53) % 11 - 5) * 0.01;
-                const baseY: number = deskTopY + (hasCloth ? 0.021 : 0);
-                for (let k = 0; k < bookCount; k++) {
-                  const bk = new THREE.Mesh(bookGeo, bookMats[(i + k) % 4]!);
-                  bk.position.set(dx + offX + ((k * 17) % 7 - 3) * 0.008, baseY + 0.016 + k * 0.032, dz + offZ + ((k * 29) % 5 - 2) * 0.008);
-                  bk.rotation.y = (i % 5 - 2) * 0.06;
-                  bk.castShadow = false; g.add(bk);
-                }
+              // 书堆（确定性伪随机，2~3 本，桌面后左角）
+              const h: number = ((col * 37 + row * 17) % 11) / 11;
+              const bookBaseY: number = deskTopY + 0.018 + 0.014;
+              const bookX: number = dx - deskW * 0.22 + h * 0.05;
+              const bookZ: number = dz - deskD * 0.20;
+              const bookCount: number = h > 0.45 ? 3 : 2;
+              for (let k = 0; k < bookCount; k++) {
+                const bk = new THREE.Mesh(bookGeo, bookMats[(i + k) % 4]!);
+                bk.scale.set(0.22, 0.028, 0.30);
+                bk.position.set(bookX + (k === 0 ? 0 : 0.015), bookBaseY + k * 0.028, bookZ + (k === 0 ? 0 : 0.015));
+                bk.rotation.y = k === 0 ? (h - 0.5) * 0.35 : (h - 0.5) * 0.35 - 0.2;
+                bk.castShadow = false; g.add(bk);
               }
-              if (i % 5 === 0) {
+              // 水瓶 / 纸巾盒（稀疏点缀，每桌最多 1 件）
+              if ((col + row) % 3 === 0) {
                 const bottle = new THREE.Mesh(bottleGeo, bottleMat);
-                bottle.position.set(dx + 0.24, deskTopY + 0.13, dz - 0.16);
+                bottle.position.set(dx + deskW * 0.28, deskTopY + 0.018 + 0.10, dz + deskD * 0.18);
                 bottle.castShadow = false; g.add(bottle);
+              } else if ((col * 2 + row) % 5 === 0) {
+                const tissue = new THREE.Mesh(tissueGeo, tissueMat);
+                tissue.position.set(dx + deskW * 0.10, deskTopY + 0.018 + 0.03, dz - deskD * 0.05);
+                tissue.rotation.y = h * 0.6;
+                tissue.castShadow = false; g.add(tissue);
               }
             }
           }
