@@ -1,0 +1,137 @@
+{
+  "id": "dayu_yizhong",
+  "version": "0.1.0-campus-kit",
+  "name": "本溪市第一中学（大峪校区）",
+  "district": "辽宁省本溪市 · 明山区 · 大峪片区 · 一中街",
+  "note": "大峪一中地块（示意复刻）：公开轮廓取自 OpenStreetMap way/683732273（本溪市第一中学，大峪校区，多边形面积约 8.55 公顷），与 Nominatim 中心点 41.30018, 123.81574 一致；校内楼栋布局依据本溪市公共资源交易中心 2026 年「本溪市第一中学大峪校区维修改造工程」招标公告列出的改造单体（男生宿舍、女生宿舍、综合楼、艺术楼、图书馆、实验楼、体育馆、食堂、超市、操场看台、门卫）与学校公开简介（400m 标准跑道 + 人造草皮足球场 + 48 班教学楼）作合理示意排布，非逐栋实测。核心数据在 campusKit 字段，由 web/src/world/campusKit.ts 的 buildCampusFromKit 消费。",
+  "geo": {
+    "lat": 41.30024,
+    "lon": 123.81561,
+    "bboxLat": [41.29851, 41.30194],
+    "bboxLon": [123.81351, 123.81785],
+    "osmWayId": 683732273,
+    "osmAreaM2": 85455,
+    "publicAreaHa": 9.7,
+    "source": "OpenStreetMap Overpass (way/683732273) + Nominatim + 本溪市公共资源交易中心招标公告 + 百度百科/360百科学校简介",
+    "distanceToErgaoM": 2042,
+    "bearingFromErgaoDeg": 139,
+    "coordNote": "中心经纬度为公开 OSM 多边形几何中心（示意矩形中心与之偏差约 8m）；frame.origin 由 macro 局部坐标 (1175,1405) 换算：lat=41.3141441-1405/111132, lon=123.7996478+1175/83612.5836"
+  },
+  "frame": {
+    "originX": 1175.0,
+    "originZ": 1405.0,
+    "rotationY": 0.0,
+    "widthU": 320.0,
+    "depthV": 280.0,
+    "comment": "与二高（太子城校区）同一平面坐标系：x 向东、z 向南，二高原点为 (0,0)；大峪一中位于二高东南约 2042m。u 向东 0→320m，v 向南 0→280m（示意矩形内接于 OSM 多边形，约 8.96 公顷）"
+  },
+  "gate": {
+    "u": 290.0,
+    "v": 0.0,
+    "width": 16.0,
+    "depth": 3.6,
+    "signText": "本溪市第一中学",
+    "subText": "明山区一中街 · 大峪校区",
+    "comment": "北主校门：面向一中街（OSM 一中街在本地坐标 u≈285,v≈11 处经过校门北侧）"
+  },
+  "eastGate": {
+    "u": 320.0,
+    "v": 146.0,
+    "width": 12.0,
+    "signText": "本溪市第一中学",
+    "subText": "东门 · 临育龙路"
+  },
+  "southGate": {
+    "u": 100.0,
+    "v": 280.0,
+    "width": 10.0,
+    "signText": "本溪市第一中学",
+    "subText": "南门 · 生活区"
+  },
+  "sports": {
+    "track": {
+      "u": 100.0,
+      "v": 180.0,
+      "length": 176.0,
+      "width": 96.0,
+      "lanes": 8,
+      "courtCols": 0,
+      "courtRows": 0
+    },
+    "flagpole": { "u": 118.0, "v": 84.0 },
+    "bleachers": { "u": 100.0, "v": 236.0, "length": 90.0, "depth": 8.0 }
+  },
+  "campusKit": {
+    "width": 320,
+    "depth": 280,
+    "gates": [
+      { "side": "north", "at": 290, "width": 16 },
+      { "side": "east", "at": 146, "width": 12 },
+      { "side": "south", "at": 100, "width": 10 }
+    ],
+    "buildings": [
+      { "id": "teach_main", "kind": "teach", "name": "主教学楼", "u": 118, "v": 60, "w": 136, "d": 18, "h": 19.5, "floors": 5, "color": "#c45a43" },
+      { "id": "lab", "kind": "lab", "name": "实验楼", "u": 118, "v": 104, "w": 100, "d": 16, "h": 19.0, "floors": 5 },
+      { "id": "lib", "kind": "lib", "name": "图书馆（多功能报告厅）", "u": 256, "v": 76, "w": 38, "d": 26, "h": 19.2, "floors": 4 },
+      { "id": "admin", "kind": "admin", "name": "综合行政楼", "u": 260, "v": 34, "w": 30, "d": 18, "h": 15.2, "floors": 4 },
+      { "id": "art", "kind": "other", "name": "艺术楼", "u": 256, "v": 118, "w": 36, "d": 22, "h": 15.2, "floors": 4, "color": "#bf6a4c" },
+      { "id": "gym", "kind": "gym", "name": "体育馆", "u": 288, "v": 176, "w": 50, "d": 40, "h": 16.0, "floors": 3 },
+      { "id": "canteen", "kind": "canteen", "name": "食堂（一层超市）", "u": 288, "v": 222, "w": 40, "d": 22, "h": 13.5, "floors": 3 },
+      { "id": "dorm_m", "kind": "dorm", "name": "男生宿舍", "u": 232, "v": 252, "w": 42, "d": 14, "h": 20.4, "floors": 6 },
+      { "id": "dorm_f", "kind": "dorm", "name": "女生宿舍", "u": 286, "v": 252, "w": 42, "d": 14, "h": 20.4, "floors": 6 },
+      { "id": "guard", "kind": "other", "name": "门卫室", "u": 270, "v": 5, "w": 6, "d": 4, "h": 3.2, "floors": 1 }
+    ],
+    "track": { "u": 100, "v": 180, "rx": 88, "rz": 48 },
+    "bleachers": { "u": 100, "v": 236, "length": 90, "depth": 8 },
+    "parking": { "u": 52, "v": 256, "w": 60, "d": 20 },
+    "flag": { "u": 118, "v": 84 },
+    "plaque": "本溪市第一中学",
+    "greenery": 0.55
+  },
+  "spawnPoints": [
+    { "id": "main_gate", "label": "北主校门（一中街）", "u": 290.0, "v": 14.0, "yaw": 0.0 },
+    { "id": "flag_plaza", "label": "升旗广场", "u": 118.0, "v": 80.0, "yaw": 0.0 },
+    { "id": "track_side", "label": "操场北入口", "u": 100.0, "v": 126.0, "yaw": 0.0 },
+    { "id": "dorm_area", "label": "生活区（食堂/宿舍）", "u": 258.0, "v": 236.0, "yaw": 0.0 },
+    { "id": "aerial", "label": "航拍全景", "u": 160.0, "v": 140.0, "aerial": true }
+  ],
+  "npcs": [
+    {
+      "id": "dayu_guard",
+      "name": "校门保安",
+      "role": "门卫",
+      "u": 272.0,
+      "v": 12.0,
+      "shirtColor": "#1e40af",
+      "pantsColor": "#0f172a",
+      "hairColor": "#374151",
+      "greeting": "欢迎来到本溪一中大峪校区！北门出去就是一中街，东门通育龙路，操场在教学楼南边，宿舍和食堂在最东南角。"
+    },
+    {
+      "id": "dayu_teacher",
+      "name": "值班老师",
+      "role": "教导处值班",
+      "u": 118.0,
+      "v": 74.0,
+      "shirtColor": "#475569",
+      "pantsColor": "#0f172a",
+      "hairColor": "#1f2937",
+      "greeting": "教学楼一共五层，四十八个标准教室；实验楼在正南边，图书馆在东北角，体育馆和食堂都在东侧生活区。"
+    },
+    {
+      "id": "dayu_dorm_aunt",
+      "name": "宿管阿姨",
+      "role": "宿舍管理员",
+      "u": 258.0,
+      "v": 238.0,
+      "isFemale": true,
+      "shirtColor": "#be123c",
+      "pantsColor": "#1e293b",
+      "hairColor": "#374151",
+      "greeting": "男生宿舍和女生宿舍都在这排，旁边就是食堂，一层还有超市，晚自习回来别忘带门禁卡。"
+    }
+  ],
+  "trees": [],
+  "lamps": [],
+  "memories": []
+}
