@@ -8,6 +8,9 @@ import { SkySystem } from './render/skySystem';
 import { PostFxPipeline } from './render/postFx';
 import { createNameTagSprite } from './render/toonMaterials';
 import { buildTerrainAndCity, createElevationSampler } from './world/terrainAndCity';
+import { buildOvertureCity } from './world/overtureCityBuilder';
+import { buildCloudSea } from './world/cloudSea';
+import { loadBlenderLandmarks } from './world/landmarksLoader';
 import { buildCampus } from './world/campusBuilder';
 import { buildStreetAndCommunity } from './world/streetAndCommunityBuilder';
 import { buildStylizedGrass } from './world/stylizedGrass';
@@ -43,7 +46,7 @@ async function boot() {
 
   try {
     const chunkMgr = new ChunkManager();
-    const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes, detailRes] = await Promise.all([
+    const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes, detailRes, overtureRes] = await Promise.all([
       chunkMgr.loadChunk('0_0'),
       fetch('/api/parcel/benxi_ergao_taizicheng'),
       fetch('/api/memories'),
@@ -51,14 +54,16 @@ async function boot() {
       fetch('/api/gis/macro').catch(() => null),
       fetch('/api/inbox/gps-pins').catch(() => null),
       fetch('/api/gis/details').catch(() => null),
+      fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 V5.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 V6.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     const memories: MemoryItem[] = memRes.ok ? ((await memRes.json()).memories || []) : [];
     const satMeta: SatelliteMeta | null = satRes && satRes.ok ? await satRes.json() : null;
     const macroData: any = macroRes && macroRes.ok ? await macroRes.json() : null;
     const gpsPins: GpsPhotoPin[] = gpsRes && gpsRes.ok ? ((await gpsRes.json()).pins || []) : [];
     const gisDetails: any = detailRes && detailRes.ok ? await detailRes.json() : null;
+    const overtureData: any = overtureRes && overtureRes.ok ? await overtureRes.json() : null;
 
     loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
 
@@ -84,7 +89,11 @@ async function boot() {
     const campus = buildCampus(scene, parcel);
     const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData, campus.physics);
     buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
+    const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, getHeight, city.nightCallbacks) : null;
+    const cloudSea = buildCloudSea(scene);
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
+    let landmarksLoaded: string[] = [];
+    void loadBlenderLandmarks(scene, campus.campusGroup, parcel, parcel.frame).then((list) => { landmarksLoaded = list; });
     const bball = new BasketballGame(scene, campus.hoopWorldPositions);
 
     // Place tiny cyan photo-pins at exact EXIF GPS locations from uploaded phone photos!
@@ -111,6 +120,7 @@ async function boot() {
       city.nightCallbacks.forEach((cb) => cb(isNight, isRainy));
       campus.nightCallbacks.forEach((cb) => cb(isNight, isRainy));
       postFx.setRainyMood(isRainy, isNight);
+      cloudSea.setMood(isNight, isRainy, sky.currentHour);
     });
 
     const interactables = buildNpcsAndMemories(scene, parcel.frame, parcel.npcs, memories, getHeight);
@@ -133,7 +143,11 @@ async function boot() {
     player.camDist = 6.2;
 
     hud = new CampusHUD(chunk, parcel, proj, satMeta, {
-      onHourChange: (hour) => sky.setHour(hour).label,
+      onHourChange: (hour) => {
+        const st = sky.setHour(hour);
+        cloudSea.setMood(st.isNight, st.isRainy, hour);
+        return st.label;
+      },
       onToggleRainy: () => sky.setRainyNight(!sky.isRainy),
       onToggleMapLayer: () => {
         isSatLayer = !isSatLayer;
@@ -144,6 +158,12 @@ async function boot() {
       onToggleBloom: () => {
         postFx.enabled = !postFx.enabled;
         return postFx.enabled;
+      },
+      onToggleOutline: () => postFx.toggleOutline(),
+      onSwitchVrm: async (urlOrFile: string | File) => {
+        const ok = await player.switchVrmModel(urlOrFile);
+        hud.showToast(ok ? '已切换真 .vrm 动漫角色（含头发物理与表情）！' : 'VRM 文件加载失败，请检查格式');
+        return ok;
       },
       onTeleport: (id) => {
         const sp = parcel.spawnPoints.find((x) => x.id === id);
@@ -206,6 +226,7 @@ async function boot() {
 
       if (!hud.isModalOpen()) player.update(dt);
       sky.updateRain(dt, player.position);
+      cloudSea.update(elapsed, dt);
       grass.update(elapsed);
       interactables.update(elapsed, dt, player.position);
 
@@ -343,7 +364,34 @@ async function boot() {
       else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
       else if (name === 'underground_entrances') setLocalView(38, 128, 48, 22, 58, -1.0, false, 14.8);
       else if (name === 'street_community') setLocalView(132.5, 124, 5.2, 168, 94, 4.0, false, 16.0);
-      else {
+      else if (name === 'vrm_hero_closeup') {
+        player.teleportLocal(28.0, 72.0, 0.0, false);
+        player.avatar.visible = true;
+        player.avatar.position.copy(player.position);
+        player.avatar.rotation.y = parcel.frame.rotationY;
+        if (player.vrmManager.loaded) player.vrmManager.update(0.016, 0, true, false);
+        const cp = localToWorld(28.0, 74.5, parcel.frame);
+        const lp = localToWorld(28.0, 72.0, parcel.frame);
+        debugCamOverride = { pos: new THREE.Vector3(cp.x, 1.32, cp.z), look: new THREE.Vector3(lp.x, 1.15, lp.z) };
+        sky.setRainyNight(false);
+        sky.setHour(14.5);
+        cloudSea.setMood(false, false, 14.5);
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        postFx.render();
+      } else if (name === 'blender_landmark') {
+        setLocalView(59.0, 88.5, 4.6, 68.5, 78.0, 3.8, false, 15.2);
+      } else if (name === 'overture_cloud_aerial') {
+        // High panoramic shot looking across campus, Taizi River Cable Bridge & Pingshan Overture skyline!
+        debugCamOverride = { pos: new THREE.Vector3(460, 260, -320), look: new THREE.Vector3(-420, 12, 320) };
+        player.avatar.visible = false;
+        sky.setRainyNight(false);
+        sky.setHour(16.2);
+        cloudSea.setMood(false, false, 16.2);
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        postFx.render();
+      } else {
         debugCamOverride = null;
         player.avatar.visible = !player.isAerial;
       }
@@ -373,8 +421,14 @@ async function boot() {
         'b2_canteen',
         'underground_entrances',
         'street_community',
+        'vrm_hero_closeup',
+        'blender_landmark',
+        'overture_cloud_aerial',
         'character_closeup',
       ],
+      get vrmReady() { return player.isVrmLoaded(); },
+      get overtureCount() { return overtureCity?.count || 0; },
+      get landmarksLoaded() { return landmarksLoaded; },
       setPreset,
       testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {
         if (!Array.isArray(waypoints) || waypoints.length < 2) {

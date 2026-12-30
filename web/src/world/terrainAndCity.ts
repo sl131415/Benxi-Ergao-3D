@@ -324,76 +324,13 @@ export function buildTerrainAndCity(
     }
   }
 
-  // 5b. 6 片篮球场：夜间/雨天湿滑反光质感（深墨绿底 + 积水反光斑块 + 灯杆竖向倒影）
-  const courtGroup = new THREE.Group();
-  courtGroup.name = 'basketball_courts';
-  const courtMat = new THREE.MeshStandardMaterial({ color: 0x0e2a1d, roughness: 0.18, metalness: 0.45, envMapIntensity: 1.2 });
-  const courtLineMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f2, roughness: 0.25, metalness: 0.3 });
-  const courtKeyMat = new THREE.MeshStandardMaterial({ color: 0x5a1f18, roughness: 0.25, metalness: 0.3 });
-  const hoopPostMat = new THREE.MeshStandardMaterial({ color: 0x1b1f22, roughness: 0.55, metalness: 0.45 });
-  const puddleGeo = new THREE.CircleGeometry(1, 16);
-  const puddleMat = new THREE.MeshBasicMaterial({
-    color: 0xbcd6ea, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending,
-    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
-  });
-  const reflectGeo = new THREE.PlaneGeometry(0.45, 7);
-  reflectGeo.rotateX(-Math.PI / 2);
-  const reflectMat = new THREE.MeshBasicMaterial({
-    color: 0xffe9b8, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const courtCenters: Array<{ x: number; z: number }> = [];
-  for (let i = 0; i < 6; i++) {
-    const cx = -44 + (i % 3) * 34;
-    const cz = 30 + Math.floor(i / 3) * 30;
-    courtCenters.push({ x: cx, z: cz });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), courtMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(cx, 0.12, cz);
-    floor.receiveShadow = true;
-    courtGroup.add(floor);
-    const key = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 4.9), courtKeyMat);
-    key.rotation.x = -Math.PI / 2;
-    key.position.set(cx, 0.135, cz);
-    courtGroup.add(key);
-    for (const side of [-1, 1]) {
-      const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 15), courtLineMat);
-      edge.rotation.x = -Math.PI / 2;
-      edge.position.set(cx + side * 13.6, 0.14, cz);
-      courtGroup.add(edge);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.4, 8), hoopPostMat);
-      post.position.set(cx + side * 13.2, 1.7, cz);
-      courtGroup.add(post);
-      const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), hoopPostMat);
-      lampPost.position.set(cx + side * 15.5, 4, cz + 8.5);
-      courtGroup.add(lampPost);
-      const refl = new THREE.Mesh(reflectGeo, reflectMat);
-      refl.position.set(cx + side * 15.5, 0.02, cz + 8.5 + 3.5);
-      courtGroup.add(refl);
-    }
-  }
-  for (let i = 0; i < 18; i++) {
-    const c = courtCenters[i % courtCenters.length];
-    const puddle = new THREE.Mesh(puddleGeo, puddleMat);
-    puddle.rotation.x = -Math.PI / 2;
-    puddle.rotation.z = (i * 1.7) % (Math.PI * 2);
-    const s = 1.5 + (((i * 37) % 100) / 100) * 3.5;
-    puddle.scale.set(s, s * 0.7, 1);
-    puddle.position.set(c.x + (((i * 53) % 24) - 12), 0.02, c.z + (((i * 29) % 12) - 6));
-    courtGroup.add(puddle);
-  }
-  group.add(courtGroup);
-  nightCallbacks.push((isNight, isRainy) => {
-    courtMat.color.set(isNight ? 0x0a1d14 : 0x0e2a1d);
-    puddleMat.opacity = isNight || isRainy ? 0.16 : 0.08;
-  });
-
-  // 6. Iconic Surrounding Fuhong Taizicheng High-Rise Towers (commercial strip moved to streetAndCommunityBuilder!)
+  // 6. Iconic Surrounding Fuhong Taizicheng High-Rise Towers (warm European orange-red roofs + obstacle beacons!)
   const cityRotGroup = new THREE.Group();
   cityRotGroup.position.set(parcel.frame.originX, 0, parcel.frame.originZ);
   cityRotGroup.rotation.y = parcel.frame.rotationY;
 
-  const orangeRoofMat = toonMat('#3b3b40');
-  const darkRoofTrim = toonMat('#2f2f34');
+  const orangeRoofMat = toonMat('#c46246');
+  const darkRoofTrim = toonMat('#8c4330');
   const beaconMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
   const obstacleMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
   const obstacleGeo = new THREE.SphereGeometry(0.7, 8, 8);

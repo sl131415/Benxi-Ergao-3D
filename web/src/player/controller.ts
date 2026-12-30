@@ -3,11 +3,13 @@ import type { CampusFrame } from '../types';
 import { localToWorld, worldToLocal } from '../types';
 import { animateAnimeCharacter, buildAnimeCharacter } from './animeCharacter';
 import type { AnimeCharRig } from './animeCharacter';
+import { VrmAvatarManager } from './vrmCharacter';
 import type { WalkPhysics } from './walkPhysics';
 
 export class PlayerController {
   public avatar: THREE.Group;
   public rig: AnimeCharRig;
+  public vrmManager: VrmAvatarManager;
   public gliderWing: THREE.Group;
   public position = new THREE.Vector3();
   public yaw = 0;
@@ -49,7 +51,10 @@ export class PlayerController {
     this.getHeight = getHeight;
     this.onModeChange = onModeChange;
 
-    // Multi-joint stylized anime campus protagonist with school blazer, red tie, bangs & backpack!
+    // Container holds placeholder stylized anime rig while real VRoid .vrm loads asynchronously!
+    this.avatar = new THREE.Group();
+    this.avatar.name = 'player_avatar_root';
+
     this.rig = buildAnimeCharacter({
       hairColor: '#1e293b',
       jacketColor: '#1e3a8a',
@@ -61,11 +66,15 @@ export class PlayerController {
       outline: true,
       scale: 1.0,
     });
-    this.avatar = this.rig.root;
+    this.avatar.add(this.rig.root);
+
+    this.vrmManager = new VrmAvatarManager();
+    this.avatar.add(this.vrmManager.container);
+    void this.switchVrmModel('/models/vrm/student_boy.vrm');
 
     // Genshin-like stylized blue Wind Glider wing
     this.gliderWing = new THREE.Group();
-    this.gliderWing.position.set(0, 1.92, -0.08);
+    this.gliderWing.position.set(0, 1.48, -0.14);
     const wingMat = new THREE.MeshBasicMaterial({
       color: '#38bdf8',
       transparent: true,
@@ -187,6 +196,20 @@ export class PlayerController {
     this.onModeChange?.(aerial);
   }
 
+  public async switchVrmModel(urlOrFile: string | File): Promise<boolean> {
+    const ok = typeof urlOrFile === 'string'
+      ? await this.vrmManager.loadUrl(urlOrFile)
+      : await this.vrmManager.loadFile(urlOrFile);
+    if (ok) {
+      this.rig.root.visible = false;
+    }
+    return ok;
+  }
+
+  public isVrmLoaded(): boolean {
+    return this.vrmManager.loaded;
+  }
+
   private collidesAt(wx: number, wz: number, y: number): boolean {
     const local = worldToLocal(wx, wz, this.frame);
     return this.physics.isBlocked(local.u, local.v, y);
@@ -264,7 +287,11 @@ export class PlayerController {
       }
 
       const speedRatio = moving ? (sprint ? 1.0 : 0.55) : 0;
-      animateAnimeCharacter(this.rig, dt, speedRatio, this.grounded, this.isGliding);
+      if (this.vrmManager.loaded) {
+        this.vrmManager.update(dt, speedRatio, this.grounded, this.isGliding);
+      } else {
+        animateAnimeCharacter(this.rig, dt, speedRatio, this.grounded, this.isGliding);
+      }
     }
 
     this.position.x = Math.max(-3200, Math.min(3200, this.position.x));

@@ -391,6 +391,16 @@ app.get('/api/gis/details', (req, res) => {
   res.type('application/json').send(fs.readFileSync(file, 'utf8'));
 });
 
+// Overture Maps Benxi (Mingshan + Pingshan) real multi-thousand building footprints
+app.get('/api/gis/overture', (req, res) => {
+  const file = path.join(DATA_DIR, 'gis', 'benxi_overture_buildings.json');
+  if (!fs.existsSync(file)) {
+    return res.json({ count: 0, buildings: [] });
+  }
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('application/json').send(fs.readFileSync(file, 'utf8'));
+});
+
 // Extract real GPS EXIF coordinates & compass heading from uploaded photos in inbox!
 app.get('/api/inbox/gps-pins', (req, res) => {
   const py = `

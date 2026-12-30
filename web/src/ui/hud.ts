@@ -17,6 +17,9 @@ export class CampusHUD {
   private weatherBtn!: HTMLButtonElement;
   private mapBtn!: HTMLButtonElement;
   private bloomBtn!: HTMLButtonElement;
+  private outlineBtn!: HTMLButtonElement;
+  private vrmToggleBtn!: HTMLButtonElement;
+  private vrmIsGirl = false;
   private toastEl!: HTMLElement;
   private toastTimer = 0;
   private minimapCtx!: CanvasRenderingContext2D;
@@ -43,6 +46,8 @@ export class CampusHUD {
       onToggleRainy: () => { label: string; isRainy: boolean; hour: number };
       onToggleMapLayer: () => boolean;
       onToggleBloom: () => boolean;
+      onToggleOutline: () => boolean;
+      onSwitchVrm: (urlOrFile: string | File) => Promise<boolean>;
       onTeleport: (id: string) => void;
       onTeleportLatLon: (lat: number, lon: number, aerial?: boolean) => void;
       onToggleMode: () => void;
@@ -73,7 +78,7 @@ export class CampusHUD {
       <div id="hud-top-left" class="hud-panel">
         <div class="hud-title">
           <span>本溪二高 · 太子城校区</span>
-          <span class="hud-badge" style="background:rgba(16,185,129,0.24);color:#a7f3d0;border-color:rgba(16,185,129,0.5);">V5.0 全域无缝</span>
+          <span class="hud-badge" style="background:rgba(56,189,248,0.26);color:#bae6fd;border-color:rgba(56,189,248,0.55);">V6.0 轻原神·真城</span>
         </div>
         <div class="hud-sub" id="hud-coord">坐标加载中…</div>
         <div class="hud-row">
@@ -84,10 +89,15 @@ export class CampusHUD {
           <button id="btn-weather" class="hud-btn">雨夜实景</button>
           <button id="btn-maplayer" class="hud-btn active">底图：卫星</button>
           <button id="btn-bloom" class="hud-btn active">泛光：开</button>
-          <button id="btn-mode" class="hud-btn">步行漫游</button>
+          <button id="btn-outline" class="hud-btn active">描边：开</button>
         </div>
         <div class="hud-row" style="margin-top:6px;">
-          <button id="btn-gps" class="hud-btn">真GPS/坐标</button>
+          <button id="btn-vrm-switch" class="hud-btn">换形象 1/2</button>
+          <label class="hud-btn" style="cursor:pointer;">导入.vrm<input id="vrm-file-input" type="file" accept=".vrm,.glb" style="display:none;" /></label>
+          <button id="btn-mode" class="hud-btn">步行漫游</button>
+          <button id="btn-gps" class="hud-btn">真GPS</button>
+        </div>
+        <div class="hud-row" style="margin-top:6px;">
           <button id="btn-add-mem" class="hud-btn">记回忆</button>
           <a class="hud-btn" href="/forge" target="_blank">夜航战报</a>
           <a class="hud-btn primary" href="/inbox" target="_blank">传素材</a>
@@ -132,6 +142,8 @@ export class CampusHUD {
     this.weatherBtn = document.getElementById('btn-weather') as HTMLButtonElement;
     this.mapBtn = document.getElementById('btn-maplayer') as HTMLButtonElement;
     this.bloomBtn = document.getElementById('btn-bloom') as HTMLButtonElement;
+    this.outlineBtn = document.getElementById('btn-outline') as HTMLButtonElement;
+    this.vrmToggleBtn = document.getElementById('btn-vrm-switch') as HTMLButtonElement;
     this.toastEl = document.getElementById('hud-toast')!;
     this.minimapCtx = (document.getElementById('minimap') as HTMLCanvasElement).getContext('2d')!;
     this.promptEl = document.getElementById('interact-prompt')!;
@@ -169,6 +181,24 @@ export class CampusHUD {
       const on = this.callbacks.onToggleBloom();
       this.bloomBtn.textContent = on ? '泛光：开' : '泛光：关';
       this.bloomBtn.classList.toggle('active', on);
+    });
+    this.outlineBtn.addEventListener('click', () => {
+      const on = this.callbacks.onToggleOutline();
+      this.outlineBtn.textContent = on ? '描边：开' : '描边：关';
+      this.outlineBtn.classList.toggle('active', on);
+    });
+    this.vrmToggleBtn.addEventListener('click', async () => {
+      this.vrmIsGirl = !this.vrmIsGirl;
+      this.vrmToggleBtn.textContent = this.vrmIsGirl ? '换形象 2/2' : '换形象 1/2';
+      await this.callbacks.onSwitchVrm(this.vrmIsGirl ? '/models/vrm/student_girl.vrm' : '/models/vrm/student_boy.vrm');
+    });
+    document.getElementById('vrm-file-input')!.addEventListener('change', async (e) => {
+      const inp = e.target as HTMLInputElement;
+      const file = inp.files?.[0];
+      if (!file) return;
+      await this.callbacks.onSwitchVrm(file);
+      this.vrmToggleBtn.textContent = '角色：自定义';
+      inp.value = '';
     });
     document.getElementById('btn-gps')!.addEventListener('click', () => this.openGpsModal());
     this.modeBtn.addEventListener('click', () => this.callbacks.onToggleMode());

@@ -8,3 +8,4 @@ forge_runs/
 pipeline/usage_log.jsonl
 _*.json
 *.bak.json
+web/public/models/vrm/*.vrm
