@@ -32,9 +32,9 @@ export class SkySystem {
   constructor(scene: THREE.Scene) {
     this.scene = scene;
     this.uniforms = {
-      uTopColor: { value: new THREE.Color('#2563eb') },
-      uHorizonColor: { value: new THREE.Color('#bae6fd') },
-      uBottomColor: { value: new THREE.Color('#e0f2fe') },
+      uTopColor: { value: new THREE.Color('#8fa3b8') },
+      uHorizonColor: { value: new THREE.Color('#d9d0c3') },
+      uBottomColor: { value: new THREE.Color('#b7c0c7') },
       uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
       uNightFactor: { value: 0 },
       uRainy: { value: 0 },
@@ -69,18 +69,40 @@ export class SkySystem {
         }
 
         void main() {
-          float h = clamp(vWorldDir.y, -1.0, 1.0);
-          vec3 col = h >= 0.0
-            ? mix(uHorizonColor, uTopColor, pow(h, 0.6))
-            : mix(uHorizonColor, uBottomColor, clamp(-h * 3.0, 0.0, 1.0));
+          vec3 dir = normalize(vWorldDir);
+          float hRaw = clamp(dir.y, -1.0, 1.0);
+          float h = clamp(dir.y, 0.0, 1.0);
 
-          float sunDot = max(dot(normalize(vWorldDir), normalize(uSunDir)), 0.0);
-          float halo = pow(sunDot, 16.0) * 0.36 * (1.0 - uNightFactor);
-          float disc = smoothstep(0.9965, 0.9985, sunDot) * (1.0 - uNightFactor);
-          col += vec3(1.0, 0.92, 0.76) * (halo + disc * 1.15);
+          // 三段柔和渐变：暖灰霾地平线 -> 中部灰 -> 冷灰蓝顶
+          vec3 col = mix(uHorizonColor, uBottomColor, smoothstep(0.0, 0.25, h));
+          col = mix(col, uTopColor, smoothstep(0.2, 0.75, h));
+          if (hRaw < 0.0) {
+            col = mix(uHorizonColor, uBottomColor, clamp(-hRaw * 3.0, 0.0, 1.0));
+          }
 
-          if (uNightFactor > 0.3 && uRainy < 0.5 && h > 0.05) {
-            vec3 cell = floor(normalize(vWorldDir) * 420.0);
+          // 低频云霾斑驳：±6% 亮度扰动，随高度衰减，避免条纹与闪烁
+          float n = 0.5 + 0.5 * sin(dir.x * 3.1 + dir.z * 2.3) * sin(dir.y * 4.7 + 1.7);
+          n += 0.25 * (0.5 + 0.5 * sin(dir.z * 5.3 - dir.x * 1.9 + 0.6));
+          n = clamp(n / 1.25, 0.0, 1.0);
+          float mottle = (n - 0.5) * 0.12 * (1.0 - smoothstep(0.0, 0.85, h));
+          col *= 1.0 + mottle;
+
+          // 地平线柔和霾带（夜间自动减弱，避免夜景被提亮）
+          float haze = smoothstep(0.18, 0.0, h) * 0.35 * (1.0 - uNightFactor * 0.7);
+          col = mix(col, vec3(0.851, 0.816, 0.765), haze);
+
+          // 雨天最底部 0.08 高度内混入暖灰霾
+          float warmBand = smoothstep(0.08, 0.0, h) * uRainy * 0.5;
+          col = mix(col, vec3(0.553, 0.506, 0.459), warmBand);
+
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float halo = pow(sunDot, 12.0) * 0.252 * (1.0 - uNightFactor);
+          float disc = smoothstep(0.9935, 0.9965, sunDot) * (1.0 - uNightFactor);
+          col += vec3(1.0, 0.92, 0.76) * (halo + disc * 0.8);
+
+          // 星星仅在晴朗夜晚出现（雨天与黄昏预设关闭）
+          if (uNightFactor > 0.9 && uRainy < 0.5 && h > 0.05) {
+            vec3 cell = floor(dir * 420.0);
             if (hash(cell) > 0.9965) col += vec3(0.85, 0.92, 1.0) * (uNightFactor * 0.65 * (1.0 - uRainy));
           }
 
@@ -105,7 +127,7 @@ export class SkySystem {
     scene.add(this.sunLight);
     scene.add(this.sunLight.target);
 
-    this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#6b8e5a', 0.95);
+    this.hemiLight = new THREE.HemisphereLight('#c7d0d8', '#6b8e5a', 0.95);
     scene.add(this.hemiLight);
 
     this.ambientLight = new THREE.AmbientLight('#e2e8f0', 0.38);
@@ -173,10 +195,10 @@ export class SkySystem {
     const sunDir = new THREE.Vector3(Math.cos(sunAngle) * 0.85, Math.max(-0.25, Math.sin(sunAngle)), 0.45).normalize();
     this.uniforms.uSunDir.value.copy(sunDir);
 
-    let top = new THREE.Color('#2563eb');
-    let hor = new THREE.Color('#bae6fd');
-    let bot = new THREE.Color('#dbeafe');
-    let fogCol = new THREE.Color('#cbe8fc');
+    let top = new THREE.Color('#8fa3b8');
+    let hor = new THREE.Color('#d9d0c3');
+    let bot = new THREE.Color('#b7c0c7');
+    let fogCol = new THREE.Color('#cdc7bb');
     let sunCol = new THREE.Color('#fff7e8');
     let sunInt = 2.1;
     let hemiInt = 0.95;
@@ -186,10 +208,10 @@ export class SkySystem {
 
     if (this.isRainy) {
       // Matches IMG_6183/6185/6188 overcast misty rainy night mood!
-      top.set('#313238');
-      hor.set('#6e6a6a');
-      bot.set('#2c2d32');
-      fogCol.set('#4c4a4b');
+      top.set('#2c3238');
+      hor.set('#7d7a72');
+      bot.set('#4a5157');
+      fogCol.set('#5c5850');
       sunCol.set('#cbd5e1');
       sunInt = 0.58;
       hemiInt = 0.62;
@@ -198,18 +220,20 @@ export class SkySystem {
       label = '雨夜实景';
     } else if (h >= 5 && h < 8.5) {
       const t = (h - 5) / 3.5;
-      top.lerpColors(new THREE.Color('#1e293b'), new THREE.Color('#3b82f6'), t);
-      hor.lerpColors(new THREE.Color('#fdba74'), new THREE.Color('#e0f2fe'), t);
-      sunCol.lerpColors(new THREE.Color('#fb923c'), new THREE.Color('#fff7e8'), t);
+      top.lerpColors(new THREE.Color('#2b3440'), new THREE.Color('#8fa3b8'), t);
+      hor.lerpColors(new THREE.Color('#b9a894'), new THREE.Color('#d9d0c3'), t);
+      bot.lerpColors(new THREE.Color('#5a6470'), new THREE.Color('#b7c0c7'), t);
+      sunCol.lerpColors(new THREE.Color('#e8c9a0'), new THREE.Color('#fff7e8'), t);
       fogCol.copy(hor);
       sunInt = 0.95 + t * 1.1;
       hemiInt = 0.5 + t * 0.45;
       nightFactor = Math.max(0, 1 - t * 2);
       label = '清晨朝霞';
     } else if (h >= 8.5 && h < 15.5) {
-      top.set('#1d4ed8');
-      hor.set('#bae6fd');
-      fogCol.set('#cbe8fc');
+      top.set('#8fa3b8');
+      hor.set('#d9d0c3');
+      bot.set('#b7c0c7');
+      fogCol.set('#cdc7bb');
       sunCol.set('#fff9eb');
       sunInt = 2.2;
       hemiInt = 1.0;
@@ -217,10 +241,11 @@ export class SkySystem {
       label = '晴朗午间';
     } else if (h >= 15.5 && h < 19.2) {
       const t = (h - 15.5) / 3.7;
-      top.lerpColors(new THREE.Color('#2563eb'), new THREE.Color('#312e81'), t);
-      hor.lerpColors(new THREE.Color('#fed7aa'), new THREE.Color('#fb7185'), t);
-      sunCol.lerpColors(new THREE.Color('#fde68a'), new THREE.Color('#fb923c'), t);
-      fogCol.lerpColors(new THREE.Color('#fde8cc'), new THREE.Color('#d8b4a0'), t);
+      top.lerpColors(new THREE.Color('#8fa3b8'), new THREE.Color('#3a4048'), t);
+      hor.lerpColors(new THREE.Color('#d9d0c3'), new THREE.Color('#8d8175'), t);
+      bot.lerpColors(new THREE.Color('#b7c0c7'), new THREE.Color('#4a5157'), t);
+      sunCol.lerpColors(new THREE.Color('#f0e2c8'), new THREE.Color('#c9b79c'), t);
+      fogCol.lerpColors(new THREE.Color('#cdc7bb'), new THREE.Color('#7d7a72'), t);
       sunInt = 2.0 - t * 0.95;
       hemiInt = 0.9 - t * 0.35;
       nightFactor = Math.max(0, (t - 0.55) / 0.45) * 0.55;
