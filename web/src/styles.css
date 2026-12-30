@@ -333,3 +333,66 @@ canvas.webgl {
   #minimap { width: 128px; height: 128px; }
   #hud-top-left { max-width: calc(100vw - 180px); }
 }
+
+/* ===== GTA-6 右下角大号速度表 ===== */
+#hud-speedo {
+  display: none;
+  position: fixed;
+  right: 26px;
+  bottom: 110px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 40;
+}
+.speedo-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+#speedo-num {
+  font-family: 'DIN Alternate', 'Bahnschrift', 'Segoe UI', sans-serif;
+  font-size: 58px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.65), 0 2px 4px rgba(0, 0, 0, 0.6);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.speedo-unit {
+  font-size: 14px;
+  font-weight: 700;
+  color: #7dd3fc;
+  letter-spacing: 2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+#speedo-ticks {
+  width: 150px;
+  height: 26px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+#speedo-bike {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  padding: 3px 12px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* ===== 原神风圆形冲刺耐力条（底部居中） ===== */
+#stamina-ring {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  width: 116px;
+  height: 116px;
+  pointer-events: none;
+  z-index: 40;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+}

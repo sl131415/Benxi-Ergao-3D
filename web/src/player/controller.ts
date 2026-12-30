@@ -1,10 +1,25 @@
 import * as THREE from 'three';
-import type { CampusFrame } from '../types';
+import type { CampusFrame, ChunkData } from '../types';
 import { localToWorld, worldToLocal } from '../types';
 import { animateAnimeCharacter, buildAnimeCharacter } from './animeCharacter';
 import type { AnimeCharRig } from './animeCharacter';
 import { VrmAvatarManager } from './vrmCharacter';
 import type { WalkPhysics } from './walkPhysics';
+import { buildBikeModel } from './bikeModels';
+import type { BikeRig, BikeType } from './bikeModels';
+import { detectFootSurface, FootstepAudio } from './footstepAudio';
+
+export type ViewMode = 'tpp' | 'fpp' | 'orbit';
+
+export interface BikeState {
+  rig: BikeRig;
+  group: THREE.Group;
+  heading: number;
+  speed: number; // m/s 带符号（+前进 -倒车）
+  lean: number;
+  steerInput: number;
+  wheelSpin: number;
+}
 
 export class PlayerController {
   public avatar: THREE.Group;
@@ -18,6 +33,17 @@ export class PlayerController {
   public isAerial = false;
   public isGliding = false;
   public isSitting = false;
+  /** GTA-6 骑行状态：当前是否骑在电动车上 */
+  public isRiding = false;
+  public bikeType: BikeType = 'ninebot';
+  public bike: BikeState | null = null;
+  /** 原神风圆形冲刺耐力（0-100） */
+  public stamina = 100;
+  public staminaLockout = 0;
+  /** 当前视角模式：第三人称 / 第一人称 / 环视 */
+  public viewMode: ViewMode = 'tpp';
+  /** 当前实时速度（km/h，供 HUD 大表盘） */
+  public kmh = 0;
 
   private sitLookTarget: THREE.Vector3 | null = null;
   private savedPosBeforeSit = new THREE.Vector3();
@@ -27,13 +53,21 @@ export class PlayerController {
   private dragging = false;
   private lastMouseX = 0;
   private lastMouseY = 0;
+  private orbitAngle = 0;
+  private staminaRegenDelay = 0;
+  private stepAccum = 0;
+  private footstep = new FootstepAudio();
+  private scene: THREE.Scene;
 
   private getHeight: (x: number, z: number) => number;
   private physics: WalkPhysics;
   private frame: CampusFrame;
+  private chunk: ChunkData;
   private camera: THREE.PerspectiveCamera;
   private domElement: HTMLElement;
   private onModeChange?: (isAerial: boolean) => void;
+  private onViewModeChange?: (mode: ViewMode) => void;
+  private onBikeChange?: (riding: boolean, type: BikeType | null) => void;
 
   constructor(
     scene: THREE.Scene,
@@ -42,14 +76,21 @@ export class PlayerController {
     frame: CampusFrame,
     physics: WalkPhysics,
     getHeight: (x: number, z: number) => number,
-    onModeChange?: (isAerial: boolean) => void
+    chunk: ChunkData,
+    onModeChange?: (isAerial: boolean) => void,
+    onViewModeChange?: (mode: ViewMode) => void,
+    onBikeChange?: (riding: boolean, type: BikeType | null) => void
   ) {
+    this.scene = scene;
     this.camera = camera;
     this.domElement = domElement;
     this.frame = frame;
     this.physics = physics;
     this.getHeight = getHeight;
+    this.chunk = chunk;
     this.onModeChange = onModeChange;
+    this.onViewModeChange = onViewModeChange;
+    this.onBikeChange = onBikeChange;
 
     // Container holds placeholder stylized anime rig while real VRoid .vrm loads asynchronously!
     this.avatar = new THREE.Group();
@@ -104,9 +145,13 @@ export class PlayerController {
       const code = e.code;
       const isFresh = !this.keys.has(code);
       this.keys.add(code);
-      if (code === 'KeyF' && !this.isSitting) {
-        this.setAerial(!this.isAerial);
-      } else if (code === 'Space' && isFresh && !this.isAerial && !this.isSitting && !this.grounded) {
+      if (code === 'KeyF' && !this.isSitting && !this.isAerial) {
+        this.toggleMount();
+      } else if (code === 'KeyQ' && !this.isSitting && !this.isAerial && !hudModalOpen()) {
+        this.summonOrSwitchBike();
+      } else if (code === 'KeyV' && isFresh && !this.isSitting) {
+        this.cycleViewMode();
+      } else if (code === 'Space' && isFresh && !this.isAerial && !this.isSitting && !this.grounded && !this.isRiding) {
         this.isGliding = !this.isGliding;
         this.gliderWing.visible = this.isGliding;
       } else if (this.isSitting && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(code)) {
@@ -116,6 +161,7 @@ export class PlayerController {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
 
     this.domElement.addEventListener('pointerdown', (e) => {
+      this.footstep.unlock();
       this.dragging = true;
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
@@ -219,6 +265,154 @@ export class PlayerController {
     return next;
   }
 
+  // ==================== GTA-6 骑行系统 ====================
+
+  /** [Q] 召唤/切换「浅青白九号电动车」与「橙色鬼火踏板」 */
+  public summonOrSwitchBike() {
+    if (this.isSitting || this.isAerial) return;
+    const nextType: BikeType = this.bikeType === 'ninebot' ? 'scooter' : 'ninebot';
+    this.bikeType = nextType;
+
+    if (this.bike && this.isRiding) {
+      // 骑行中直接原地换车型，保留速度与朝向
+      const b = this.bike;
+      const oldSpeed = b.speed;
+      const oldHeading = b.heading;
+      this.scene.remove(b.group);
+      const rig = buildBikeModel(nextType);
+      const nb: BikeState = { rig, group: rig.group, heading: oldHeading, speed: oldSpeed, lean: 0, steerInput: 0, wheelSpin: b.wheelSpin };
+      this.bike = nb;
+      this.scene.add(nb.group);
+      this.onBikeChange?.(true, nextType);
+      return;
+    }
+
+    if (!this.bike) {
+      const rig = buildBikeModel(nextType);
+      this.bike = { rig, group: rig.group, heading: this.yaw + Math.PI, speed: 0, lean: 0, steerInput: 0, wheelSpin: 0 };
+      this.scene.add(rig.group);
+    } else {
+      // 已有车：换车型并挪到主角身旁
+      this.scene.remove(this.bike.group);
+      const rig = buildBikeModel(nextType);
+      this.bike = { rig, group: rig.group, heading: this.yaw + Math.PI, speed: 0, lean: 0, steerInput: 0, wheelSpin: 0 };
+      this.scene.add(rig.group);
+    }
+    const side = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(1.6);
+    this.bike.group.position.set(this.position.x + side.x, 0, this.position.z + side.z);
+    this.bike.group.rotation.y = this.yaw + Math.PI;
+    this.onBikeChange?.(false, nextType);
+  }
+
+  /** [F] 丝滑上下车 */
+  public toggleMount() {
+    if (this.isRiding) {
+      this.dismountBike();
+      return;
+    }
+    if (!this.bike) return;
+    const d = Math.hypot(this.bike.group.position.x - this.position.x, this.bike.group.position.z - this.position.z);
+    if (d > 3.6) return;
+    this.mountBike();
+  }
+
+  private mountBike() {
+    if (!this.bike) return;
+    this.isRiding = true;
+    this.isGliding = false;
+    this.gliderWing.visible = false;
+    this.avatar.visible = false;
+    this.grounded = true;
+    this.velocityY = 0;
+    const b = this.bike;
+    b.heading = b.group.rotation.y;
+    this.position.set(b.group.position.x, 0.16, b.group.position.z);
+    this.yaw = b.heading + Math.PI;
+    this.camDist = 7.2;
+    this.onBikeChange?.(true, b.rig.type);
+  }
+
+  private dismountBike() {
+    if (!this.bike) return;
+    this.isRiding = false;
+    const b = this.bike;
+    b.speed = 0;
+    b.steerInput = 0;
+    const side = new THREE.Vector3(Math.cos(b.heading), 0, -Math.sin(b.heading)).multiplyScalar(1.3);
+    this.position.set(b.group.position.x + side.x, this.getHeight(b.group.position.x, b.group.position.z), b.group.position.z + side.z);
+    this.yaw = b.heading + Math.PI;
+    this.avatar.visible = !this.isAerial;
+    this.avatar.position.copy(this.position);
+    this.camDist = Math.min(this.camDist, 6.2);
+    this.onBikeChange?.(false, b.rig.type);
+  }
+
+  /** [V] 一键切换 第三人称 → 第一人称 → 环视 */
+  public cycleViewMode() {
+    const order: ViewMode[] = ['tpp', 'fpp', 'orbit'];
+    this.viewMode = order[(order.indexOf(this.viewMode) + 1) % order.length];
+    this.applyViewVisibility();
+    this.onViewModeChange?.(this.viewMode);
+  }
+
+  private applyViewVisibility() {
+    const fpp = this.viewMode === 'fpp' && !this.isAerial && !this.isSitting;
+    this.rig.headGroup.visible = !fpp;
+    const vrm = this.vrmManager.currentVrm;
+    if (vrm) {
+      const headBone = vrm.humanoid?.getRawBoneNode('head');
+      if (headBone) headBone.visible = !fpp;
+    }
+  }
+
+  // ==================== 耐力 + 脚步 ====================
+
+  private updateStamina(dt: number, sprinting: boolean, moving: boolean) {
+    if (this.staminaLockout > 0) {
+      this.staminaLockout -= dt;
+      if (this.staminaLockout <= 0) this.staminaLockout = 0;
+    }
+    const canSprint = this.staminaLockout <= 0;
+    const draining = sprinting && moving && canSprint;
+    if (draining) {
+      this.stamina = Math.max(0, this.stamina - 9 * dt);
+      this.staminaRegenDelay = 1.2;
+      if (this.stamina <= 0) {
+        this.staminaLockout = 2.5;
+      }
+    } else {
+      if (this.staminaRegenDelay > 0) this.staminaRegenDelay -= dt;
+      if (this.staminaRegenDelay <= 0 && this.stamina < 100) {
+        const regen = sprinting ? 0 : moving ? 8 : 14;
+        this.stamina = Math.min(100, this.stamina + regen * dt);
+      }
+    }
+  }
+
+  private surfaceAt(x: number, z: number, y: number) {
+    const local = worldToLocal(x, z, this.frame);
+    return detectFootSurface(x, z, y, {
+      localU: local.u,
+      localV: local.v,
+      roads: this.chunk.roads,
+      trackBox: null,
+      buildingBox: null,
+      inCampus: (wx, wz) => {
+        const l = worldToLocal(wx, wz, this.frame);
+        return l.u >= 0 && l.u <= 126 && l.v >= 0 && l.v <= 141;
+      },
+    });
+  }
+
+  private stepFootsteps(dt: number, speedMps: number) {
+    this.stepAccum += Math.abs(speedMps) * dt;
+    const stride = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 0.85 : 0.72;
+    if (this.stepAccum < stride) return;
+    this.stepAccum = 0;
+    const surface = this.surfaceAt(this.position.x, this.position.z, this.position.y);
+    this.footstep.play(surface, Math.min(1, Math.abs(speedMps) / 6.8));
+  }
+
   private collidesAt(wx: number, wz: number, y: number): boolean {
     const local = worldToLocal(wx, wz, this.frame);
     return this.physics.isBlocked(local.u, local.v, y);
@@ -228,6 +422,11 @@ export class PlayerController {
     if (this.isSitting && this.sitLookTarget) {
       this.camera.position.set(this.position.x, this.position.y + 1.38, this.position.z);
       this.camera.lookAt(this.sitLookTarget);
+      return;
+    }
+
+    if (this.isRiding) {
+      this.updateRiding(dt);
       return;
     }
 
@@ -242,20 +441,22 @@ export class PlayerController {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) { mx -= right.x; mz -= right.z; }
 
     const moving = Math.hypot(mx, mz) > 0.01;
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const sprintHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
     if (this.isAerial) {
-      const speed = (sprint ? 160 : 58) * dt;
+      this.kmh = 0;
+      const speed = (sprintHeld ? 160 : 58) * dt;
       if (moving) {
         const len = Math.hypot(mx, mz);
         this.position.x += (mx / len) * speed;
         this.position.z += (mz / len) * speed;
       }
-      if (this.keys.has('Space') || this.keys.has('KeyQ')) this.position.y += speed * 0.78;
+      if (this.keys.has('Space')) this.position.y += speed * 0.78;
       if (this.keys.has('KeyC') || this.keys.has('ControlLeft')) this.position.y -= speed * 0.78;
       const minY = -10.0;
       this.position.y = Math.max(minY, Math.min(720, this.position.y));
     } else {
+      const sprint = sprintHeld && this.stamina > 0.1 && this.staminaLockout <= 0;
       const speed = (this.isGliding ? 16.0 : sprint ? 14.5 : 7.6) * dt;
       if (moving) {
         const len = Math.hypot(mx, mz);
@@ -270,6 +471,10 @@ export class PlayerController {
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.avatar.rotation.y += diff * Math.min(1, dt * 12);
       }
+
+      this.updateStamina(dt, sprintHeld, moving);
+      this.stepFootsteps(dt, moving ? (this.isGliding ? 16.0 : sprint ? 14.5 : 7.6) : 0);
+      this.kmh = 0;
 
       if (this.keys.has('Space') && this.grounded) {
         this.velocityY = 8.4;
@@ -315,6 +520,25 @@ export class PlayerController {
       );
       this.camera.position.copy(this.position);
       this.camera.lookAt(this.position.clone().add(lookDir.multiplyScalar(40)));
+    } else if (this.viewMode === 'fpp') {
+      const eyeY = this.position.y + 1.62;
+      const lookDir = new THREE.Vector3(
+        -Math.sin(this.yaw) * Math.cos(this.pitch),
+        -Math.sin(this.pitch),
+        -Math.cos(this.yaw) * Math.cos(this.pitch)
+      );
+      this.camera.position.set(this.position.x, eyeY, this.position.z);
+      this.camera.lookAt(this.camera.position.clone().add(lookDir.multiplyScalar(30)));
+    } else if (this.viewMode === 'orbit') {
+      this.orbitAngle += dt * 0.32;
+      const pivot = new THREE.Vector3(this.position.x, this.position.y + 1.55, this.position.z);
+      const dist = Math.max(this.camDist, 8.5);
+      this.camera.position.set(
+        pivot.x + Math.sin(this.orbitAngle) * Math.cos(0.32) * dist,
+        pivot.y + Math.sin(0.32) * dist,
+        pivot.z + Math.cos(this.orbitAngle) * Math.cos(0.32) * dist
+      );
+      this.camera.lookAt(pivot);
     } else {
       const pivot = new THREE.Vector3(this.position.x, this.position.y + 1.55, this.position.z);
       const offset = new THREE.Vector3(
@@ -326,4 +550,123 @@ export class PlayerController {
       this.camera.lookAt(pivot);
     }
   }
+
+  private updateRiding(dt: number) {
+    const b = this.bike;
+    if (!b) {
+      this.isRiding = false;
+      return;
+    }
+    const rig = b.rig;
+    const maxMps = rig.maxSpeedKmh / 3.6;
+    const throttle = this.keys.has('KeyW') || this.keys.has('ArrowUp');
+    const brake = this.keys.has('KeyS') || this.keys.has('ArrowDown');
+    const steer =
+      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
+      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+
+    // 油门/刹车 + 惯性
+    if (throttle) {
+      b.speed = Math.min(maxMps, b.speed + rig.accel * dt);
+    } else if (brake) {
+      if (b.speed > 0.35) b.speed = Math.max(0, b.speed - rig.brake * dt);
+      else b.speed = Math.max(-4.5, b.speed - 3.8 * dt);
+    } else {
+      const drag = rig.drag * dt;
+      if (b.speed > drag) b.speed -= drag;
+      else if (b.speed < -drag) b.speed += drag;
+      else b.speed = 0;
+    }
+
+    // 速度相关压弯转向：越慢越钝，倒车反向
+    const speedSign = b.speed >= 0 ? 1 : -1;
+    const speedFactor = Math.min(1, Math.max(0.15, Math.abs(b.speed) / 6.5));
+    b.steerInput = steer;
+    b.heading += steer * 1.35 * dt * speedSign * speedFactor;
+
+    // 位移 + 三采样点碰撞（0 穿墙）
+    const fx = Math.sin(b.heading);
+    const fz = Math.cos(b.heading);
+    const step = b.speed * dt;
+    const nx = b.group.position.x + fx * step;
+    const nz = b.group.position.z + fz * step;
+    const gy = Math.max(0.05, this.getHeight(b.group.position.x, b.group.position.z));
+    const rightX = Math.cos(b.heading);
+    const rightZ = -Math.sin(b.heading);
+    let blocked = false;
+    for (const lat of [-0.5, 0, 0.5]) {
+      const px = nx + rightX * lat;
+      const pz = nz + rightZ * lat;
+      if (this.collidesAt(px, pz, gy)) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) {
+      b.speed *= 0.25;
+    } else {
+      b.group.position.x = nx;
+      b.group.position.z = nz;
+    }
+    b.group.position.y = gy;
+
+    // 车身压弯 + 车把偏转 + 轮子滚动
+    const targetLean = -steer * Math.min(1, Math.abs(b.speed) / maxMps) * 0.42;
+    b.lean += (targetLean - b.lean) * Math.min(1, dt * 9);
+    b.group.rotation.y = b.heading;
+    b.group.rotation.z = b.lean;
+    rig.steerGroup.rotation.y = steer * 0.42 * speedSign;
+    b.wheelSpin += (b.speed * dt) / rig.wheelRadius;
+    rig.wheelFront.rotation.x = b.wheelSpin;
+    rig.wheelRear.rotation.x = b.wheelSpin;
+
+    this.position.set(b.group.position.x, gy, b.group.position.z);
+    this.yaw = b.heading + Math.PI;
+    this.kmh = Math.round(Math.abs(b.speed) * 3.6);
+
+    // 骑行镜头：默认平滑跟随车尾，拖拽鼠标自由环视
+    if (!this.dragging) {
+      const targetYaw = b.heading + Math.PI;
+      let diff = targetYaw - this.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.yaw += diff * Math.min(1, dt * 2.0);
+    }
+    this.camDist = Math.max(this.camDist, 7.0);
+
+    if (this.viewMode === 'fpp') {
+      const eyeY = gy + 1.45;
+      const lookDir = new THREE.Vector3(
+        Math.sin(b.heading) * Math.cos(this.pitch),
+        -Math.sin(this.pitch),
+        Math.cos(b.heading) * Math.cos(this.pitch)
+      );
+      this.camera.position.set(b.group.position.x, eyeY, b.group.position.z);
+      this.camera.lookAt(this.camera.position.clone().add(lookDir.multiplyScalar(30)));
+    } else if (this.viewMode === 'orbit') {
+      this.orbitAngle += dt * 0.3;
+      const pivot = new THREE.Vector3(b.group.position.x, gy + 1.4, b.group.position.z);
+      const dist = 10.5;
+      this.camera.position.set(
+        pivot.x + Math.sin(this.orbitAngle) * Math.cos(0.3) * dist,
+        pivot.y + Math.sin(0.3) * dist,
+        pivot.z + Math.cos(this.orbitAngle) * Math.cos(0.3) * dist
+      );
+      this.camera.lookAt(pivot);
+    } else {
+      const pivot = new THREE.Vector3(b.group.position.x, gy + 1.4, b.group.position.z);
+      const offset = new THREE.Vector3(
+        Math.sin(this.yaw) * Math.cos(this.pitch) * this.camDist,
+        Math.sin(this.pitch) * this.camDist,
+        Math.cos(this.yaw) * Math.cos(this.pitch) * this.camDist
+      );
+      this.camera.position.copy(pivot).add(offset);
+      this.camera.lookAt(pivot);
+    }
+  }
+}
+
+function hudModalOpen(): boolean {
+  const el = document.getElementById('modal-backdrop');
+  return Boolean(el && el.classList.contains('open'));
 }

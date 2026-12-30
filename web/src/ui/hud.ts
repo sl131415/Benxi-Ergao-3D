@@ -28,6 +28,13 @@ export class CampusHUD {
   private modalTitle!: HTMLElement;
   private modalBody!: HTMLElement;
   private modalFoot!: HTMLElement;
+  // GTA-6 大号实时速度表（骑行）
+  private speedoEl!: HTMLElement;
+  private speedoNum!: HTMLElement;
+  private speedoBike!: HTMLElement;
+  private speedoTicks!: HTMLCanvasElement;
+  // 原神风圆形冲刺耐力条
+  private staminaRing!: HTMLCanvasElement;
 
   private activeNpc: NpcSpec | null = null;
   private npcHistories = new Map<string, ChatHistoryEntry[]>();
@@ -112,11 +119,24 @@ export class CampusHUD {
       <div id="hud-bottom-left" class="hud-panel">
         <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 移动 ·
         <span class="kbd">Shift</span> 冲刺 ·
+        <span class="kbd">Q</span> 召唤/切换电动车 ·
+        <span class="kbd">F</span> 上下车 ·
+        <span class="kbd">V</span> 视角 ·
         <span class="kbd">Space×2</span> 滑翔翼 ·
         <span class="kbd">鼠标拖拽</span> 转视角 ·
-        <span class="kbd">F</span> 航拍飞本溪 ·
         <span class="kbd">E</span> 互动/投篮/坐下听课
       </div>
+
+      <div id="hud-speedo">
+        <div class="speedo-top">
+          <span id="speedo-num">0</span>
+          <span class="speedo-unit">KM/H</span>
+        </div>
+        <canvas id="speedo-ticks" width="150" height="26"></canvas>
+        <div id="speedo-bike">九号电动车</div>
+      </div>
+
+      <canvas id="stamina-ring" width="116" height="116"></canvas>
 
       <div id="hud-toast" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid #facc15;color:#fef08a;font-size:13px;font-weight:700;z-index:35;display:none;"></div>
 
@@ -148,6 +168,11 @@ export class CampusHUD {
     this.minimapCtx = (document.getElementById('minimap') as HTMLCanvasElement).getContext('2d')!;
     this.promptEl = document.getElementById('interact-prompt')!;
     this.modalBackdrop = document.getElementById('modal-backdrop')!;
+    this.speedoEl = document.getElementById('hud-speedo')!;
+    this.speedoNum = document.getElementById('speedo-num')!;
+    this.speedoBike = document.getElementById('speedo-bike')!;
+    this.speedoTicks = document.getElementById('speedo-ticks') as HTMLCanvasElement;
+    this.staminaRing = document.getElementById('stamina-ring') as HTMLCanvasElement;
     this.modalTitle = document.getElementById('modal-title')!;
     this.modalBody = document.getElementById('modal-body')!;
     this.modalFoot = document.getElementById('modal-foot')!;
@@ -240,6 +265,69 @@ export class CampusHUD {
     this.toastTimer = window.setTimeout(() => {
       this.toastEl.style.display = 'none';
     }, 2800);
+  }
+
+  /** GTA-6 右下角大号实时 KM/H 速度表 + 刻度条（骑行时显示） */
+  public updateSpeed(kmh: number, riding: boolean, bikeLabel: string) {
+    this.speedoEl.style.display = riding ? 'flex' : 'none';
+    if (!riding) return;
+    this.speedoNum.textContent = String(kmh);
+    this.speedoBike.textContent = bikeLabel;
+    const c = this.speedoTicks.getContext('2d')!;
+    const W = this.speedoTicks.width;
+    const H = this.speedoTicks.height;
+    c.clearRect(0, 0, W, H);
+    // 刻度条：0-70 km/h
+    const maxV = 70;
+    for (let v = 0; v <= maxV; v += 5) {
+      const x = 12 + (v / maxV) * (W - 24);
+      const major = v % 10 === 0;
+      c.fillStyle = 'rgba(226,232,240,0.75)';
+      c.fillRect(x, major ? 3 : 8, 1.5, major ? 20 : 12);
+    }
+    const fillX = 12 + (Math.min(kmh, maxV) / maxV) * (W - 24);
+    const grad = c.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, '#38bdf8');
+    grad.addColorStop(1, '#f97316');
+    c.fillStyle = grad;
+    c.fillRect(12, 14, fillX - 12, 6);
+    c.fillStyle = '#f8fafc';
+    c.beginPath();
+    c.moveTo(fillX - 5, 22);
+    c.lineTo(fillX + 5, 22);
+    c.lineTo(fillX, 10);
+    c.closePath();
+    c.fill();
+  }
+
+  /** 原神风圆形冲刺耐力条（底部居中，圆环 + 百分比） */
+  public updateStamina(stamina: number, lockout: boolean) {
+    const show = stamina < 99.5 || lockout;
+    this.staminaRing.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    const c = this.staminaRing.getContext('2d')!;
+    const W = this.staminaRing.width;
+    const H = this.staminaRing.height;
+    c.clearRect(0, 0, W, H);
+    const cx = W / 2;
+    const cy = H / 2;
+    const r = 46;
+    const low = stamina < 25;
+    c.lineWidth = 8;
+    c.strokeStyle = 'rgba(2,6,23,0.55)';
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = low ? '#ff6b6b' : '#7fd1ff';
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (stamina / 100) * Math.PI * 2);
+    c.stroke();
+    c.fillStyle = lockout ? '#ff6b6b' : '#e2e8f0';
+    c.font = '700 22px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(lockout ? '!'.repeat(1) : String(Math.round(stamina)), cx, cy);
   }
 
   public openGpsModal() {

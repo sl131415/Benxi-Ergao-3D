@@ -134,7 +134,15 @@ async function boot() {
       parcel.frame,
       campus.physics,
       getHeight,
-      (isAerial) => hud?.setModeLabel(isAerial)
+      chunk,
+      (isAerial) => hud?.setModeLabel(isAerial),
+      (mode) => {
+        const labels: Record<string, string> = { tpp: '第三人称', fpp: '第一人称', orbit: '环视镜头' };
+        hud?.showToast(`视角切换 → ${labels[mode]}`);
+      },
+      (riding, type) => {
+        if (riding) hud?.showToast(type === 'ninebot' ? '骑上浅青白九号电动车 🛴' : '骑上橙色鬼火踏板 🏍️');
+      }
     );
 
     const defaultSpawn = parcel.spawnPoints[0];
@@ -318,6 +326,8 @@ async function boot() {
       }
       hud.setPrompt(promptLabel, pendingAction ?? undefined);
       hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
+      hud.updateSpeed(player.kmh, player.isRiding, player.bikeType === 'ninebot' ? '浅青白九号电动车' : '橙色鬼火踏板');
+      hud.updateStamina(player.stamina, player.staminaLockout > 0);
 
       postFx.render();
     };
@@ -483,7 +493,7 @@ async function boot() {
         };
       },
       setHudVisible: (visible: boolean) => {
-        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt'].forEach((id) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'stamina-ring'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.opacity = visible ? '1' : '0';
         });
