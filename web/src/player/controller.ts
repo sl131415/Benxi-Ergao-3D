@@ -115,7 +115,8 @@ export class PlayerController {
 
     this.vrmManager = new VrmAvatarManager();
     this.avatar.add(this.vrmManager.container);
-    void this.switchVrmModel('/models/vrm/student_boy.vrm');
+    // 默认不自动加载下载的 .vrm（曾导致进页面卡顿且人物变成“校服壳”）：
+    // 主角始终是原生动漫角色并穿二高校服；用户点「导入.vrm」才按需加载真 VRM。
 
     // Genshin-like stylized blue Wind Glider wing
     this.gliderWing = new THREE.Group();

@@ -25,7 +25,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 V3.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.6.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -57,7 +57,7 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 V6.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.6.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     const memories: MemoryItem[] = memRes.ok ? ((await memRes.json()).memories || []) : [];
     const satMeta: SatelliteMeta | null = satRes && satRes.ok ? await satRes.json() : null;
@@ -228,8 +228,12 @@ async function boot() {
       } else if (e.code === 'Escape' && hud.isModalOpen()) {
         hud.closeModal();
       } else if (e.code === 'KeyU' && !hud.isModalOpen()) {
-        const on = player.toggleUniformOverlay();
-        hud.showToast(on ? '已穿上本溪二高紫色校服外套 🟣' : '已脱下紫色校服外套');
+        if (!player.isVrmLoaded()) {
+          hud.showToast('当前是原生动漫角色，默认穿着二高校服；导入 .vrm 后按 U 可切换外套');
+        } else {
+          const on = player.toggleUniformOverlay();
+          hud.showToast(on ? '已穿上本溪二高紫色校服外套 🟣' : '已脱下紫色校服外套');
+        }
       }
     });
 

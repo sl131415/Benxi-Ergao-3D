@@ -111,6 +111,7 @@ export class CampusHUD {
       <div id="hud-top-right" class="hud-panel">
         <div class="hud-row">
           <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">本溪晚霞</span>
+          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.6.0</span>
           <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="16.5" />
         </div>
         <div class="hud-row">
@@ -125,7 +126,7 @@ export class CampusHUD {
           <button id="btn-outline" class="hud-btn active">描边：开</button>
         </div>
         <div class="hud-row">
-          <button id="btn-vrm-switch" class="hud-btn">换形象 1/2</button>
+          <button id="btn-vrm-switch" class="hud-btn" style="display:none;" title="下载的VRM角色已默认隐藏，需要时点「导入.vrm」">换形象 1/2</button>
           <label class="hud-btn" style="cursor:pointer;">导入.vrm<input id="vrm-file-input" type="file" accept=".vrm,.glb" style="display:none;" /></label>
           <button id="btn-gps" class="hud-btn">真GPS</button>
           <button id="btn-add-mem" class="hud-btn">记回忆</button>
