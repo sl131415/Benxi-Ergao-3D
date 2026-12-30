@@ -8,9 +8,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(ROOT_DIR, '.env.local') });
 
-const API_BASE = (process.env.GDOU_API_BASE || 'https://mds.gdou.edu.cn/v1').replace(/\/+$/, '');
-const MODEL = process.env.GDOU_MODEL || 'ds-stu';
-const API_KEY = process.env.GDOU_API_KEY || '';
+const API_BASE = (process.env.LLM_API_BASE || process.env.GDOU_API_BASE || 'https://api.openai.com/v1').replace(/\/+$/, '');
+const MODEL = process.env.LLM_MODEL || process.env.GDOU_MODEL || 'deepseek-reasoner';
+const API_KEY = process.env.LLM_API_KEY || process.env.GDOU_API_KEY || '';
 const USAGE_LOG = path.join(__dirname, 'usage_log.jsonl');
 
 // Respect school gateway limit: 30 RPM, max 5 parallel -> keep max 4 concurrent and ~2.2s spacing floor
@@ -42,7 +42,7 @@ function directPostJson(urlStr, headers, bodyObj, timeoutMs = 120000) {
   return new Promise((resolve, reject) => {
     const u = new URL(urlStr);
     const payload = Buffer.from(JSON.stringify(bodyObj), 'utf8');
-    // Use node:https directly so HTTP_PROXY / HTTPS_PROXY env vars are NEVER applied to mds.gdou.edu.cn
+    // Use node:https directly so local proxy env vars stay explicit/predictable
     const req = https.request(
       {
         hostname: u.hostname,
@@ -86,7 +86,7 @@ function appendUsageLog(entry) {
 }
 
 /**
- * Call GDOU free ds-stu model with highest thinking locked on.
+ * Call any OpenAI-compatible reasoning model (defaulting to high reasoning effort).
  * Always passes reasoning_effort: 'high' and generous max_tokens (>= 4096).
  * Never uses invalid thinking:{type:'enabled'} or enable_thinking:true.
  */
@@ -103,7 +103,7 @@ export async function callGdouChat({
   retries = 2,
 } = {}) {
   if (!API_KEY) {
-    throw new Error('缺少 GDOU_API_KEY，请检查 E:\\Benxi3D\\.env.local 或用户环境变量');
+    throw new Error('缺少 LLM_API_KEY / GDOU_API_KEY，请在项目根目录 .env.local 或环境变量中配置（参考 .env.example）');
   }
   const safeMaxTokens = Math.max(4096, Math.min(65536, Number(maxTokens) || 16384));
   const body = {

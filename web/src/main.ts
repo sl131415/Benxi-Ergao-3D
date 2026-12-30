@@ -25,7 +25,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.6.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.7.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -57,14 +57,22 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.6.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.7.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
-    const memories: MemoryItem[] = memRes.ok ? ((await memRes.json()).memories || []) : [];
-    const satMeta: SatelliteMeta | null = satRes && satRes.ok ? await satRes.json() : null;
-    const macroData: any = macroRes && macroRes.ok ? await macroRes.json() : null;
-    const gpsPins: GpsPhotoPin[] = gpsRes && gpsRes.ok ? ((await gpsRes.json()).pins || []) : [];
-    const gisDetails: any = detailRes && detailRes.ok ? await detailRes.json() : null;
-    const overtureData: any = overtureRes && overtureRes.ok ? await overtureRes.json() : null;
+    // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
+    const safeJson = async (r: Response | null): Promise<any> => {
+      try {
+        return r && r.ok ? await r.json() : null;
+      } catch {
+        return null;
+      }
+    };
+    const memories: MemoryItem[] = ((await safeJson(memRes))?.memories || []) as MemoryItem[];
+    const satMeta: SatelliteMeta | null = (await safeJson(satRes)) as SatelliteMeta | null;
+    const macroData: any = await safeJson(macroRes);
+    const gpsPins: GpsPhotoPin[] = ((await safeJson(gpsRes))?.pins || []) as GpsPhotoPin[];
+    const gisDetails: any = await safeJson(detailRes);
+    const overtureData: any = await safeJson(overtureRes);
 
     loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
 

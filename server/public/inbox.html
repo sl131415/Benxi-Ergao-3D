@@ -96,7 +96,7 @@
         <div>
           <div><span class="tag ok">原图原视频零压缩</span><span class="tag">上传视频自动拆成清晰画面</span></div>
           <div class="muted" style="margin-top:8px;">
-            电脑落盘位置：<code id="inboxDir">E:\Benxi3D\inbox\</code>
+            电脑落盘位置：<code id="inboxDir">./inbox/</code>
           </div>
           <div class="addr">同 Wi-Fi / 手机热点打开：<strong id="lanUrl">加载中…</strong></div>
           <div class="addr">异地开 Tailscale 后打开：<strong id="tsUrl">检测中…</strong></div>
@@ -218,7 +218,7 @@
       try {
         const r = await fetch('/api/health');
         const j = await r.json();
-        document.getElementById('inboxDir').textContent = j.inboxDir || 'E:\\Benxi3D\\inbox\\';
+        document.getElementById('inboxDir').textContent = j.inboxDir || './inbox/';
         document.getElementById('lanUrl').textContent = j.lanInboxUrl || '未检测到局域网地址';
         document.getElementById('tsUrl').textContent = j.tailscaleInboxUrl || 'Tailscale 服务尚未连通';
         if (j.qrDataUrl) {

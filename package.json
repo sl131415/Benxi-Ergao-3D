@@ -1,14 +1,21 @@
 {
-  "name": "benxi3d-taizicheng",
-  "version": "1.0.0",
-  "private": true,
+  "name": "benxi-ergao-3d",
+  "version": "0.7.0",
+  "description": "本溪二高太子城 3D 开放世界（Benxi-Ergao-3D）· Three.js × Overture 5,126 Buildings × VRoid VRM × Blender 4.2",
+  "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sl131415/Benxi-Ergao-3D.git"
+  },
   "scripts": {
     "start": "node server/server.mjs",
     "gis": "node pipeline/fetch_gis.mjs",
+    "overture": "node pipeline/fetch_overture_buildings.mjs",
     "analyze": "node pipeline/analyze_inbox.mjs",
     "build": "npm --prefix web run build",
-    "dev:web": "npm --prefix web run dev"
+    "dev:web": "npm --prefix web run dev",
+    "check:public": "node scripts/check_public.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

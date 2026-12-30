@@ -6,7 +6,7 @@ import { callGdouChat } from './gdou_client.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
-const CAND_FILE = 'C:/Users/34540/.gemini/antigravity/brain/f33df697-59b2-4492-a69b-8045ae799ae2/scratch/ergao_refs/candidates.json';
+const CAND_FILE = process.env.SCOUT_CANDIDATES_FILE || '';
 const OUT_DIR = path.join(ROOT_DIR, 'inbox', 'web_refs');
 const REPORT_FILE = path.join(ROOT_DIR, 'data', 'analysis', 'web_refs_report.json');
 const PYTHON_EXE = 'D:\\python.exe';

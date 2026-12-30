@@ -3,7 +3,8 @@ import os
 import bpy
 from mathutils import Vector
 
-OUT_DIR = r"E:\Benxi3D\web\public\models\landmarks"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "web", "public", "models", "landmarks"))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
