@@ -500,6 +500,7 @@ export function buildFullWalkableTeachingComplex(
   mainTag.scale.set(14, 2.8, 1);
   g.add(mainTag);
 
+  addPubgInteriorDetails(g, { wings });
   campusGroup.add(g);
   return {
     group: g,
@@ -507,4 +508,318 @@ export function buildFullWalkableTeachingComplex(
     seatLocal: seatLocal!,
     doorToggle: doorToggle!,
   };
+}
+
+/**
+ * 纯追加的实景细节层（不改动任何既有几何）：
+ * - 1-5F 走廊：门框/门扇/班牌/踢脚线/地砖缝/吸顶灯管 + 暖色补光
+ * - 教室：白桌布+垂边、书摞、桌腿、讲台细节、窗帘、日光灯管、黑板叠层与粉笔板书
+ * 所有材质/几何在本函数内创建一次并复用，不依赖任何外部资源。
+ */
+export function addPubgInteriorDetails(
+  root: THREE.Object3D,
+  opts?: { floors?: number[]; wings?: WingSpec[] }
+): void {
+  const FLOOR_H = 3.8;   // 复用既有层间距
+  const CORR_W = 3.4;    // 复用既有走廊净宽
+  const floors = opts?.floors ?? [0, 1, 2, 3, 4];
+  const wings = opts?.wings ?? [];
+  if (wings.length === 0) return;
+
+  // ---------- 共享材质（只创建一次） ----------
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x6b3a2a, roughness: 0.8 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.75 });
+  const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0xb9c6cc, roughness: 0.2, metalness: 0.1 });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0xc9b27a, roughness: 0.35, metalness: 0.8 });
+  const plaqueMat = new THREE.MeshStandardMaterial({ color: 0x1f4f9c, roughness: 0.6 });
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x3a2a22, roughness: 0.9 });
+  const tubeMat = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff0cc, emissiveIntensity: 1.4, roughness: 0.4 });
+  const clothTopMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 });
+  const drapeMat = new THREE.MeshStandardMaterial({ color: 0xeae6db, roughness: 0.95 });
+  const bookMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.5, metalness: 0.6 });
+  const podiumTopMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.85 });
+  const podiumBodyMat = new THREE.MeshStandardMaterial({ color: 0xc9c3b5, roughness: 0.9 });
+  const podiumBlueMat = new THREE.MeshStandardMaterial({ color: 0x2f6bb5, roughness: 0.7 });
+  const chalkBoxMat = new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: 0.9 });
+  const curtainMat = new THREE.MeshStandardMaterial({ color: 0x7f93a8, roughness: 0.95 });
+  const curtainBoxMat = new THREE.MeshStandardMaterial({ color: 0xcfc9bb, roughness: 0.9 });
+  const boardOverlayMat = new THREE.MeshStandardMaterial({ color: 0x1e3a2c, roughness: 0.9 });
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x6b5a45, roughness: 0.9 });
+
+  // ---------- 共享几何 ----------
+  const jambGeo = new THREE.BoxGeometry(0.06, 2.10, 0.10);
+  const lintelGeo = new THREE.BoxGeometry(1.80, 0.06, 0.10);
+  const leafGeo = new THREE.BoxGeometry(0.88, 2.06, 0.05);
+  const doorGlassGeo = new THREE.BoxGeometry(0.30, 0.42, 0.02);
+  const handleGeo = new THREE.SphereGeometry(0.03, 8, 6);
+  const plaqueGeo = new THREE.BoxGeometry(0.34, 0.14, 0.04);
+  const tubeGeo = new THREE.BoxGeometry(1.20, 0.06, 0.14);
+  const podBodyGeo = new THREE.BoxGeometry(0.60, 1.00, 1.40);
+  const podTopGeo = new THREE.BoxGeometry(0.70, 0.05, 1.50);
+  const podPanelGeo = new THREE.BoxGeometry(0.02, 0.50, 0.90);
+  const chalkBoxGeo = new THREE.BoxGeometry(0.12, 0.10, 0.12);
+  const curtainGeo = new THREE.BoxGeometry(0.35, 2.20, 0.06);
+  const curtainBoxGeo = new THREE.BoxGeometry(wings[0]!.width / 3 - 1.0, 0.05, 0.10);
+  const boardOverlayGeo = new THREE.BoxGeometry(0.02, 1.15, 4.00);
+  const trayGeo = new THREE.BoxGeometry(0.06, 0.06, 4.20);
+  const tileFloorGeo = new THREE.PlaneGeometry(wings[0]!.width, CORR_W);
+  const skirtGeo = new THREE.BoxGeometry(wings[0]!.width, 0.12, 0.03);
+
+  // ---------- 程序化地砖缝贴图（256x256，每 64px 一条缝） ----------
+  const tileCanvas = document.createElement('canvas');
+  tileCanvas.width = 256;
+  tileCanvas.height = 256;
+  const tctx = tileCanvas.getContext('2d');
+  if (tctx) {
+    tctx.fillStyle = '#d9d6cf';
+    tctx.fillRect(0, 0, 256, 256);
+    tctx.strokeStyle = '#b8b4ab';
+    tctx.lineWidth = 2;
+    for (let i = 0; i <= 256; i += 64) {
+      tctx.beginPath(); tctx.moveTo(i, 0); tctx.lineTo(i, 256); tctx.stroke();
+      tctx.beginPath(); tctx.moveTo(0, i); tctx.lineTo(256, i); tctx.stroke();
+    }
+  }
+  const tileTex = new THREE.CanvasTexture(tileCanvas);
+  tileTex.wrapS = THREE.RepeatWrapping;
+  tileTex.wrapT = THREE.RepeatWrapping;
+  tileTex.repeat.set(wings[0]!.width / 1.2, CORR_W / 1.2);
+  const tileMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.85 });
+
+  // ---------- 程序化粉笔板书贴图（3~4 行粗细不一的白色/淡黄短横线） ----------
+  const chalkCanvas = document.createElement('canvas');
+  chalkCanvas.width = 512;
+  chalkCanvas.height = 160;
+  const cctx = chalkCanvas.getContext('2d');
+  if (cctx) {
+    cctx.fillStyle = '#1e3a2c';
+    cctx.fillRect(0, 0, 512, 160);
+    for (let r = 0; r < 4; r++) {
+      const rowY = 26 + r * 34;
+      cctx.strokeStyle = r % 2 === 0 ? '#f4f4ee' : '#f2e6b0';
+      cctx.lineWidth = 2 + (r % 3);
+      let x = 24;
+      while (x < 470) {
+        const seg = 18 + ((x * 7 + r * 13) % 46);
+        cctx.beginPath();
+        cctx.moveTo(x, rowY + ((x + r) % 5) - 2);
+        cctx.lineTo(Math.min(x + seg, 480), rowY + ((x * 3 + r) % 5) - 2);
+        cctx.stroke();
+        x += seg + 12;
+      }
+    }
+  }
+  const chalkTex = new THREE.CanvasTexture(chalkCanvas);
+  const chalkPlaneMat = new THREE.MeshStandardMaterial({ map: chalkTex, roughness: 0.9 });
+  const chalkPlaneGeo = new THREE.PlaneGeometry(4.00, 1.15);
+
+  // ---------- 课桌细节 InstancedMesh 池（避免逐桌 new mesh 造成 draw call 爆炸） ----------
+  const deskMax = 540;
+  const clothTopInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.74, 0.02, 0.94), clothTopMat, deskMax);
+  const drapeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.16, 0.94), drapeMat, deskMax);
+  const bookInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.035, 0.17), bookMat, deskMax * 3);
+  const legInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.72, 0.03), legMat, deskMax * 4);
+  clothTopInst.frustumCulled = false;
+  drapeInst.frustumCulled = false;
+  bookInst.frustumCulled = false;
+  legInst.frustumCulled = false;
+  const bookColors = [new THREE.Color(0xe8e4d8), new THREE.Color(0xcfd8e2), new THREE.Color(0xd9c9a8)];
+  const dummy = new THREE.Object3D();
+  let cIdx = 0;
+  let bIdx = 0;
+  let lIdx = 0;
+
+  wings.forEach((w, wIdx) => {
+    const uLeft = w.u - w.width / 2;
+    const vNorth = w.v - w.depth / 2;
+    const vSouth = w.v + w.depth / 2;
+    const corrWallV = vNorth + CORR_W;
+    const roomW = w.width / 3;
+    const roomCz = (corrWallV + vSouth) / 2;
+
+    for (const f of floors) {
+      const y = f === 0 ? 0.16 : f * FLOOR_H;
+      const ceilY = (f + 1) * FLOOR_H - 0.24;
+
+      // ---- 走廊地砖缝（y+0.002 防 z-fighting） ----
+      const tileFloor = new THREE.Mesh(tileFloorGeo, tileMat);
+      tileFloor.rotation.x = -Math.PI / 2;
+      tileFloor.position.set(w.u, y + 0.002, vNorth + CORR_W / 2);
+      tileFloor.receiveShadow = true;
+      root.add(tileFloor);
+
+      // ---- 走廊踢脚线（两侧墙根，紧贴地面 y+0.06） ----
+      const skN = new THREE.Mesh(skirtGeo, skirtMat);
+      skN.position.set(w.u, y + 0.06, vNorth + 0.375);
+      root.add(skN);
+      const skS = new THREE.Mesh(skirtGeo, skirtMat);
+      skS.position.set(w.u, y + 0.06, corrWallV - 0.135);
+      root.add(skS);
+
+      // ---- 走廊吸顶灯管（每层 ≤ 6 组） ----
+      const tubeCount = Math.min(6, Math.max(1, Math.floor(w.width / 4.2)));
+      for (let i = 0; i < tubeCount; i++) {
+        const tx = uLeft + (w.width / tubeCount) * (i + 0.5);
+        const tube = new THREE.Mesh(tubeGeo, tubeMat);
+        tube.position.set(tx, ceilY - 0.05, vNorth + CORR_W / 2);
+        root.add(tube);
+      }
+      // 暖色补光：仅 1-2F 布点，避免灯数爆炸
+      if (f <= 1) {
+        const corrLight = new THREE.PointLight(0xffe6c0, 0.55, 14, 2);
+        corrLight.position.set(w.u, ceilY - 0.35, vNorth + CORR_W / 2);
+        root.add(corrLight);
+      }
+
+      for (let ri = 0; ri < 3; ri++) {
+        const rx0 = uLeft + ri * roomW;
+        const doorCx = rx0 + 2.4;
+        const isHero13 = wIdx === 1 && f === 0 && ri === 0;
+        const isHero5 = wIdx === 1 && f === 0 && ri === 1;
+
+        // ---- 门框（冂形：左右门柱 + 门楣） ----
+        const jL = new THREE.Mesh(jambGeo, frameMat);
+        jL.position.set(doorCx - 0.87, y + 1.05, corrWallV);
+        root.add(jL);
+        const jR = new THREE.Mesh(jambGeo, frameMat);
+        jR.position.set(doorCx + 0.87, y + 1.05, corrWallV);
+        root.add(jR);
+        const lintel = new THREE.Mesh(lintelGeo, frameMat);
+        lintel.position.set(doorCx, y + 2.13, corrWallV);
+        root.add(lintel);
+
+        // ---- 蓝底班牌（门框顶 +0.18） ----
+        const plaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+        plaque.position.set(doorCx, y + 2.28, corrWallV - 0.16);
+        root.add(plaque);
+
+        // ---- 门扇（2024届 高三(13)班 / 高三(5)班 已有独立可交互门扇，跳过避免重叠） ----
+        if (!isHero13 && !isHero5) {
+          const hinge = new THREE.Group();
+          hinge.position.set(doorCx - 0.87, y, corrWallV);
+          hinge.rotation.y = Math.PI * 0.38;
+          const leaf = new THREE.Mesh(leafGeo, leafMat);
+          leaf.position.set(0.44, 1.03, 0);
+          hinge.add(leaf);
+          const dGlass = new THREE.Mesh(doorGlassGeo, doorGlassMat);
+          dGlass.position.set(0.44, 1.55, 0.035);
+          hinge.add(dGlass);
+          const handle = new THREE.Mesh(handleGeo, handleMat);
+          handle.position.set(0.80, 1.02, 0.05);
+          hinge.add(handle);
+          root.add(hinge);
+        }
+
+        // 2024届 高三(13)班 已 1:1 精装，跳过教室追加细节
+        if (isHero13) continue;
+
+        // ---- 讲台（台面 + 台身 + 浅蓝面板 + 粉笔盒） ----
+        const podX = rx0 + 1.35;
+        const podBody = new THREE.Mesh(podBodyGeo, podiumBodyMat);
+        podBody.position.set(podX, y + 0.50, roomCz);
+        root.add(podBody);
+        const podTop = new THREE.Mesh(podTopGeo, podiumTopMat);
+        podTop.position.set(podX, y + 1.03, roomCz);
+        root.add(podTop);
+        const podPanel = new THREE.Mesh(podPanelGeo, podiumBlueMat);
+        podPanel.position.set(podX + 0.31, y + 0.55, roomCz);
+        root.add(podPanel);
+        for (let k = 0; k < 2; k++) {
+          const cb = new THREE.Mesh(chalkBoxGeo, chalkBoxMat);
+          cb.position.set(podX - 0.18 + k * 0.36, y + 1.11, roomCz + 0.10);
+          root.add(cb);
+        }
+
+        // ---- 窗帘（窗洞两侧）+ 窗帘盒 ----
+        for (let s = 0; s < 2; s++) {
+          const cur = new THREE.Mesh(curtainGeo, curtainMat);
+          cur.position.set(rx0 + (s === 0 ? 0.7 : roomW - 0.7), y + 1.60, vSouth - 0.42);
+          root.add(cur);
+        }
+        const cbox = new THREE.Mesh(curtainBoxGeo, curtainBoxMat);
+        cbox.position.set(rx0 + roomW / 2, y + 2.75, vSouth - 0.42);
+        root.add(cbox);
+
+        // ---- 教室日光灯管（每 2.4m 一排、每排 2 根） ----
+        const rows = Math.max(1, Math.floor((roomW - 2) / 2.4));
+        for (let r = 0; r < rows; r++) {
+          const tx = rows === 1 ? rx0 + roomW / 2 : rx0 + 1.6 + ((roomW - 3.2) * r) / (rows - 1);
+          for (let s = 0; s < 2; s++) {
+            const tube = new THREE.Mesh(tubeGeo, tubeMat);
+            tube.position.set(tx, ceilY - 0.05, roomCz + (s === 0 ? -1.4 : 1.4));
+            root.add(tube);
+          }
+        }
+        // 暖色补光：每间教室 1 个 PointLight（仅 1-2F，控制总灯数）
+        if (f <= 1) {
+          const roomLight = new THREE.PointLight(0xffe2b8, 0.5, 9, 2);
+          roomLight.position.set(rx0 + roomW / 2, ceilY - 0.4, roomCz);
+          root.add(roomLight);
+        }
+
+        // ---- 黑板叠层 + 粉笔板书 + 粉笔槽 ----
+        const bOverlay = new THREE.Mesh(boardOverlayGeo, boardOverlayMat);
+        bOverlay.position.set(rx0 + 0.21, y + 1.75, roomCz);
+        root.add(bOverlay);
+        const bChalk = new THREE.Mesh(chalkPlaneGeo, chalkPlaneMat);
+        bChalk.rotation.y = Math.PI / 2;
+        bChalk.position.set(rx0 + 0.225, y + 1.75, roomCz);
+        root.add(bChalk);
+        const tray = new THREE.Mesh(trayGeo, trayMat);
+        tray.position.set(rx0 + 0.24, y + 1.09, roomCz);
+        root.add(tray);
+
+        // ---- 课桌：白桌布 + 垂边 + 书摞 + 桌腿（InstancedMesh 批量写入） ----
+        for (let col = 0; col < 4; col++) {
+          for (let row = 0; row < 3; row++) {
+            const dx = rx0 + 3.0 + row * 2.2;
+            const dz = corrWallV + 1.6 + col * 2.0;
+            const deskTopY = y + 0.75;
+            dummy.rotation.set(0, 0, 0);
+            dummy.position.set(dx, deskTopY + 0.011, dz);
+            dummy.updateMatrix();
+            clothTopInst.setMatrixAt(cIdx, dummy.matrix);
+            dummy.position.set(dx - 0.37, deskTopY - 0.08, dz);
+            dummy.updateMatrix();
+            drapeInst.setMatrixAt(cIdx, dummy.matrix);
+            cIdx++;
+            // 确定性伪随机偏移，避免每帧抖动
+            const seed = col * 12.9898 + row * 7.233 + ri * 3.17 + f * 1.91 + wIdx * 5.11;
+            const offX = Math.sin(seed) * 0.03;
+            const offZ = Math.sin(seed * 1.7) * 0.03;
+            const nBooks = 2 + ((col + row) % 2);
+            for (let k = 0; k < nBooks; k++) {
+              dummy.position.set(dx + offX + k * 0.008, deskTopY + 0.021 + k * 0.035, dz + offZ);
+              dummy.rotation.set(0, Math.sin(seed + k) * 0.12, 0);
+              dummy.updateMatrix();
+              bookInst.setMatrixAt(bIdx, dummy.matrix);
+              bookInst.setColorAt(bIdx, bookColors[(col + row + k) % 3]!);
+              bIdx++;
+            }
+            dummy.rotation.set(0, 0, 0);
+            for (let lx = -1; lx <= 1; lx += 2) {
+              for (let lz = -1; lz <= 1; lz += 2) {
+                dummy.position.set(dx + lx * 0.29, y + 0.36, dz + lz * 0.39);
+                dummy.updateMatrix();
+                legInst.setMatrixAt(lIdx, dummy.matrix);
+                lIdx++;
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  clothTopInst.count = cIdx;
+  drapeInst.count = cIdx;
+  bookInst.count = bIdx;
+  legInst.count = lIdx;
+  clothTopInst.instanceMatrix.needsUpdate = true;
+  drapeInst.instanceMatrix.needsUpdate = true;
+  bookInst.instanceMatrix.needsUpdate = true;
+  legInst.instanceMatrix.needsUpdate = true;
+  if (bookInst.instanceColor) bookInst.instanceColor.needsUpdate = true;
+  root.add(clothTopInst, drapeInst, bookInst, legInst);
 }
