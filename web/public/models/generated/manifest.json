@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "round": "v0.11.0 Blender 4.2 精模载具与摊位",
+  "models": [
+    {
+      "id": "player_ninebot",
+      "glb": "player_ninebot.glb",
+      "mount": "player_ninebot",
+      "note": "浅青白九号电动踏板（环形LED大灯/后视镜/碟刹/尾箱/绿牌）"
+    },
+    {
+      "id": "player_scooter",
+      "glb": "player_scooter.glb",
+      "mount": "player_scooter",
+      "note": "橙色鬼火踏板（大板车身/座桶/排气/后视镜）"
+    },
+    {
+      "id": "benxi_city_car",
+      "glb": "benxi_city_car.glb",
+      "position": [
+        -62.814,
+        0.11,
+        50.295
+      ],
+      "rotation": [
+        0,
+        2.2943,
+        0
+      ],
+      "scale": 1,
+      "note": "西苑停车场 现代三厢家用轿车"
+    },
+    {
+      "id": "stall_breakfast_jianbing",
+      "glb": "stall_breakfast_jianbing.glb",
+      "position": [
+        -68.799,
+        0.15,
+        33.701
+      ],
+      "rotation": [
+        0,
+        2.2943,
+        0
+      ],
+      "scale": 1,
+      "note": "西街外摆 煎饼果子早餐车（红白棚/热气/价签）"
+    },
+    {
+      "id": "stall_kebab_bbq",
+      "glb": "stall_kebab_bbq.glb",
+      "position": [
+        -63.503,
+        0.15,
+        39.697
+      ],
+      "rotation": [
+        0,
+        2.2943,
+        0
+      ],
+      "scale": 1,
+      "note": "西街夜市位 炭火烤串摊（烟囱/暖光/酱料）"
+    },
+    {
+      "id": "stall_fruit",
+      "glb": "stall_fruit.glb",
+      "position": [
+        -74.361,
+        0.15,
+        -43.442
+      ],
+      "rotation": [
+        0,
+        2.2943,
+        0
+      ],
+      "scale": 1,
+      "note": "北街 水果摊三轮车 + 绿黄彩棚"
+    },
+    {
+      "id": "stall_stationery_snack",
+      "glb": "stall_stationery_snack.glb",
+      "position": [
+        85.12,
+        0.16,
+        -43.547
+      ],
+      "rotation": [
+        0,
+        -0.8473,
+        0
+      ],
+      "scale": 1,
+      "note": "东门商业街 二高文具·零食小摊"
+    }
+  ]
+}

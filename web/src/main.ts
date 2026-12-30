@@ -27,7 +27,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.10.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.11.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -59,7 +59,7 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.10.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.11.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -444,6 +444,18 @@ async function boot() {
         postFx.render();
       } else if (name === 'blender_landmark') {
         setLocalView(59.0, 88.5, 4.6, 68.5, 78.0, 3.8, false, 15.2);
+      } else if (name === 'player_ninebot' || name === 'player_scooter') {
+        // 第 2 轮：Blender 精模载具 3/4 前侧特写（把玩家挪到操场边空地并召唤对应载具）
+        const wantType = name === 'player_ninebot' ? 'ninebot' : 'scooter';
+        player.teleportLocal(42.0, 104.0, 0.0, false);
+        player.bikeType = wantType === 'ninebot' ? 'scooter' : 'ninebot';
+        player.summonOrSwitchBike();
+        const bp = player.bike?.group.position;
+        const bl = bp ? worldToLocal(bp.x, bp.z, parcel.frame) : { u: 42, v: 104 };
+        setLocalView(bl.u + 2.4, bl.v - 2.9, 1.42, bl.u, bl.v, 0.62, false, 15.2);
+      } else if (name === 'stall_west_street') {
+        // 第 2 轮：西街外摆 —— 煎饼果子早餐车 + 炭火烤串摊同框
+        setLocalView(-3.6, 47.0, 2.1, -10.9, 54.0, 1.35, false, 15.6);
       } else if (name === 'overture_cloud_aerial') {
         // High panoramic shot looking across campus, Taizi River Cable Bridge & Pingshan Overture skyline!
         debugCamOverride = { pos: new THREE.Vector3(460, 260, -320), look: new THREE.Vector3(-420, 12, 320) };
@@ -493,6 +505,8 @@ async function boot() {
         'blender_landmark',
         'overture_cloud_aerial',
         'character_closeup',
+        'player_ninebot',
+        'stall_west_street',
       ],
       get vrmReady() { return player.isVrmLoaded(); },
       get overtureCount() { return overtureCity?.count || 0; },

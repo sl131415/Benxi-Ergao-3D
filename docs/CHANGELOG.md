@@ -1,5 +1,28 @@
 # Changelog / 更新日志
 
+## v0.11.0 — 2026-12-30 「精模入库 · 烟火二高」（冲刺 v1.0 第 2 轮）
+- **Blender 4.2 精模产线开张**：新增无头批量建模脚本（`pipeline/_generated_bpy/build_round2_assets.py`，本地生成、不入库），统一「米制单位、原点在地面中心、正面朝 three.js +Z」；全部使用 Principled BSDF 4.2 合法输入（Base Color / Metallic / Roughness / IOR / Alpha / Emission Color / Emission Strength / Coat Weight），导出 glTF 2.0 Binary（+Y up、apply modifiers），7 件 `.glb` 共约 1.5 MB（单体 133–302 KB），并在 `web/public/models/generated/manifest.json` 登记（原子写：`.tmp` → rename）。
+- **玩家载具精模（`mount: player_*`）**：
+  - `player_ninebot.glb`（4,228 tris / 1.90m 长）：浅青白车身 + 深灰踏板，环形 LED 大灯（自发光环 + 透镜）、圆形仪表、后视镜、前碟刹盘、后减震、座垫、后货架与尾箱、红色尾灯、白框绿牌；座高约 0.84m、把高约 1.06m。
+  - `player_scooter.glb`（3,228 tris / 2.11m 长）：橙色「鬼火」大板车身 + 深橙座桶与下包围、前脸斜面与风挡、后视镜、双雾灯 + 矩形大灯、排气筒、扶手、尾灯、绿牌。
+  - 经 `manifestLoader` 自动替换 `bikeModels.ts` 程序化简模（`controller.createBikeRig` 的 `bikeOverride` 链路），骑行物理与速度表零改动。
+- **街车精模**：`benxi_city_car.glb`（4,232 tris / 4.63m × 2.14m × 1.48m）现代三厢家用轿车——侧面轮廓挤出车身 + 同色座舱壳 + 四块深色玻璃（前挡/后挡/两侧窗）+ 车顶、镀铬腰线与格栅条、发光大灯/尾灯、蓝牌（前后）、后视镜与门把手、深色裙边；按 `localToWorld` 停进西苑停车场空位（局部 u=-17.4, v=66.4，车头朝 +u）。
+- **四个烟火气摊位（纯视觉，零 collider）**：
+  - `stall_breakfast_jianbing.glb`（4,696 tris / 2.16×1.50×2.45m）：不锈钢早餐车 + 红色裙板、鏊子与煎饼/鸡蛋、玻璃保温柜与叠饼、红白条纹斜棚、黄色招牌「煎饼果子」（3D 中文字）、热气团、暖光灯泡、价签。摆西街外侧人行道（u=-10.9, v=50）。
+  - `stall_kebab_bbq.glb`（7,164 tris / 2.30×1.50×2.98m）：炭火烤串车——炭槽 + 发光炭火 + 烤架 + 9 串烤串（肉/青椒交替）、烟囱与烟团、暗红/米白条纹棚、招牌「炭火烤串」、暖光灯泡、酱料瓶与盘子。摆西街夜市位（u=-10.9, v=58），与煎饼摊组成西街外摆排档。
+  - `stall_fruit.glb`（7,560 tris / 1.55×2.50×2.32m）：蓝色三轮车（前 1 后 2 轮 + 驾驶室 + 货厢）+ 绿黄条纹彩棚 + 四箱水果（苹果/橙子/西瓜/梨）+ 电子秤 + 价签 + 招牌「新鲜水果」。摆北街外侧人行道（u=36, v=-11.5）。
+  - `stall_stationery_snack.glb`（5,084 tris / 1.95×0.98×2.32m）：折叠桌 + 红布围挡「二高文具」+ 蓝白条纹棚 + 12 盒彩色文具零食 + 作业本 + 笔筒 + 棒棒糖罐 + 招牌「文具 · 零食」。摆东门商业街二高文具店门前（u=155.6, v=94）。
+- **HUD 时间显示修复 + 三档快捷时间**（`hud.ts` / `main.ts` / `styles.css`）：
+  - 新增 `initialHour` 构造参数，`main.ts` 传入 `sky.currentHour`；新增 `formatHour()` / `syncTimeUI()` 作为滑杆、标签、快捷按钮的唯一出口——首次进入显示 `14:30 晴朗蓝天`、滑杆停在 14.5，不再写死「本溪晚霞 / 16.5 / 16:30」；天气按钮切回按真实 `st.hour` 格式化。
+  - 新增三档快捷胶囊「☀️ 晴朗 14:30 / 🌇 晚霞 17:12 / 🌧️ 雨夜 20:30」，切换时同步滑杆、文字与天气按钮状态（含雨天态互斥）。
+- **验收机位修正与扩充**（`main.ts` presets，18 → 20 张）：
+  - `taizicheng_west`：原机位落进 Overture 高楼内部 → 改为西街南段上空俯瞰（u=-10, v=120, y=60 → 西苑 u=-42, v=90），可见红顶 6 层板楼、停车场、凉亭、西街与操场。
+  - `taizicheng_north`：原机位同样穿楼 → 改为北街西段沿街视角（u=10, v=-2, y=22 → 北苑 u=70, v=-26），可见北街、三栋红顶板楼、校园围墙与圆厅。
+  - `b1_art_center`：机位东移越过楼梯井（u=26, v=40 → u=64, v=32），画架/画廊/钢琴成为主体。
+  - 新增 `player_ninebot`（操场边 3/4 前侧载具特写）与 `stall_west_street`（西街煎饼果子 + 炭火烤串两摊同框）。
+- **总审计复核**：v0.10.0 第 1 轮三大项逐条读码 + 18 图复核通过；修复 2 个 P1（HUD 时间不一致、两个街区机位穿楼），复核结论 PASS。
+- **验收**：`npm run build` 通过（`index-GlEZgtnX.js` 1,127.71 kB）；`verify_paths` 5/5 PASS；`capture_views` 20 机位 0 黑屏 / 0 consoleErrors / 0 pageErrors；`probe_hud` 四态（初始/晚霞/雨夜/晴朗）标签与滑杆全部一致。
+
 ## v0.10.0 — 2026-12-30 「旗舰画质 · 光影跃迁」
 - **红砖校名塔「斜波纹摩尔纹」根治**（`campusBuilder.ts` `createDeepBrickTexture`）：原 16px 细砖缝 + 关闭 Mipmap + 每 2.5m 高频 repeat 导致 21.6m 塔楼远景严重斜波纹。改为砖块放大一倍（`rowH=32`/`brickW=128`）、灰缝柔和深褐 `#4a251d` 1.5px、砖面随机明暗噪点；纹理过滤改三线性 Mipmap（`LinearMipmapLinearFilter` + `generateMipmaps` + `anisotropy=8` + `SRGBColorSpace`），重复密度降为每 3.8m 一次——波纹消除、砖色更实。
 - **操场侧竖排校名补齐**（`createNameTower`）：西立面 `x=-(w/2+0.08)`、`rotation.y=-π/2` 新增同款 2.4×15.4 竖排白字（与南面共用材质，photo_day 主视角可见）；`createVerticalNameTexture` 各向异性 4→8；夜间校名转微弱暖白 `#ffe9c4`（MeshBasic 不受光照，保持清晰）；塔身南/西立面 2–5F 两侧补 1.7m 短白色水平嵌条（抖音实拍细节）。

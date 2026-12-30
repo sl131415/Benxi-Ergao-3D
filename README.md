@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.10.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.10.0)
+[![Version](https://img.shields.io/badge/Version-v0.11.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.11.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -154,7 +154,8 @@ npm start
 - [x] **V0.7**：本溪二高 1:1 紫色校服、双车型骑行、三视角 + 无限体力 3 倍速、GTA 风格 HUD + 主线导航 + 圆形小地图、AI 车流红绿灯行人、实景教学楼精修、5,126 栋夜灯、豆包 Blender `.glb` manifest 接入
 - [x] **V0.8**：地下大两层扩建（B1 艺术中心 74m×66m / B2 食堂+体育中心 88m×64m）、双入口按实拍标注重定位、教学楼楼梯折返轴向修复、GitHub Actions CI 恢复绿灯
 - [x] **V0.9**：校园围墙 2.0 真墙整圈实装（墙裙 + 铁艺栅栏 + 红砖方柱，三豁口精确让位）、富虹·太子城西苑/北苑街区 + 西街北街市政路开建
-- [x] **V0.10（当前版本）**：红砖塔楼摩尔纹根治 + 操场侧竖排校名、地下篮球馆穿模漏影/篮圈悬空修复与精装修、晴朗蓝天 + 17:12 金色晚霞 + 环境反射
+- [x] **V0.10**：红砖塔楼摩尔纹根治 + 操场侧竖排校名、地下篮球馆穿模漏影/篮圈悬空修复与精装修、晴朗蓝天 + 17:12 金色晚霞 + 环境反射
+- [x] **V0.11（当前版本）**：Blender 4.2 精模载具与摊位——浅青白九号电动踏板 / 橙色鬼火踏板 / 现代三厢家用轿车 / 煎饼果子早餐车 / 水果摊三轮车 / 二高文具·零食小摊 / 炭火烤串摊（7 件 `.glb` + manifest 自动挂载）；HUD 时间与默认天空同步 + 三档快捷时间胶囊；自动验收机位 18 → 20
 - [ ] **V1.0（规划中）**：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
 
 ---
@@ -162,6 +163,16 @@ npm start
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.11.0 · 2026-12-30 「精模入库 · 烟火二高」
+<small>
+- 🛴 **玩家载具真精模**：Blender 4.2 无头实雕并导出 `player_ninebot.glb`（浅青白九号电动踏板：环形 LED 大灯、后视镜、前碟刹、尾箱、绿牌，约 1.9m 长）与 `player_scooter.glb`（橙色鬼火踏板：大板车身、座桶、排气筒、风挡），通过 `manifest.json` 自动替换程序化简模，`Q` 召唤 / `F` 上下车照旧。
+- 🚗 **街车精模**：`benxi_city_car.glb` 现代三厢家用轿车（白漆高光、深色车窗、镀铬腰线、蓝牌、发光大灯/尾灯，约 4.6m 长）停进西苑停车场，替换原来的方块简模。
+- 🥞 **太子城烟火气**：4 个 Blender 精模摊位按 `localToWorld` 摆进街区——西街「煎饼果子」早餐车（红白条纹棚、玻璃保温柜、热气、价签）、西街夜市「炭火烤串」摊（烤炉炭火、9 串烤串、烟囱冒烟、暖光灯泡、酱料瓶）、北街「新鲜水果」三轮车（绿黄彩棚 + 四箱水果 + 电子秤）、东门商业街「二高文具」小摊（红布围挡、彩色文具零食、作业本、棒棒糖罐、笔筒）。全部纯视觉零碰撞。
+- ⏰ **HUD 时间不再“口是心非”**：初始时间标签/滑杆与真实天空同步（14:30 晴朗蓝天），切天气按真实小时格式化；新增「☀️ 晴朗 14:30 / 🌇 晚霞 17:12 / 🌧️ 雨夜 20:30」三档快捷时间胶囊。
+- 📸 **机位修正与扩充**：修复 `taizicheng_west` / `taizicheng_north` 穿进 Overture 高楼内部的问题（现在能看清西苑红顶板楼、停车场、西街与北街三栋板楼）；`b1_art_center` 改以画架/画廊/钢琴为主体；新增 `player_ninebot` 与 `stall_west_street` 两个机位，自动截图 18 → 20 张。
+- ✅ **验收**：`npm run build` 通过；`verify_paths` 5/5 PASS；`capture_views` 20 机位 0 黑屏 0 console/page 报错；页面提示「已接入豆包导出的 7 个 .glb 模型 ✓」。
+</small>
 
 ### v0.10.0 · 2026-12-30 「旗舰画质 · 光影跃迁」
 <small>
