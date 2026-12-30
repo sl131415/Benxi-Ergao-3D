@@ -72,7 +72,7 @@ const TRACKS = [
   {
     id: 't5_facade_towers',
     name: '红砖白顶教学楼与黑绿玻璃楼梯塔外立面精修',
-    files: ['web/src/world/campusBuilder.ts', 'web/src/render/toonMaterials.ts'],
+    files: ['web/src/world/campusBuilder.ts', 'web/src/world/fullInteriorBuilder.ts'],
     previewPreset: 'photo_day',
     refPresets: ['photo_day', 'photo_rain'],
     refImages: ['20261229152441_IMG_6185.jpeg'],
@@ -80,7 +80,7 @@ const TRACKS = [
   {
     id: 't6_class13_5',
     name: '2024届 高三(13)班与(5)班教室 1:1 细节雕琢',
-    files: ['web/src/world/fullInteriorBuilder.ts', 'web/src/render/toonMaterials.ts'],
+    files: ['web/src/world/fullInteriorBuilder.ts'],
     previewPreset: 'class13_front',
     refPresets: ['class13_front', 'class13_back'],
     refImages: ['20261229152442_IMG_6193.jpeg', '20261229152443_IMG_6194.jpeg'],
@@ -543,20 +543,27 @@ async function runSingleIteration(state, control) {
     return;
   }
 
-  // Stage 4c: A/B Visual Judge (Vision + Highest Thinking)
+  // Stage 4c: A/B Visual Judge (Vision + Highest Thinking, dual-view to prevent false rollbacks!)
   const pv = track.previewPreset;
+  const judgePresets = Array.from(new Set([pv, ...(track.refPresets || [])])).slice(0, 2);
   const judgeContent = [
     {
       type: 'text',
       text:
         `你是严格的 3D 校园改造验收裁判。本轮修改了 \`${targetFile}\`，目标是：「${critique.goal}」，修改前自评分 ${critique.overall_score}。\n` +
-        `请仔细对比【修改前截图】和【修改后截图】以及【真实参考图】，如果修改后画面**有肉眼可见的提升或更丰富细腻、且没有穿模/黑块/明显退步/错位**，请调用 submit_ab_verdict 返回 verdict="accept"；如果变差、出现严重遮挡或几乎毫无变化，返回 verdict="rollback"。`,
+        `请仔细对比以下 ${judgePresets.length} 组【修改前截图】和【修改后截图】以及【真实参考图】，只要任一相关视角显示目标改动**已落地且有肉眼可见的提升或更丰富细腻、且没有穿模/黑块/明显退步/错位**，请调用 submit_ab_verdict 返回 verdict="accept"；如果变差、出现严重遮挡或全部视角均毫无变化，返回 verdict="rollback"。`,
     },
-    { type: 'text', text: `[修改前 ${pv}]` },
-    { type: 'image_url', image_url: { url: imgToDataUrl(path.join(beforeDir, `${pv}.jpg`), 960) } },
-    { type: 'text', text: `[修改后 ${pv}]` },
-    { type: 'image_url', image_url: { url: imgToDataUrl(path.join(afterDir, `${pv}.jpg`), 960) } },
   ];
+  for (const jp of judgePresets) {
+    const bp = path.join(beforeDir, `${jp}.jpg`);
+    const ap = path.join(afterDir, `${jp}.jpg`);
+    if (fs.existsSync(bp) && fs.existsSync(ap)) {
+      judgeContent.push({ type: 'text', text: `[修改前 ${jp}]` });
+      judgeContent.push({ type: 'image_url', image_url: { url: imgToDataUrl(bp, 900) } });
+      judgeContent.push({ type: 'text', text: `[修改后 ${jp}]` });
+      judgeContent.push({ type: 'image_url', image_url: { url: imgToDataUrl(ap, 900) } });
+    }
+  }
   const ref0 = track.refImages?.[0];
   if (ref0) {
     const refPath = ref0 === '__SAT_ORTHO__' ? SAT_ORTHO : path.join(INBOX_SAT, ref0);

@@ -23,6 +23,7 @@ export class SkySystem {
     uBottomColor: { value: THREE.Color };
     uSunDir: { value: THREE.Vector3 };
     uNightFactor: { value: number };
+    uRainy: { value: number };
   };
   private scene: THREE.Scene;
   private modeCallbacks: Array<(isNight: boolean, isRainy: boolean) => void> = [];
@@ -36,6 +37,7 @@ export class SkySystem {
       uBottomColor: { value: new THREE.Color('#e0f2fe') },
       uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
       uNightFactor: { value: 0 },
+      uRainy: { value: 0 },
     };
 
     const skyGeo = new THREE.SphereGeometry(2600, 32, 20);
@@ -57,6 +59,7 @@ export class SkySystem {
         uniform vec3 uBottomColor;
         uniform vec3 uSunDir;
         uniform float uNightFactor;
+        uniform float uRainy;
         varying vec3 vWorldDir;
 
         float hash(vec3 p) {
@@ -76,9 +79,9 @@ export class SkySystem {
           float disc = smoothstep(0.9965, 0.9985, sunDot) * (1.0 - uNightFactor);
           col += vec3(1.0, 0.92, 0.76) * (halo + disc * 1.15);
 
-          if (uNightFactor > 0.3 && h > 0.05) {
-            vec3 cell = floor(normalize(vWorldDir) * 160.0);
-            if (hash(cell) > 0.9945) col += vec3(0.85, 0.92, 1.0) * (uNightFactor * 0.7);
+          if (uNightFactor > 0.3 && uRainy < 0.5 && h > 0.05) {
+            vec3 cell = floor(normalize(vWorldDir) * 420.0);
+            if (hash(cell) > 0.9965) col += vec3(0.85, 0.92, 1.0) * (uNightFactor * 0.65 * (1.0 - uRainy));
           }
 
           gl_FragColor = vec4(col, 1.0);
@@ -239,6 +242,7 @@ export class SkySystem {
     this.uniforms.uHorizonColor.value.copy(hor);
     this.uniforms.uBottomColor.value.copy(bot);
     this.uniforms.uNightFactor.value = nightFactor;
+    this.uniforms.uRainy.value = this.isRainy ? 1.0 : 0.0;
 
     const lightPos = nightFactor > 0.7 ? new THREE.Vector3(-45, 130, -55) : sunDir.clone().multiplyScalar(190);
     this.sunLight.position.copy(lightPos);

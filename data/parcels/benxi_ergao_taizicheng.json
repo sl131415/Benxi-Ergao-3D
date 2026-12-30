@@ -38,7 +38,7 @@
       "courtRows": 3
     },
     "flagpole": {
-      "u": 71.5,
+      "u": 69.5,
       "v": 52.0
     },
     "bleachers": {
@@ -72,7 +72,7 @@
         "depth": 14.0,
         "floors": 5,
         "floorHeight": 3.8,
-        "tower": { "u": 78.5, "v": 31.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.2, "slopeDir": -1 }
+        "tower": { "u": 72.7, "v": 31.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.2, "slopeDir": -1 }
       },
       {
         "id": "wing_mid",
@@ -84,7 +84,7 @@
         "floors": 5,
         "floorHeight": 3.8,
         "hasInterior": true,
-        "tower": { "u": 78.5, "v": 67.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.6, "slopeDir": -1 }
+        "tower": { "u": 72.7, "v": 67.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.6, "slopeDir": -1 }
       },
       {
         "id": "wing_south",
@@ -95,7 +95,7 @@
         "depth": 15.0,
         "floors": 5,
         "floorHeight": 3.8,
-        "tower": { "u": 78.5, "v": 104.0, "width": 10.5, "depth": 10.0, "extraHeight": 3.6, "slopeDir": -1 }
+        "tower": { "u": 72.7, "v": 104.0, "width": 10.5, "depth": 10.0, "extraHeight": 3.6, "slopeDir": -1 }
       }
     ],
     "curvedWing": {
@@ -258,8 +258,8 @@
     [121, 114], [132, 36], [132, 76], [132, 108]
   ],
   "lamps": [
-    [72, 112], [72, 90], [72, 68], [72, 46], [72, 24],
+    [66, 114], [66, 88], [66, 56], [66, 44], [66, 20],
     [10, 96], [10, 62], [10, 28], [38, 128], [38, 6],
-    [66, 82], [66, 38]
+    [64, 78], [64, 38]
   ]
 }

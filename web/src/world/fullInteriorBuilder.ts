@@ -218,6 +218,22 @@ export function buildFullWalkableTeachingComplex(
           bb.position.set(rx0 + 0.2, y + 1.72, roomCz);
           g.add(bb);
 
+          // Chalk handwriting rows in front of the blackboard (shared thin white slab, scaled per row)
+          const chalkGeo = new THREE.BoxGeometry(1, 0.022, 0.006);
+          const chalkMat = toonMat('#F0F0EA');
+          const boardBottomY: number = y + 1.72 - 1.38 / 2;
+          for (let k = 0; k < 8; k++) {
+            const lineW: number = 0.25 + ((k * 37) % 13) * 0.027;
+            const lineY: number = boardBottomY + 1.38 * (0.35 + 0.5 * (k / 7));
+            const lineZ: number = roomCz - 2.4 + 4.8 * ((k + 0.5) / 8);
+            const chalk = new THREE.Mesh(chalkGeo, chalkMat);
+            chalk.rotation.y = Math.PI / 2;
+            chalk.scale.x = lineW;
+            chalk.position.set(rx0 + 0.2 + 0.012, lineY, lineZ);
+            chalk.castShadow = false;
+            g.add(chalk);
+          }
+
           // Multimedia podium + plant
           const podium = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.05, 1.35), toonMat('#cbd5e1'));
           podium.position.set(rx0 + 1.25, y + 0.52, roomCz);
@@ -231,6 +247,24 @@ export function buildFullWalkableTeachingComplex(
           const plant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), toonMat('#22c55e'));
           plant.position.set(rx0 + 1.25, y + 1.32, roomCz + 0.35);
           g.add(plant);
+
+          // Podium-top potted plant (grey pot + two green foliage spheres)
+          const podPotGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.14, 10);
+          const podPotMat = toonMat('#8A8F94');
+          const podLeafGeo = new THREE.SphereGeometry(0.11, 8, 6);
+          const podLeafMat = toonMat('#4E8B4A');
+          const podPot = new THREE.Mesh(podPotGeo, podPotMat);
+          podPot.position.set(rx0 + 1.25, y + 1.115, roomCz - 0.35);
+          podPot.castShadow = false;
+          g.add(podPot);
+          const podLeafA = new THREE.Mesh(podLeafGeo, podLeafMat);
+          podLeafA.position.set(rx0 + 1.25, y + 1.115 + 0.20, roomCz - 0.35);
+          podLeafA.castShadow = false;
+          g.add(podLeafA);
+          const podLeafB = new THREE.Mesh(podLeafGeo, podLeafMat);
+          podLeafB.position.set(rx0 + 1.25, y + 1.115 + 0.30, roomCz - 0.35);
+          podLeafB.castShadow = false;
+          g.add(podLeafB);
 
           // Back wall culture board (2024届 高三13班) + 3x16 blue/orange metal lockers
           const backBoard = new THREE.Mesh(
@@ -264,9 +298,20 @@ export function buildFullWalkableTeachingComplex(
           poster.position.set(rx0 + roomW - 0.9, y + 1.95, vSouth - 0.42);
           g.add(poster);
 
-          // 5x6 single desks with white ruffled covers
+          // 5x6 single desks: white tablecloth + hanging edges, book stacks & water bottles
+          const deskTopY: number = y + 0.755;
+          const clothTopGeo = new THREE.BoxGeometry(0.62, 0.02, 0.44);
+          const clothTopMat = new THREE.MeshStandardMaterial({ color: 0xF2F0EA, roughness: 0.9 });
+          const drapeLongGeo = new THREE.BoxGeometry(0.62, 0.16, 0.012);
+          const drapeSideGeo = new THREE.BoxGeometry(0.44, 0.16, 0.012);
+          const drapeMat = toonMat('#E8E5DE');
+          const bookGeo = new THREE.BoxGeometry(0.21, 0.03, 0.28);
+          const bookMats: THREE.Material[] = [toonMat('#E9E6DF'), toonMat('#CFD8E3'), toonMat('#D9C9B8'), toonMat('#B9C7B0')];
+          const bottleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8);
+          const bottleMat = toonMat('#BFD8E8', { transparent: true, opacity: 0.75 });
           for (let col = 0; col < 5; col++) {
             for (let row = 0; row < 6; row++) {
+              const i: number = col * 6 + row;
               const dx = rx0 + 2.7 + row * 1.18;
               const dz = corrWallV + 1.15 + col * 1.55;
               const leg = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.64, 0.68), metalMat);
@@ -278,6 +323,40 @@ export function buildFullWalkableTeachingComplex(
               const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.42), woodMat);
               ch.position.set(dx + 0.44, y + 0.62, dz);
               g.add(ch);
+              const hasCloth: boolean = i % 10 < 7;
+              if (hasCloth) {
+                const sheet = new THREE.Mesh(clothTopGeo, clothTopMat);
+                sheet.scale.z = 1.7;
+                sheet.position.set(dx, deskTopY + 0.011, dz);
+                sheet.castShadow = false; g.add(sheet);
+                const dFront = new THREE.Mesh(drapeSideGeo, drapeMat);
+                dFront.rotation.y = Math.PI / 2; dFront.scale.x = 1.7;
+                dFront.position.set(dx - 0.316, deskTopY - 0.07, dz);
+                dFront.castShadow = false; g.add(dFront);
+                const dLeft = new THREE.Mesh(drapeLongGeo, drapeMat);
+                dLeft.position.set(dx, deskTopY - 0.07, dz - 0.38);
+                dLeft.castShadow = false; g.add(dLeft);
+                const dRight = new THREE.Mesh(drapeLongGeo, drapeMat);
+                dRight.position.set(dx, deskTopY - 0.07, dz + 0.38);
+                dRight.castShadow = false; g.add(dRight);
+              }
+              if (i % 3 !== 0) {
+                const bookCount: number = 2 + (i % 2);
+                const offX: number = ((i * 37) % 13 - 6) * 0.01;
+                const offZ: number = ((i * 53) % 11 - 5) * 0.01;
+                const baseY: number = deskTopY + (hasCloth ? 0.021 : 0);
+                for (let k = 0; k < bookCount; k++) {
+                  const bk = new THREE.Mesh(bookGeo, bookMats[(i + k) % 4]!);
+                  bk.position.set(dx + offX + ((k * 17) % 7 - 3) * 0.008, baseY + 0.016 + k * 0.032, dz + offZ + ((k * 29) % 5 - 2) * 0.008);
+                  bk.rotation.y = (i % 5 - 2) * 0.06;
+                  bk.castShadow = false; g.add(bk);
+                }
+              }
+              if (i % 5 === 0) {
+                const bottle = new THREE.Mesh(bottleGeo, bottleMat);
+                bottle.position.set(dx + 0.24, deskTopY + 0.13, dz - 0.16);
+                bottle.castShadow = false; g.add(bottle);
+              }
             }
           }
 
