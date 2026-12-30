@@ -19,6 +19,7 @@ Thumbs.db
 
 # 交接文档（隐私红线：永不入库）
 HANDOFF_WORKBUDDY_*.md
+HANDOFF_DSH*.md
 HANDOFF_WORKBUDDY_*.html
 
 # 双打交接说明与 CI 调试克隆（含本机绝对路径，永不入库）
