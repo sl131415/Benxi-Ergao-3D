@@ -370,13 +370,24 @@ async function runSingleIteration(state, control) {
   state.currentPhase = `第 ${iter} 轮 · Stage 2/4：学校最高思考视觉导演正在对比真实照片审图立项…`;
   saveJson(STATE_FILE, state);
 
+  const allowedFiles = userTask ? Array.from(WHITELIST_PATHS) : track.files;
+  let webRefHint = '';
+  const webRefPath = path.join(ROOT_DIR, 'data', 'analysis', 'web_refs_report.json');
+  if (fs.existsSync(webRefPath)) {
+    try {
+      const wr = JSON.parse(fs.readFileSync(webRefPath, 'utf8'));
+      if (wr?.analysis) webRefHint = `\n【公开网图/紫色校服分析摘要】：${String(wr.analysis).slice(0, 600)}\n`;
+    } catch { /* ignore */ }
+  }
+
   const criticContent = [
     {
       type: 'text',
       text:
         `你是「本溪市第二高级中学（太子城校区）3D 校园世界」的资深美术与 3D 导演。` +
-        `本轮打磨轨道：【${track.name}】。允许修改的文件仅限：${track.files.join(', ')}。` +
+        `本轮打磨轨道：【${track.name}】。允许修改的文件仅限：${allowedFiles.join(', ')}。` +
         (userTask ? `\n【用户插队最高优先级需求】：${userTask}\n` : '') +
+        webRefHint +
         `\n近期失败/回滚教训（避免重犯）：\n${loadLessons()}\n` +
         `\n请对比下面提供的「真实参考照片/卫星图」与「当前 3D 实机渲染截图」，打分(0-100)，找出最多 3 条最刺眼的视觉或细节缺陷，并选择 **1 个** 最合适的文件提出本轮**小步、高收益、编译安全**的具体改进计划（如材质纹理丰富度、几何结构层次、颜色校正、门窗框线、教室家具细节、灯光氛围等），调用 submit_visual_critique。注意不要要求删除现有核心结构或引入外部网络图片/新 npm 包。`,
     },
