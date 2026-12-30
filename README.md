@@ -159,7 +159,7 @@ npm start
 - 地理数据：[OpenStreetMap](https://www.openstreetmap.org/) 贡献者、[Overture Maps Foundation](https://overturemaps.org/)、Copernicus DEM
 - 3D 与渲染生态：[Three.js](https://threejs.org/)、[`@pixiv/three-vrm`](https://github.com/pixiv/three-vrm)、[Blender](https://www.blender.org/)、[DuckDB](https://duckdb.org/)、[Vite](https://vitejs.dev/)
 
-> 本项目为非官方校园纪念与 WebGL 图形技术学习开源项目，与任何机构无隶属关系。如涉及地标/商标相关反馈，欢迎通过 Issue 或邮件联系处理。
+> 本项目为非官方校园纪念与 WebGL 图形技术学习开源项目，与任何机构无隶属关系。页面展示的 3D 液态棱镜风格化纪念徽标为面向非商业开源项目的原创艺术二创（无官方校名文字），并非学校官方原版校徽。如涉及地标/商标相关反馈，欢迎通过 Issue 或邮件联系处理。
 
 ---
 

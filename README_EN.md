@@ -121,7 +121,7 @@ Open **`http://127.0.0.1:3880/`** in any modern WebGL2 browser.
 - Geo data: [OpenStreetMap](https://www.openstreetmap.org/) contributors, [Overture Maps Foundation](https://overturemaps.org/), Copernicus DEM
 - Stack: [Three.js](https://threejs.org/), [`@pixiv/three-vrm`](https://github.com/pixiv/three-vrm), [Blender](https://www.blender.org/), [DuckDB](https://duckdb.org/), [Vite](https://vitejs.dev/)
 
-This is an unofficial open-source educational and commemorative WebGL project and is not affiliated with any institution.
+This is an unofficial open-source educational and commemorative WebGL project and is not affiliated with any institution. The stylized prismatic 3D crest emblem shown on this page is an original non-commercial fan-art reinterpretation (with no official school lettering) and is not an official institutional emblem.
 
 ## Author & Contact
 
