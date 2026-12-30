@@ -286,6 +286,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
 
   const woodMat = toonMat('#925b32');
   const canvasMat = toonMat('#fafaf5');
+  const sketchMat = new THREE.MeshStandardMaterial({ map: createSketchTexture(), roughness: 0.85, metalness: 0.0 });
   for (let i = 0; i < 12; i++) {
     const ang = (i / 12) * Math.PI * 2;
     const ex = 24 + Math.cos(ang) * 6.8;
@@ -297,25 +298,68 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     frame.position.set(0, 1.32, 0);
     frame.rotation.x = -0.18;
     easel.add(frame);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.65, 0.08), woodMat);
-    leg.position.set(-0.32, 0.82, -0.15);
+    // 素描内容：贴在画板正面（朝观众一侧），随画板一起倾斜
+    const sketch = new THREE.Mesh(new THREE.PlaneGeometry(0.85 * 0.86, 1.05 * 0.86), sketchMat);
+    sketch.position.set(0, 0, 0.032);
+    frame.add(sketch);
+    // 支腿：统一退到画板背面（z 偏移 -0.07），顶部低于画板底边，不再穿出正面
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), woodMat);
+    leg.position.set(-0.32, 0.39, -0.07);
     easel.add(leg);
     const leg2 = leg.clone(); leg2.position.x = 0.32; easel.add(leg2);
     g.add(easel);
   }
 
   // Music & Dance Corner (east side of B1): Black Grand Piano + Wall Mirror
-  const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 1.6), toonMat('#111827'));
-  pianoBody.position.set(51, B1_Y + 0.95, 38);
-  g.add(pianoBody);
-  const pianoKeys = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 0.32), toonMat('#f8fafc'));
-  pianoKeys.position.set(51, B1_Y + 0.82, 38.88);
-  g.add(pianoKeys);
-  [-0.9, 0.9].forEach((ox) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.78, 8), toonMat('#111827'));
-    leg.position.set(51 + ox, B1_Y + 0.39, 37.6);
-    g.add(leg);
+  const pianoMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.32, metalness: 0.28 });
+  const pianoLidMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.2, metalness: 0.28 });
+  const pianoKeyMat = new THREE.MeshStandardMaterial({ color: 0xf7f5ef, roughness: 0.55, metalness: 0.0 });
+  const pianoBlackKeyMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.5, metalness: 0.1 });
+  const pianoSheetMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.85, metalness: 0.0 });
+  const piano = new THREE.Group();
+  piano.position.set(51, B1_Y, 38);
+  // 琴身
+  const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.30, 1.45), pianoMat);
+  pianoBody.position.set(0, 0.78, 0);
+  piano.add(pianoBody);
+  // 掀起的琴盖：铰接点在琴身远侧边缘，绕 X 轴掀起 -0.85 rad
+  const pianoLidPivot = new THREE.Group();
+  pianoLidPivot.position.set(0, 0.93, -0.725);
+  const pianoLid = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.04, 1.45), pianoLidMat);
+  pianoLid.position.set(0, 0, 0.725);
+  pianoLidPivot.add(pianoLid);
+  pianoLidPivot.rotation.x = -0.85;
+  piano.add(pianoLidPivot);
+  // 三条琴腿（琴身三角三点）
+  [[-0.72, -0.62], [0.72, -0.62], [0.0, 0.62]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.78, 8), pianoMat);
+    leg.position.set(lx, 0.39, lz);
+    piano.add(leg);
   });
+  // 键盘（朝观众一侧 +z）+ 9 个黑键
+  const pianoKeys = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.24), pianoKeyMat);
+  pianoKeys.position.set(0, 0.80, 0.80);
+  piano.add(pianoKeys);
+  for (let k = 0; k < 9; k++) {
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.02, 0.13), pianoBlackKeyMat);
+    bk.position.set(-0.68 + k * 0.17, 0.845, 0.78);
+    piano.add(bk);
+  }
+  // 谱架
+  const pianoStand = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.03), pianoSheetMat);
+  pianoStand.position.set(0, 1.10, 0.12);
+  pianoStand.rotation.x = -0.35;
+  piano.add(pianoStand);
+  // 琴凳（键盘前方 0.55）
+  const pianoBench = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 0.36), pianoMat);
+  pianoBench.position.set(0, 0.46, 1.35);
+  piano.add(pianoBench);
+  [[-0.30, -0.13], [0.30, -0.13], [-0.30, 0.13], [0.30, 0.13]].forEach(([bx, bz]) => {
+    const bl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), pianoMat);
+    bl.position.set(bx, 0.21, 1.35 + bz);
+    piano.add(bl);
+  });
+  g.add(piano);
   const mirror = new THREE.Mesh(
     new THREE.PlaneGeometry(10, 2.5),
     new THREE.MeshStandardMaterial({ color: '#dbeafe', metalness: 0.85, roughness: 0.15 })
@@ -538,6 +582,8 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     g.add(svcPanel);
   }
 
+  decorateArtCenter(g, B1_Y, WALL_H);
+
   campusGroup.add(g);
   return {
     group: g,
@@ -684,4 +730,177 @@ function buildEntranceWell(opts: {
   box(lampLen, 0.06, 0.12, 0, lampY, depth / 4, lampMat);
 
   return group;
+}
+
+/** 素描画板内容贴图：米白底 + 灰色简化静物（圆 / 三角 / 斜排线） */
+function createSketchTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 160;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#EFE8D8';
+  ctx.fillRect(0, 0, 128, 160);
+  ctx.strokeStyle = '#6E6E6E';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(44, 62, 25, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(82, 88);
+  ctx.lineTo(102, 40);
+  ctx.lineTo(118, 88);
+  ctx.closePath();
+  ctx.stroke();
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath();
+    ctx.moveTo(16 + i * 6, 132);
+    ctx.lineTo(36 + i * 6, 108);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(14, 144);
+  ctx.lineTo(114, 144);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** 画廊抽象构图贴图：色板限定 0x2E5E4E / 0x7A4E8C / 0xC9A227 / 0x3B6EA5 / 0xE8E2D4 */
+function createGalleryAbstractTexture(seed: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 320;
+  const ctx = c.getContext('2d')!;
+  const palette = ['#2E5E4E', '#7A4E8C', '#C9A227', '#3B6EA5', '#E8E2D4'];
+  ctx.fillStyle = '#E8E2D4';
+  ctx.fillRect(0, 0, 256, 320);
+  let s = (seed * 9301 + 49297) % 233280;
+  const rnd = () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+  for (let i = 0; i < 5; i++) {
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = palette[Math.floor(rnd() * palette.length)];
+    const w = 60 + rnd() * 120;
+    const h = 50 + rnd() * 130;
+    ctx.fillRect(rnd() * (256 - w), rnd() * (320 - h), w, h);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = palette[seed % palette.length];
+  ctx.beginPath();
+  ctx.arc(128, 150, 44 + (seed % 3) * 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#4A3524';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, 244, 308);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** -1F 艺术中心精修层：画廊扩展画作 + 展签 + 天花射灯 + 地毯 + 素描凳与石膏像 */
+function decorateArtCenter(g: THREE.Group, B1_Y: number, WALL_H: number) {
+  const art_frameMat = new THREE.MeshStandardMaterial({ color: 0x4A3524, roughness: 0.72, metalness: 0.05 });
+  const art_labelMat = new THREE.MeshStandardMaterial({ color: 0xF5F3EC, roughness: 0.85, metalness: 0.0 });
+  const art_paintW = 2.6;
+  const art_paintH = 3.1;
+  const art_paintY = B1_Y + 2.0;
+  const art_frameT = 0.14;
+
+  const art_addPainting = (x: number, z: number, rotY: number, seed: number) => {
+    const grp = new THREE.Group();
+    grp.position.set(x, art_paintY, z);
+    grp.rotation.y = rotY;
+    const art_canvas = new THREE.Mesh(
+      new THREE.PlaneGeometry(art_paintW, art_paintH),
+      new THREE.MeshStandardMaterial({ map: createGalleryAbstractTexture(seed), roughness: 0.9, metalness: 0.0 })
+    );
+    grp.add(art_canvas);
+    const art_fTop = new THREE.Mesh(new THREE.BoxGeometry(art_paintW + art_frameT * 2, art_frameT, 0.1), art_frameMat);
+    art_fTop.position.set(0, art_paintH / 2 + art_frameT / 2, -0.02);
+    grp.add(art_fTop);
+    const art_fBot = art_fTop.clone();
+    art_fBot.position.y = -(art_paintH / 2 + art_frameT / 2);
+    grp.add(art_fBot);
+    const art_fL = new THREE.Mesh(new THREE.BoxGeometry(art_frameT, art_paintH + art_frameT * 2, 0.1), art_frameMat);
+    art_fL.position.set(-(art_paintW / 2 + art_frameT / 2), 0, -0.02);
+    grp.add(art_fL);
+    const art_fR = art_fL.clone();
+    art_fR.position.x = art_paintW / 2 + art_frameT / 2;
+    grp.add(art_fR);
+    const art_label = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.09, 0.012), art_labelMat);
+    art_label.position.set(0, -(art_paintH / 2 + 0.18), 0.02);
+    grp.add(art_label);
+    g.add(grp);
+  };
+
+  // 右墙（东墙）扩展画作，间距 3.2m，避开已有两幅（z=32 / z=46）
+  for (let art_i = 0; art_i < 9; art_i++) {
+    const art_pz = 26.0 + art_i * 3.2;
+    if (Math.abs(art_pz - 32) < 2.2 || Math.abs(art_pz - 46) < 2.2) continue;
+    art_addPainting(61.68, art_pz, -Math.PI / 2, 20 + art_i);
+  }
+  // 后墙（南墙）扩展画作，避开 u=32..42 的 -2F 连通楼梯口
+  for (let art_i = 0; art_i < 5; art_i++) {
+    art_addPainting(14.5 + art_i * 3.2, 57.68, Math.PI, 40 + art_i);
+    art_addPainting(44.5 + art_i * 3.2, 57.68, Math.PI, 50 + art_i);
+  }
+
+  // 天花射灯：沿画廊中线每 4m 一个（8 个），仅 2 个实时点光源
+  const art_spotBodyMat = new THREE.MeshStandardMaterial({ color: 0x3A3A3A, roughness: 0.5, metalness: 0.4 });
+  const art_spotGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xFFF3D0, emissive: 0xFFF3D0, emissiveIntensity: 1.2, roughness: 0.4, metalness: 0.0,
+  });
+  const art_spotY = B1_Y + WALL_H - 0.12;
+  for (let art_i = 0; art_i < 8; art_i++) {
+    const art_sx = 24 + art_i * 4;
+    const art_body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 10), art_spotBodyMat);
+    art_body.position.set(art_sx, art_spotY, 27.5);
+    g.add(art_body);
+    const art_glow = new THREE.Mesh(new THREE.CircleGeometry(0.062, 10), art_spotGlowMat);
+    art_glow.rotation.x = Math.PI / 2;
+    art_glow.position.set(art_sx, art_spotY - 0.075, 27.5);
+    g.add(art_glow);
+  }
+  [30, 48].forEach((art_lx) => {
+    const art_pl = new THREE.PointLight(0xFFF0D8, 0.6, 9, 1.6);
+    art_pl.position.set(art_lx, B1_Y + WALL_H - 0.5, 27.5);
+    g.add(art_pl);
+  });
+
+  // 画廊中央深色地毯条带
+  const art_carpetMat = new THREE.MeshStandardMaterial({ color: 0x8A6A4A, roughness: 0.9, metalness: 0.0 });
+  const art_carpet = new THREE.Mesh(new THREE.BoxGeometry(40, 0.01, 3.2), art_carpetMat);
+  art_carpet.position.set(36, B1_Y + 0.005, 30.5);
+  art_carpet.receiveShadow = true;
+  g.add(art_carpet);
+
+  // 素描区：2 张素描凳
+  const art_stoolTopMat = new THREE.MeshStandardMaterial({ color: 0x9A6B3F, roughness: 0.8, metalness: 0.0 });
+  const art_stoolLegMat = new THREE.MeshStandardMaterial({ color: 0x6B4A2A, roughness: 0.8, metalness: 0.0 });
+  [[20.5, 45.5], [27.5, 38.5]].forEach(([art_sx, art_sz]) => {
+    const art_top = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), art_stoolTopMat);
+    art_top.position.set(art_sx, B1_Y + 0.45, art_sz);
+    g.add(art_top);
+    [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]].forEach(([art_ox, art_oz]) => {
+      const art_sl = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 6), art_stoolLegMat);
+      art_sl.position.set(art_sx + art_ox, B1_Y + 0.21, art_sz + art_oz);
+      g.add(art_sl);
+    });
+  });
+
+  // 素描区：石膏像 + 台座
+  const art_plasterMat = new THREE.MeshStandardMaterial({ color: 0xF0EDE6, roughness: 0.85, metalness: 0.0 });
+  const art_pedestalMat = new THREE.MeshStandardMaterial({ color: 0xE4E0D6, roughness: 0.9, metalness: 0.0 });
+  const art_pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), art_pedestalMat);
+  art_pedestal.position.set(31, B1_Y + 0.45, 47);
+  g.add(art_pedestal);
+  const art_bustBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 12), art_plasterMat);
+  art_bustBody.position.set(31, B1_Y + 1.15, 47);
+  g.add(art_bustBody);
+  const art_bustHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), art_plasterMat);
+  art_bustHead.position.set(31, B1_Y + 1.56, 47);
+  g.add(art_bustHead);
 }
