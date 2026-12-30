@@ -37,9 +37,6 @@ export class PlayerController {
   public isRiding = false;
   public bikeType: BikeType = 'ninebot';
   public bike: BikeState | null = null;
-  /** 原神风圆形冲刺耐力（0-100） */
-  public stamina = 100;
-  public staminaLockout = 0;
   /** 当前视角模式：第三人称 / 第一人称 / 环视 */
   public viewMode: ViewMode = 'tpp';
   /** 当前实时速度（km/h，供 HUD 大表盘） */
@@ -56,7 +53,6 @@ export class PlayerController {
   private lastMouseX = 0;
   private lastMouseY = 0;
   private orbitAngle = 0;
-  private staminaRegenDelay = 0;
   private stepAccum = 0;
   private footstep = new FootstepAudio();
   private scene: THREE.Scene;
@@ -379,29 +375,7 @@ export class PlayerController {
     }
   }
 
-  // ==================== 耐力 + 脚步 ====================
-
-  private updateStamina(dt: number, sprinting: boolean, moving: boolean) {
-    if (this.staminaLockout > 0) {
-      this.staminaLockout -= dt;
-      if (this.staminaLockout <= 0) this.staminaLockout = 0;
-    }
-    const canSprint = this.staminaLockout <= 0;
-    const draining = sprinting && moving && canSprint;
-    if (draining) {
-      this.stamina = Math.max(0, this.stamina - 9 * dt);
-      this.staminaRegenDelay = 1.2;
-      if (this.stamina <= 0) {
-        this.staminaLockout = 2.5;
-      }
-    } else {
-      if (this.staminaRegenDelay > 0) this.staminaRegenDelay -= dt;
-      if (this.staminaRegenDelay <= 0 && this.stamina < 100) {
-        const regen = sprinting ? 0 : moving ? 8 : 14;
-        this.stamina = Math.min(100, this.stamina + regen * dt);
-      }
-    }
-  }
+  // ==================== 脚步 ====================
 
   private surfaceAt(x: number, z: number, y: number) {
     const local = worldToLocal(x, z, this.frame);
@@ -420,7 +394,7 @@ export class PlayerController {
 
   private stepFootsteps(dt: number, speedMps: number) {
     this.stepAccum += Math.abs(speedMps) * dt;
-    const stride = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 0.85 : 0.72;
+    const stride = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 2.4 : 0.72;
     if (this.stepAccum < stride) return;
     this.stepAccum = 0;
     const surface = this.surfaceAt(this.position.x, this.position.z, this.position.y);
@@ -470,24 +444,39 @@ export class PlayerController {
       const minY = -10.0;
       this.position.y = Math.max(minY, Math.min(720, this.position.y));
     } else {
-      const sprint = sprintHeld && this.stamina > 0.1 && this.staminaLockout <= 0;
-      const speed = (this.isGliding ? 16.0 : sprint ? 14.5 : 7.6) * dt;
+      // 无限体力：按住 Shift 就是 3 倍速跑，想加速就加速，没有耐力条
+      const sprint = sprintHeld;
+      const speed = (this.isGliding ? 16.0 : sprint ? 22.8 : 7.6) * dt;
       if (moving) {
         const len = Math.hypot(mx, mz);
         const dx = (mx / len) * speed;
         const dz = (mz / len) * speed;
-        if (!this.collidesAt(this.position.x + dx, this.position.z, this.position.y)) this.position.x += dx;
-        if (!this.collidesAt(this.position.x, this.position.z + dz, this.position.y)) this.position.z += dz;
+        // 3 倍速每帧位移大，细分步进防穿墙
+        const total = Math.hypot(dx, dz);
+        const sub = Math.max(1, Math.ceil(total / 0.18));
+        const sx = dx / sub;
+        const sz = dz / sub;
+        let movedX = 0;
+        let movedZ = 0;
+        for (let i = 0; i < sub; i++) {
+          if (this.collidesAt(this.position.x + movedX + sx, this.position.z + movedZ, this.position.y)) break;
+          if (this.collidesAt(this.position.x + movedX + sx, this.position.z + movedZ + sz, this.position.y)) break;
+          movedX += sx;
+          movedZ += sz;
+        }
+        this.position.x += movedX;
+        this.position.z += movedZ;
 
-        const targetFacing = Math.atan2(dx, dz);
-        let diff = targetFacing - this.avatar.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        this.avatar.rotation.y += diff * Math.min(1, dt * 12);
+        if (movedX !== 0 || movedZ !== 0) {
+          const targetFacing = Math.atan2(dx, dz);
+          let diff = targetFacing - this.avatar.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.avatar.rotation.y += diff * Math.min(1, dt * 12);
+        }
       }
 
-      this.updateStamina(dt, sprintHeld, moving);
-      this.stepFootsteps(dt, moving ? (this.isGliding ? 16.0 : sprint ? 14.5 : 7.6) : 0);
+      this.stepFootsteps(dt, moving ? (this.isGliding ? 16.0 : sprint ? 22.8 : 7.6) : 0);
       this.kmh = 0;
 
       if (this.keys.has('Space') && this.grounded) {

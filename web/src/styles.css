@@ -486,17 +486,3 @@ canvas.webgl {
   padding: 3px 12px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
-
-/* ===== 原神风圆形冲刺耐力条（底部居中） ===== */
-#stamina-ring {
-  display: none;
-  position: fixed;
-  left: 50%;
-  bottom: 96px;
-  transform: translateX(-50%);
-  width: 116px;
-  height: 116px;
-  pointer-events: none;
-  z-index: 40;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
-}

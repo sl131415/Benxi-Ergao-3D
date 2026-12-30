@@ -34,8 +34,6 @@ export class CampusHUD {
   private speedoNum!: HTMLElement;
   private speedoBike!: HTMLElement;
   private speedoTicks!: HTMLCanvasElement;
-  // 原神风圆形冲刺耐力条
-  private staminaRing!: HTMLCanvasElement;
   // GTA-6 主线任务卡
   private questProgress!: HTMLElement;
   private questStage!: HTMLElement;
@@ -159,8 +157,6 @@ export class CampusHUD {
         <div id="speedo-bike">九号电动车</div>
       </div>
 
-      <canvas id="stamina-ring" width="116" height="116"></canvas>
-
       <div id="hud-toast" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid #facc15;color:#fef08a;font-size:13px;font-weight:700;z-index:35;display:none;"></div>
 
       <div id="interact-prompt">按 E 互动</div>
@@ -195,7 +191,6 @@ export class CampusHUD {
     this.speedoNum = document.getElementById('speedo-num')!;
     this.speedoBike = document.getElementById('speedo-bike')!;
     this.speedoTicks = document.getElementById('speedo-ticks') as HTMLCanvasElement;
-    this.staminaRing = document.getElementById('stamina-ring') as HTMLCanvasElement;
     this.questProgress = document.getElementById('quest-progress')!;
     this.questStage = document.getElementById('quest-stage')!;
     this.questTarget = document.getElementById('quest-target')!;
@@ -340,36 +335,6 @@ export class CampusHUD {
     c.fill();
   }
 
-  /** 原神风圆形冲刺耐力条（底部居中，圆环 + 百分比） */
-  public updateStamina(stamina: number, lockout: boolean) {
-    const show = stamina < 99.5 || lockout;
-    this.staminaRing.style.display = show ? 'block' : 'none';
-    if (!show) return;
-    const c = this.staminaRing.getContext('2d')!;
-    const W = this.staminaRing.width;
-    const H = this.staminaRing.height;
-    c.clearRect(0, 0, W, H);
-    const cx = W / 2;
-    const cy = H / 2;
-    const r = 46;
-    const low = stamina < 25;
-    c.lineWidth = 8;
-    c.strokeStyle = 'rgba(2,6,23,0.55)';
-    c.beginPath();
-    c.arc(cx, cy, r, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = low ? '#ff6b6b' : '#7fd1ff';
-    c.lineCap = 'round';
-    c.beginPath();
-    c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (stamina / 100) * Math.PI * 2);
-    c.stroke();
-    c.fillStyle = lockout ? '#ff6b6b' : '#e2e8f0';
-    c.font = '700 22px "PingFang SC","Microsoft YaHei",sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(lockout ? '!'.repeat(1) : String(Math.round(stamina)), cx, cy);
-  }
-
   public openGpsModal() {
     const pinCount = this.callbacks.getGpsPinCount();
     this.modalTitle.textContent = '真实 GPS 定位 · 本溪开放世界坐标空降';
@@ -501,7 +466,7 @@ export class CampusHUD {
     const k = (t: string) => `<span class="kbd">${t}</span>`;
     this.keysEl.innerHTML = riding
       ? `${k('W')}油门 ${k('S')}刹车 ${k('A')}${k('D')}压弯转向 ${k('F')}下车 ${k('Q')}换车 ${k('V')}视角`
-      : `${k('W')}${k('A')}${k('S')}${k('D')}移动 ${k('Shift')}冲刺 ${k('Q')}召唤车 ${k('F')}上车 ${k('V')}视角 ${k('E')}互动`;
+      : `${k('W')}${k('A')}${k('S')}${k('D')}移动 ${k('Shift')}3倍速跑 ${k('Q')}召唤车 ${k('F')}上车 ${k('V')}视角 ${k('E')}互动`;
   }
 
   public setViewModeLabel(mode: string) {

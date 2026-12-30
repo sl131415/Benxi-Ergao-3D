@@ -350,7 +350,6 @@ async function boot() {
       hud.setPrompt(promptLabel, pendingAction ?? undefined);
       hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
       hud.updateSpeed(player.kmh, player.isRiding, player.bikeType === 'ninebot' ? '浅青白九号电动车' : '橙色鬼火踏板');
-      hud.updateStamina(player.stamina, player.staminaLockout > 0);
 
       postFx.render();
     };
@@ -517,7 +516,7 @@ async function boot() {
         };
       },
       setHudVisible: (visible: boolean) => {
-        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'stamina-ring'].forEach((id) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.opacity = visible ? '1' : '0';
         });
