@@ -177,6 +177,123 @@ function buildArchwayGate(
   return g;
 }
 
+interface StorefrontOpts {
+  outDir?: number;
+  signW?: number;
+  signH?: number;
+  signY?: number;
+}
+
+/** 店面招牌贴图：字号比通用招牌缩小约 28%，底色/描边更克制，便于远景阅读 */
+function createShopSignTexture(title: string, sub: string, bg: string, fg: string, accent = '#38bdf8'): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 2048; c.height = 200;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 2048, 200);
+  ctx.strokeStyle = accent; ctx.lineWidth = 8; ctx.strokeRect(12, 12, 2024, 176);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = fg; ctx.font = 'bold 104px "Microsoft YaHei", sans-serif'; ctx.fillText(title, 1024, 78);
+  ctx.fillStyle = accent; ctx.font = 'bold 46px "Microsoft YaHei", sans-serif'; ctx.fillText(sub, 1024, 152);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * 在既有平板墙上叠加真实店面立面细节（橱窗玻璃 / 室内暖光背板 / 门框 / 雨棚 / 灯带 / 门前台阶 / 墙垛 / 招牌描边）。
+ * cx = 沿街方向（世界 z）的店面中心；wallZ = 墙面朝街一侧（世界 x）；outDir = 朝街外法线方向（本街为 -1）。
+ */
+function addStorefrontDetail(
+  group: THREE.Group,
+  cx: number,
+  baseY: number,
+  wallZ: number,
+  width: number,
+  height: number,
+  opts: StorefrontOpts = {}
+) {
+  const out = opts.outDir ?? 1;
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x8fd0e0, transparent: true, opacity: 0.38, roughness: 0.08, metalness: 0.25, emissive: 0x2a4a55, emissiveIntensity: 0.6 });
+  const backMat = new THREE.MeshStandardMaterial({ color: 0x1b2a33, emissive: 0xffd9a0, emissiveIntensity: 0.35 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 });
+  const awningMat = new THREE.MeshStandardMaterial({ color: 0x8c2f24, roughness: 0.7 });
+  const stripMat = new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffe6b0, emissiveIntensity: 1.2 });
+  const borderMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 });
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0x9a9a94, roughness: 0.85 });
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b0, roughness: 0.8 });
+
+  const glassW = width * 0.62;
+  const glassH = height * 0.55;
+  const glassCy = baseY + height * 0.45;
+
+  // 室内暖光背板（贴在玻璃后方，制造“店内有灯”）
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.04, glassH * 0.92, glassW * 0.94), backMat);
+  back.position.set(wallZ - out * 0.03, glassCy, cx);
+  group.add(back);
+  // 橱窗玻璃
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, glassH, glassW), glassMat);
+  glass.position.set(wallZ, glassCy, cx);
+  group.add(glass);
+
+  // 4 根门框细条
+  const fT = 0.12;
+  const fZ = wallZ + out * 0.02;
+  const fH = new THREE.BoxGeometry(fT, fT, glassW + fT);
+  const fV = new THREE.BoxGeometry(fT, glassH, fT);
+  [glassCy + glassH / 2, glassCy - glassH / 2].forEach((y) => {
+    const m = new THREE.Mesh(fH, frameMat);
+    m.position.set(fZ, y, cx);
+    group.add(m);
+  });
+  [cx - glassW / 2, cx + glassW / 2].forEach((z) => {
+    const m = new THREE.Mesh(fV, frameMat);
+    m.position.set(fZ, glassCy, z);
+    group.add(m);
+  });
+
+  // 雨棚 + 下沿灯带
+  const awnY = glassCy + glassH / 2 + 0.2;
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, width * 0.72), awningMat);
+  awning.position.set(wallZ + out * 0.3, awnY, cx);
+  group.add(awning);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, width * 0.66), stripMat);
+  strip.position.set(wallZ + out * 0.5, awnY - 0.09, cx);
+  group.add(strip);
+
+  // 门前台阶 / 铺装
+  const step = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, width * 0.8), stepMat);
+  step.position.set(wallZ + out * 0.45, baseY + 0.03, cx);
+  group.add(step);
+
+  // 店面之间的墙垛，形成“一间一间”的节奏
+  const pierH = height * 0.92;
+  const pierGeo = new THREE.BoxGeometry(0.3, pierH, 0.35);
+  [cx - (width / 2 - 0.2), cx + (width / 2 - 0.2)].forEach((z) => {
+    const m = new THREE.Mesh(pierGeo, pierMat);
+    m.position.set(wallZ + out * 0.05, baseY + pierH / 2, z);
+    group.add(m);
+  });
+
+  // 招牌白色描边边框（略微凸出招牌面 0.03）
+  const signW = opts.signW ?? width * 0.86;
+  const signH = opts.signH ?? Math.min(1.15, height * 0.28);
+  const signY = opts.signY ?? awnY + 0.62;
+  const bT = 0.08;
+  const bZ = wallZ + out * 0.15;
+  const bH = new THREE.BoxGeometry(bT, bT, signW + bT);
+  const bV = new THREE.BoxGeometry(bT, signH, bT);
+  [signY + signH / 2, signY - signH / 2].forEach((y) => {
+    const m = new THREE.Mesh(bH, borderMat);
+    m.position.set(bZ, y, cx);
+    group.add(m);
+  });
+  [cx - signW / 2, cx + signW / 2].forEach((z) => {
+    const m = new THREE.Mesh(bV, borderMat);
+    m.position.set(bZ, signY, z);
+    group.add(m);
+  });
+}
+
 /**
  * V5.0 Real Street, Opposite Commercial Strip (with Enterable Stationery/Convenience Shop!),
  * and Walkable Fuhong Taizicheng East & South Communities.
@@ -374,11 +491,16 @@ export function buildStreetAndCommunity(
     [126.0, '晨光奶茶 · 炸串', '学生放学打卡', '#7c2d12', '#fde68a'],
   ];
   shopSigns.forEach(([sv, title, sub, bg, fg]) => {
-    const tex = createSignTexture(title, sub, bg, fg, '#38bdf8');
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(13.0, 3.0), new THREE.MeshBasicMaterial({ map: tex }));
+    const tex = createShopSignTexture(title, sub, bg, fg);
+    const board = new THREE.Mesh(
+      new THREE.PlaneGeometry(11.2, 1.12),
+      new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color(bg), emissiveIntensity: 0.55, roughness: 0.6 })
+    );
     board.rotation.y = -Math.PI / 2;
-    board.position.set(157.36, 4.0, sv);
+    board.position.set(157.36, 3.72, sv);
     g.add(board);
+    // 橱窗 / 门框 / 雨棚 / 灯带 / 台阶 / 墙垛 / 招牌描边
+    addStorefrontDetail(g, sv, 0, 157.48, 13.0, 4.0, { outDir: -1, signW: 11.2, signH: 1.12, signY: 3.72 });
   });
 
   // === 2B. FULLY ENTERABLE 「二高文具 · 校园小卖部」 (u: 157.5..170.5, v: 98..114, open doorway v∈[102,110]!) ===
@@ -398,13 +520,20 @@ export function buildStreetAndCommunity(
   addSolidBox(g, physics, 170.3, 2.0, 106.0, 0.4, 4.0, 16.0, wallCreamMat, '小卖部后墙');
   addSolidBox(g, physics, 157.7, 2.0, 100.0, 0.4, 4.0, 4.0, wallCreamMat, '小卖部门垛');
   addSolidBox(g, physics, 157.7, 2.0, 112.0, 0.4, 4.0, 4.0, wallCreamMat, '小卖部门垛');
+  const sSignTex = createShopSignTexture('二高文具 · 校园小卖部', '烤肠 / 冰红茶 / 2B铅笔 · 可进入', '#0f766e', '#fef08a', '#34d399');
   const sSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(14.8, 2.6),
-    new THREE.MeshBasicMaterial({ map: createSignTexture('二高文具 · 校园小卖部', '烤肠 / 冰红茶 / 2B铅笔 · 可进入', '#0f766e', '#fef08a', '#34d399') })
+    new THREE.PlaneGeometry(12.0, 1.4),
+    new THREE.MeshStandardMaterial({ map: sSignTex, emissive: new THREE.Color('#0f766e'), emissiveIntensity: 0.55, roughness: 0.6 })
   );
   sSign.rotation.y = -Math.PI / 2;
-  sSign.position.set(157.36, 4.8, 106.0);
+  sSign.position.set(157.36, 4.9, 106.0);
   g.add(sSign);
+  // 小卖部招牌白色描边边框
+  const sBorderMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 });
+  const sBH = new THREE.BoxGeometry(0.08, 0.08, 12.08);
+  const sBV = new THREE.BoxGeometry(0.08, 1.4, 0.08);
+  [5.6, 4.2].forEach((y) => { const m = new THREE.Mesh(sBH, sBorderMat); m.position.set(157.33, y, 106.0); g.add(m); });
+  [100.0, 112.0].forEach((z) => { const m = new THREE.Mesh(sBV, sBorderMat); m.position.set(157.33, 4.9, z); g.add(m); });
 
   // Interior fixtures: snacks & stationery shelves, glowing beverage cooler, cashier counter (behind Liu!)
   const shelfMat = toonMat('#925b32');
