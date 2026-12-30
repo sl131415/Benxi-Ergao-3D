@@ -6,14 +6,14 @@
 
 **把一座真实可走、可进、可飞的东北高中与 6 km × 5.5 km 山城，装进浏览器**
 
-*1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
+*1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,474 栋本溪真实建筑轮廓 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.14.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.14.0)
+[![Version](https://img.shields.io/badge/Version-v0.15.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.15.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Overture](https://img.shields.io/badge/Overture%20Maps-5%2C126%20Buildings-F59E0B?style=flat-square)](#核心特性)
+[![Overture](https://img.shields.io/badge/Overture%20Maps-5%2C474%20Buildings-F59E0B?style=flat-square)](#核心特性)
 [![CI](https://img.shields.io/github/actions/workflow/status/sl131415/Benxi-Ergao-3D/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/sl131415/Benxi-Ergao-3D/actions)
 [![License](https://img.shields.io/badge/License-MIT-34D399?style=flat-square)](LICENSE)
 
@@ -36,7 +36,7 @@
 | 部署门槛 | ✅ 浏览器打开 | ❌ 动辄数 GB 客户端 | ✅ **本地一键启动，WebGL 60FPS** |
 | 教学楼 1–5F 室内可探索 | ❌ 实心方块 | ⚠️ 部分可进 | ✅ **全楼道 + 教室 + 储物柜/黑板/白桌布课桌** |
 | 地下空间连通 | ❌ 无 | ❌ 极少 | ✅ **四层地面开洞，-2F 食堂 ↔ -1F 艺术中心互通** |
-| 校外真实街道与城市尺度 | ❌ 四周空气墙 | ⚠️ 虚构街区 | ✅ **敞开双校门 + 6×5.5 km 真实山谷 + 5,126 栋 Overture 真楼** |
+| 校外真实街道与城市尺度 | ❌ 四周空气墙 | ⚠️ 虚构街区 | ✅ **敞开双校门 + 6×5.5 km 真实山谷 + 5,474 栋 Overture 真楼轮廓** |
 | 角色表现 | 简易胶囊体 | 固定模型 | ✅ **真 `.vrm` 头发物理/眨眼/滑翔 + 无 `.vrm` 自动回退内置动漫角色** |
 | AI 校园记忆 NPC | ❌ 静态牌子 | ❌ 写死台词 | ✅ **可选接入任意 OpenAI 兼容推理模型（无 Key 也能全功能漫游）** |
 | 开源与隐私 | — | — | ✅ **MIT 开源 · 零密钥 · 零个人隐私入库** |
@@ -61,7 +61,7 @@
    - **走出校门进入社区**：南主校门与东临街门对齐真实道路与斑马线敞开，非门洞围墙保持实体防穿墙，直通商业街（「狮子托管」、可推门进入的「二高文具·校园小卖部」）与富虹·太子城社区广场。
 2. **真城级 GIS 开放世界（6 km × 5.5 km）**：
    - 接入真实 OpenStreetMap 路网、水系、沈丹铁路与 Copernicus 真实海拔地形（102 m – 460 m）。
-   - 通过 **DuckDB** 直查 **Overture Maps**（`2026-12-16.0` GeoParquet），一次性拉取明山区 + 平山区 **`5,126` 栋真实建筑轮廓与高度**，采用单 DrawCall 合并网格渲染（较旧 OSM 102 栋提升 **50×**）。
+   - 通过 **DuckDB** 直查 **Overture Maps**（`2026-12-16.0` GeoParquet），一次性拉取明山区 + 平山区 **`5,474` 栋真实建筑轮廓**（v0.15 向东扩展后；剔除与自建校区/路网冲突的 34 栋，实际渲染 **5,440** 栋），采用单 DrawCall 合并网格渲染（较旧 OSM 102 栋提升 **50×**）。
 3. **轻原神画质与氛围系统**：
    - `AnimeOutlinePass` 柔和 1px 动画描边、调校版柔和泛光（`UnrealBloomPass`）、**3 层 FBM 立体流动云海 + 36 组蓬松云团**、2,600 簇单 DrawCall 风动草地、晴昼 / 雨夜一键切换。
 4. **Blender 4.2 原创地标 `.glb`**：
@@ -78,7 +78,7 @@
 
 ```mermaid
 flowchart LR
-    GIS["真实 GIS 数据源<br/>OSM + Overture Maps + DEM"] --> DATA["data/gis/*.json<br/>5,126 栋真楼 + 路网 + 地形"]
+    GIS["真实 GIS 数据源<br/>OSM + Overture Maps + DEM"] --> DATA["data/gis/*.json<br/>5,474 栋真楼轮廓 + 路网 + 地形"]
     BLD["Blender 4.2 LTS<br/>blender_build_landmarks.py"] --> GLB["web/public/models/landmarks/*.glb<br/>红枫碑 · 校门徽拱 · 斜拉大桥"]
     DATA --> WEB["Three.js + TypeScript + Vite<br/>(web/src/)"]
     GLB --> WEB
@@ -157,14 +157,24 @@ npm start
 - [x] **V0.10**：红砖塔楼摩尔纹根治 + 操场侧竖排校名、地下篮球馆穿模漏影/篮圈悬空修复与精装修、晴朗蓝天 + 17:12 金色晚霞 + 环境反射
 - [x] **V0.12**：四轮上路 · 烟火人间——辽E 微型电车（四轮驾驶 / 转向灯 / 刹车灯 / 喇叭 / 引擎声 / 加速 buff）、AI 车流换 sedan/van 精模、商业街 8 块招牌 + 条纹遮阳棚 + 卷帘门 + 红灯笼 + 护栏 + 树影、行人系统 2.0（33 人 / InstancedMesh）、GTA 风爆梗分支对话 + 5 摊位消费 buff + 零花钱、角色颜值精修、烤豆皮摊 glb、验收机位 23
 - [x] **V0.13**：太子城 · 大峪 · 连线——枫叶广场 + 富虹国际饭店落地、翠溪路 / 滨河步道、大峪一中整片（地形补片 + 校园 + 4 条路 + 居民楼）、二高→峪溪桥→大峪 2692m 连线道路、任务链 2.0（9 阶段 / 失败重来 / 存档 / ?story=N）、公网静态化（相对路径 + static-data）、验收机位 33
-- [x] **V0.14（当前版本）**：真实地形——AWS 开放 DEM（256×256）替换 15×15 粗高程、太子河定水位水面、大峪台地/连线道路/地标高度按真 DEM 重新对齐（`pipeline/fetch_open_geo.py` 可复抓 DEM + OSM + 卫星）
-- [ ] **V1.0（规划中）**：OSM 真建筑/真路网接入大峪、卫星正射底图、手机触屏、公网发布：触屏操作与手机适配、更多地图与任务：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
+- [x] **V0.14**：真实地形——AWS 开放 DEM（256×256）替换 15×15 粗高程、太子河定水位水面、大峪台地/连线道路/地标高度按真 DEM 重新对齐（`pipeline/fetch_open_geo.py` 可复抓 DEM + OSM + 卫星）
+- [x] **V0.15（当前版本）**：清穿帮 · 实景合龙 · 手机可玩 —— 删 18 座圆锥假山；载具 Box3 底部校准 + 地面高度口径修复（九号/辽E 轮胎贴地、机位不再串台）；太子河床压低 ≤−13.65m + 连续水面 normalMap 动画 + 树不进河 + 沥青颗粒桥面与车道虚线；Overture 真楼白天窗格；卫星 z17 遮罩底图默认开启、花岗岩拼花广场 + 绿篱 + 透水砖人行道；手机触屏加冲刺键、横屏保留小地图；新增 `pipeline/rec_trailer.mjs`（48s 720p30 H.264）。
+- [ ] **V1.0（规划中）**：大峪/滨河自建路网按真实坐标重配准（当前卫星底图已默认开启并用 alphaMask 隔离自建区，真实影像负责背景肌理）、公网发布（GitHub Pages / WorkBuddy 链接）、更多校园实景机位与室内精模、多平台在线部署
 
 ---
 
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.15.0 · 2026-12-31 「清穿帮 · 实景合龙 · 手机可玩」
+<small>
+- ⛰️ **清穿帮 · 去假山修埋胎修机位**：删掉 18 座 `ConeGeometry` 圆锥金字塔山，天际线交给真 DEM；新增 `vehicleGrounding.ts` 用 `Box3().setFromObject(model).min.y` 给 5 台加载载具校底（van 下压 9mm、其余实测已 0），真正埋胎根因是未上车 y=0 / 骑行取 0.05 低于操场 0.16 与街面 0.13 → 统一 `rideSurfaceY`、AI 精模车流 +0.13；`player_ninebot` 机位不再因前驱写反串成辽E，`player_liao_e_car` 清场且 3/4 前侧清晰，`cineLiaoECarView` 同步用新地面高度。
+- 🌊 **治水修桥**：`riverCarve.ts` 河槽 104m + 安全河岸共 72m 压到 ≤−13.65m、8m 过渡回 DEM（38,125 采样点 0 穿出）；`addWaterRibbon` 连续带消灭拐弯漏出绿三角；`waterSurface.ts` 程序化法线滚动水面（roughness .14 / metalness .28 / envMapIntensity 1.35）；河道/河床里的树过滤；`dayuRoad.ts` 颗粒沥青贴图（Mipmap+anisotropy 8+bump）+ 双黄线/白边线 + 双向白虚线，桥面不再是纯灰带。
+- 🏙️ **实景合龙**：Overture 东扩 348 栋真实轮廓替换大峪 12 栋盒楼（5,440 渲染；OSM 两家文件保留为交叉校验，盒楼区 OSM 仅 1 栋的事实已如实记录）；全城 Overture 真楼新增白天窗格贴图仍 1 DrawCall；Esri z17 卫星底图**默认开启**并用 alphaMask 抠掉自建校区/路网/滨河景观带，真实城市肌理铺背景、无双层世界重影（`?satregional=0` 可关）；枫叶广场大底板换深浅灰花岗岩拼花 + 绿篱花坛小花，商业街/滨河人行道统一暖灰透水砖（均 Mipmap+anisotropy 8）。
+- 📱 **手机可玩**：触屏启用 `pointer:coarse || 'ontouchstart' in window`；右下新增 **冲刺** 按住按钮（与摇杆推满自动奔跑解耦），触屏按钮含 互动E / 跳跃 / 上下车F / 换车Q / 视角V / 喇叭H / 飞行 / 冲刺；横屏小高度保留 88px 小地图在摇杆上方，不挡操作；`verify_touch.mjs` 新增按钮齐全/小地图布局/手动冲刺检查。
+- 🎬 **预告片工程**：`pipeline/rec_trailer.mjs` 入库（Playwright 逐帧 + `FFMPEG_PATH||ffmpeg` + 720p30/libx264 参数可调），48s 成片含校园/地下篮球馆/商业街/辽E车拍/晚霞/枫叶广场/峪溪桥/全景定版 9 段平滑运镜与章节字幕，输出在本地 `forge_runs/trailer/`（不入库）。详见 `docs/CHANGELOG.md` 与交付报告（commit SHA / CI 状态 / 截图路径）。
+</small>
 
 ### v0.13.0 · 2026-12-30 「太子城 · 大峪 · 连线」
 <small>

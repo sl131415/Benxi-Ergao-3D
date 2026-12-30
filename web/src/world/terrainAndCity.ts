@@ -6,6 +6,7 @@ import type { WalkPhysics } from '../player/walkPhysics';
 import { UNDERGROUND_ENTRANCES } from './undergroundBuilder';
 import { TrafficSystem } from './trafficSystem';
 import { buildCampusPerimeterWall } from './campusWall';
+import { createRiverWaterSurface } from './waterSurface';
 
 export function createElevationSampler(chunk: ChunkData) {
   const { size, bbox, baseElevationM, values } = chunk.elevation;
@@ -46,12 +47,16 @@ function addRibbon(
   yOffset: number,
   material: THREE.Material,
   getHeight: (x: number, z: number) => number,
-  clampDist = 900
+  clampDist = 900,
+  /** 给材质需要 UV 的 ribbon（水面法线）用：沿程/横向均按 uvScale 米一格展开 */
+  uvScale?: number
 ) {
   if (points.length < 2) return;
   const positions: number[] = [];
   const indices: number[] = [];
+  const uvs: number[] = [];
   let vi = 0;
+  let run = 0;
 
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
@@ -73,6 +78,13 @@ function addRibbon(
       b.x + nx, yb, b.z + nz,
       b.x - nx, yb, b.z - nz
     );
+    if (uvScale) {
+      const u0 = run / uvScale;
+      const u1 = (run + len) / uvScale;
+      const v1 = width / uvScale;
+      uvs.push(u0, 0, u0, v1, u1, 0, u1, v1);
+    }
+    run += len;
     indices.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2);
     vi += 4;
   }
@@ -80,10 +92,67 @@ function addRibbon(
   if (positions.length === 0) return;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  if (uvScale) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
+  group.add(mesh);
+}
+
+/**
+ * 连续水面 ribbon（v0.15 治水关键）：旧 addRibbon 对每段折线各画一个独立矩形，
+ * 104m 宽水带在拐弯处相邻矩形外张开 → 露出一块块尖三角地形（看似「绿三角戳穿河面」）。
+ * 这里改成沿折线逐点求平均切线/法线，左右岸共用同一顶点连成连续三角带：拐弯处无缺口、无重叠闪面。
+ * 顶点法线固定朝上（0,1,0）以保证法线贴图/高光方向正确；UV 沿程累计米数，可供 normalMap 滚动。
+ */
+function addWaterRibbon(
+  group: THREE.Group,
+  points: Array<{ x: number; z: number }>,
+  width: number,
+  y: number,
+  material: THREE.Material,
+  uvScale = 24
+): void {
+  const pts = points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) > 0.05);
+  const n = pts.length;
+  if (n < 2) return;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const half = width / 2;
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(n - 1, i + 1)];
+    const cur = pts[i];
+    if (i > 0) run += Math.hypot(cur.x - pts[i - 1].x, cur.z - pts[i - 1].z);
+    let tx = next.x - prev.x;
+    let tz = next.z - prev.z;
+    const tl = Math.hypot(tx, tz) || 1;
+    tx /= tl;
+    tz /= tl;
+    const nx = -tz;
+    const nz = tx;
+    // 左岸 / 右岸两个顶点（共享于前后两段三角形之间 → 连续无缝）
+    positions.push(cur.x + nx * half, y, cur.z + nz * half, cur.x - nx * half, y, cur.z - nz * half);
+    normals.push(0, 1, 0, 0, 1, 0);
+    uvs.push(run / uvScale, 0, run / uvScale, width / uvScale);
+    if (i < n - 1) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.name = 'taizi_river_water_ribbon';
+  mesh.receiveShadow = false;
+  mesh.renderOrder = 1;
   group.add(mesh);
 }
 
@@ -135,6 +204,8 @@ export interface CityBuildResult {
   nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>;
   beaconLights: THREE.Mesh[];
   traffic: TrafficSystem | null;
+  /** 河面 normalMap 滚动动画（主循环每帧传 elapsed 秒） */
+  updateWater?: (elapsed: number) => void;
 }
 
 export function buildTerrainAndCity(
@@ -150,6 +221,7 @@ export function buildTerrainAndCity(
   group.name = 'benxi_city_layer';
   const nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void> = [];
   const beaconLights: THREE.Mesh[] = [];
+  let updateWater: ((elapsed: number) => void) | undefined;
 
   // Precompute world quads for the two underground stairwell cutouts
   const holeRects = [UNDERGROUND_ENTRANCES.canteen, UNDERGROUND_ENTRANCES.art];
@@ -215,18 +287,9 @@ export function buildTerrainAndCity(
     });
   }
 
-  // 3. Distant Benxi valley hills backdrop
-  const ridgeMat = toonMat('#496b5e');
-  for (let i = 0; i < 18; i++) {
-    const ang = (i / 18) * Math.PI * 2;
-    const dist = 1050 + ((i * 73) % 240);
-    const r = 185 + ((i * 41) % 130);
-    const h = 95 + ((i * 59) % 120);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), ridgeMat);
-    cone.position.set(Math.cos(ang) * dist, h * 0.35 - 5, Math.sin(ang) * dist);
-    cone.rotation.y = i * 0.7;
-    group.add(cone);
-  }
+  // 3. （v0.15 清穿帮）旧版 18 座 ConeGeometry「金字塔尖山」已删除——
+  //    它们浮在 256×256 AWS 真 DEM 山体前面，是 v0.14 机位里最出戏的假天际线。
+  //    现在天际线完全由真实 DEM 地形网格承担；远山冷暖交给 skySystem 的雾色与光照自然融合。
 
   // 4. OSM Roads + Shendan Railway + Waterways (shown in anime map mode)
   const roadGroup = new THREE.Group();
@@ -366,12 +429,16 @@ export function buildTerrainAndCity(
   // 7. Macro Open-World Benxi (Mingshan + Pingshan 6km x 5.5km) skyline, Taizi River & landmark beacons
   if (macroData && Array.isArray(macroData.landmarks)) {
     const farRoadMat = toonMat('#475569', { side: THREE.DoubleSide });
-    const farWaterMat = toonMat('#0ea5e9', { side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+    // v0.15 治水：清透蓝青 + 程序化双层方向波法线滚动（roughness .14 / metalness .28 / envMapIntensity 1.35）
+    const riverWater = createRiverWaterSurface();
+    const farWaterMat = riverWater.material;
+    updateWater = riverWater.update;
     for (const r of (macroData.roads || []).slice(0, 180)) {
       if (r.points?.length >= 2) addRibbon(group, r.points, 12, 0.12, farRoadMat, () => 0, 3200);
     }
     for (const w of macroData.waterways || []) {
-      if (w.points?.length >= 2) addRibbon(group, w.points, 104, 0, farWaterMat, () => -11.85, 3400); // 真实 DEM 河道水面：海拔 111.15m（相对 -11.85），漫过河滩形成连续水面
+      // 固定水位 y=-11.85（海拔 111.15m）；104m 宽带；UV 24m 一格供 normalMap 滚动采样
+      if (w.points?.length >= 2) addWaterRibbon(group, w.points, 104, -11.85, farWaterMat, 24);
     }
     const farBldgMat = toonMat('#94a3b8');
     for (const b of macroData.buildings || []) {
@@ -442,5 +509,5 @@ export function buildTerrainAndCity(
     );
   }
 
-  return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights, traffic: farTraffic };
+  return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights, traffic: farTraffic, updateWater };
 }

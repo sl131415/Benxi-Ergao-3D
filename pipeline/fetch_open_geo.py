@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
+r"""
 开放地理数据抓取（免密钥）：真地形 DEM + OSM 矢量 + Esri 卫星瓦片
-用法：D:\python.exe pipeline\fetch_open_geo.py
+用法：在仓库根目录执行 python -X utf8 pipeline/fetch_open_geo.py dem|osm|sat|all
 输出：
   data/gis/open_dem_taizicheng_dayu.json   —— 真实高程网格（Terrarium / Mapzen / AWS Open Data）
   data/gis/open_osm_dayu.json              —— 大峪片区 OSM 建筑/道路（Overpass API）
@@ -10,6 +10,7 @@
   web/public/static-data/sat_riverside.jpg —— 枫叶广场/富虹片区卫星正射底图
 """
 import json
+import hashlib
 import math
 import os
 import sys
@@ -23,6 +24,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_GIS = os.path.join(ROOT, 'data', 'gis')
 OUT_STATIC = os.path.join(ROOT, 'web', 'public', 'static-data')
 UA = 'Benxi3D-GIS/1.0 (open-data; contact: local)'
+# 瓦片磁盘缓存（forge_runs/ 已被 .gitignore 忽略）：脚本可中断续跑，不重复打源站
+TILE_CACHE = os.path.join(ROOT, 'forge_runs', 'tile_cache')
 
 # 世界坐标原点（与 chunk 0_0 一致）
 ORIGIN_LAT = 41.3141441
@@ -34,16 +37,36 @@ M_LON = 83612.5836
 BBOX = dict(south=41.2940, north=41.3220, west=123.7820, east=123.8300)
 
 
-def fetch(url, timeout=40, retries=3):
+def fetch(url, timeout=40, retries=6, cache=False, pause=0.0):
+    """带磁盘缓存的下载。Esri 在连续快速拉瓦片时会回 403（限流），这里指数退避后再试。"""
+    cpath = None
+    if cache:
+        os.makedirs(TILE_CACHE, exist_ok=True)
+        cpath = os.path.join(TILE_CACHE, hashlib.sha1(url.encode('utf-8')).hexdigest())
+        if os.path.exists(cpath) and os.path.getsize(cpath) > 512:
+            with open(cpath, 'rb') as f:
+                return f.read()
     last = None
     for i in range(retries):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': UA})
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+                data = r.read()
+            if cpath:
+                tmp = cpath + '.part'
+                with open(tmp, 'wb') as f:
+                    f.write(data)
+                os.replace(tmp, cpath)
+            if pause:
+                time.sleep(pause)
+            return data
         except Exception as e:  # noqa
             last = e
-            time.sleep(1.5 + i)
+            code = getattr(e, 'code', None)
+            if code in (403, 429, 500, 502, 503, 504) or code is None:
+                time.sleep(min(30, 3.0 * (2 ** i)))
+            else:
+                time.sleep(1.5 + i)
     raise RuntimeError('fetch failed %s: %s' % (url, last))
 
 
@@ -65,7 +88,7 @@ def tile2lat(y, z):
     return math.degrees(math.atan(math.sinh(n)))
 
 
-def stitch_tiles(z, bbox, url_tpl, fmt='png'):
+def stitch_tiles(z, bbox, url_tpl, fmt='png', pause=0.0):
     x0, x1 = lon2tile(bbox['west'], z), lon2tile(bbox['east'], z)
     y0, y1 = lat2tile(bbox['north'], z), lat2tile(bbox['south'], z)
     nx, ny = x1 - x0 + 1, y1 - y0 + 1
@@ -73,7 +96,7 @@ def stitch_tiles(z, bbox, url_tpl, fmt='png'):
     for j in range(ny):
         for i in range(nx):
             url = url_tpl.format(z=z, x=x0 + i, y=y0 + j)
-            data = fetch(url)
+            data = fetch(url, cache=True, pause=pause)
             im = Image.open(io.BytesIO(data)).convert('RGB')
             canvas.paste(im, (i * 256, j * 256))
     return canvas, dict(z=z, x0=x0, y0=y0, nx=nx, ny=ny)
@@ -163,7 +186,8 @@ def build_osm(name, south, west, north, east, timeout=90):
 def build_sat(name, south, west, north, east, z=17, out_w=1024):
     print('[SAT] %s z=%d ...' % (name, z))
     canvas, tiles = stitch_tiles(z, dict(south=south, north=north, west=west, east=east),
-                                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'jpg')
+                                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'jpg',
+                                 pause=0.25)
     # 裁到 bbox
     x0, y0 = sample_latlon(tiles, north, west)
     x1, y1 = sample_latlon(tiles, south, east)
@@ -175,10 +199,24 @@ def build_sat(name, south, west, north, east, z=17, out_w=1024):
     os.makedirs(OUT_STATIC, exist_ok=True)
     p = os.path.join(OUT_STATIC, 'sat_%s.jpg' % name)
     crop.save(p, 'JPEG', quality=82)
-    meta = dict(bbox=dict(south=south, west=west, north=north, east=east), w=out_w, h=out_h,
-                source='Esri World Imagery', file='sat_%s.jpg' % name)
-    with open(os.path.join(OUT_GIS, 'open_sat_%s_meta.json' % name), 'w', encoding='utf-8') as f:
-        json.dump(meta, f, ensure_ascii=False)
+    # 世界坐标（ENU，与 chunk 0_0 同一原点）：供 three.js 直接贴到地面
+    min_x = (west - ORIGIN_LON) * M_LON
+    max_x = (east - ORIGIN_LON) * M_LON
+    min_z = (ORIGIN_LAT - north) * M_LAT
+    max_z = (ORIGIN_LAT - south) * M_LAT
+    meta = dict(
+        name=name, zoom=z, w=out_w, h=out_h,
+        bbox=dict(south=south, west=west, north=north, east=east),
+        boundsENU=dict(
+            minX=round(min_x, 2), maxX=round(max_x, 2), minZ=round(min_z, 2), maxZ=round(max_z, 2),
+            widthM=round(max_x - min_x, 2), depthM=round(max_z - min_z, 2),
+            centerX=round((min_x + max_x) / 2, 2), centerZ=round((min_z + max_z) / 2, 2),
+        ),
+        source='Esri World Imagery', file='sat_%s.jpg' % name,
+    )
+    for folder in (OUT_GIS, OUT_STATIC):
+        with open(os.path.join(folder, 'sat_%s_meta.json' % name), 'w', encoding='utf-8') as f:
+            json.dump(meta, f, ensure_ascii=False, indent=1)
     print('[SAT] %s: %dx%d -> %s (%.1f KB)' % (name, out_w, out_h, p, os.path.getsize(p) / 1024.0))
 
 

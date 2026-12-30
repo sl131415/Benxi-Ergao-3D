@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { asset } from '../assetPath';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { groundAlignModel } from './vehicleGrounding';
 
 export interface ManifestEntry {
   id?: string;
@@ -53,6 +54,9 @@ export class GlbManifestLoader {
           });
           const key = e.id || e.name || url;
           if (e.mount?.startsWith('player_')) {
+            // v0.15：玩家载具统一按实测包围盒 min.y 校准到「轮胎底面 = 局部 y0」。
+            // 随车 glb 的 manifest 条目不写 position，原点即地面参考；静态摆件（已有 position）不在此列。
+            groundAlignModel(root);
             this.playerMounts.set(key, root);
           } else {
             this.scene.add(root);

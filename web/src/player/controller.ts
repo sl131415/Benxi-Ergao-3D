@@ -9,6 +9,7 @@ import { buildBikeModel } from './bikeModels';
 import type { BikeRig, BikeType } from './bikeModels';
 import { detectFootSurface, FootstepAudio } from './footstepAudio';
 import { VehicleAudio } from './vehicleAudio';
+import { groundAlignModel } from '../world/vehicleGrounding';
 
 export type ViewMode = 'tpp' | 'fpp' | 'orbit';
 
@@ -60,6 +61,10 @@ export class PlayerController {
   /** 加速 buff（吃烤豆皮等）：剩余秒数与速度倍率 */
   private boostTime = 0;
   private boostMult = 1;
+  /** 触屏虚拟摇杆输入：x 向右为正，y 向前为正，范围 [-1, 1]（见 ui/touchControls.ts） */
+  private virtualMove = { x: 0, y: 0 };
+  /** 触屏拖拽环视期间为 true（骑行时暂停自动回正镜头，和鼠标 dragging 同效但互不干扰） */
+  private touchLookActive = false;
   /** 骑行累计时间（悬挂起伏 / 转向灯闪烁相位） */
   private rideElapsed = 0;
   private scene: THREE.Scene;
@@ -196,6 +201,39 @@ export class PlayerController {
     );
   }
 
+  // ==================== 触屏 / 虚拟摇杆接口（ui/touchControls.ts 调用） ====================
+
+  /** 设置虚拟摇杆向量：x=右(+)/左(-)，y=前(+)/后(-)，各 [-1,1] */
+  public setVirtualMove(x: number, y: number): void {
+    this.virtualMove.x = Math.max(-1, Math.min(1, x));
+    this.virtualMove.y = Math.max(-1, Math.min(1, y));
+  }
+
+  public getVirtualMove(): { x: number; y: number } {
+    return { x: this.virtualMove.x, y: this.virtualMove.y };
+  }
+
+  /** 触屏首次手势解锁脚步声 / 引擎音所需的 AudioContext */
+  public unlockAudio(): void {
+    this.footstep.unlock();
+  }
+
+  /** 触屏拖拽视角：像素增量 → 与鼠标 pointermove 相同的 yaw / pitch 规则 */
+  public addLookDelta(dx: number, dy: number): void {
+    this.yaw -= dx * 0.0052;
+    this.pitch = Math.max(this.isAerial ? -1.35 : -0.28, Math.min(1.38, this.pitch + dy * 0.0046));
+  }
+
+  /** 触屏环视按住 / 松开（只影响骑行镜头是否自动回正） */
+  public setTouchLookActive(active: boolean): void {
+    this.touchLookActive = active;
+  }
+
+  /** 双指缩放 / 滚轮等价：factor>0 拉近，factor<0 拉远 */
+  public zoomCamera(delta: number): void {
+    this.camDist = Math.max(1.8, Math.min(180, this.camDist + delta));
+  }
+
   public sitAtSeat(worldPos: THREE.Vector3, lookTarget: THREE.Vector3) {
     this.savedPosBeforeSit.copy(this.position);
     this.isSitting = true;
@@ -280,8 +318,15 @@ export class PlayerController {
     const rig = buildBikeModel(type);
     const over = this.bikeOverride?.(type);
     if (over) {
+      // v0.15：clone 一份再挂到 rig.group，避免多个 rig 共用同一个 glb 根节点互相搬运；
+      // 再用 Box3 实测最低点，把轮胎底面精确校到 rig.group 局部 y=0（父级随后放到路面高度）。
+      const model = over.clone(true);
+      model.position.x = 0;
+      model.position.z = 0;
+      model.position.y = 0;
+      groundAlignModel(model);
       rig.group.clear();
-      rig.group.add(over);
+      rig.group.add(model);
       if (rig.kind === 'car') {
         // 精模替换后旧轮节点已脱离场景，重新按节点名/材质名收集
         rig.wheelNodes = {};
@@ -332,9 +377,11 @@ export class PlayerController {
       const b = this.bike;
       const oldSpeed = b.speed;
       const oldHeading = b.heading;
+      const oldPos = b.group.position.clone();
       this.scene.remove(b.group);
       const rig = this.createBikeRig(nextType);
       const nb: BikeState = { rig, group: rig.group, heading: oldHeading, speed: oldSpeed, lean: 0, steerInput: 0, wheelSpin: b.wheelSpin };
+      nb.group.position.copy(oldPos);
       this.bike = nb;
       this.scene.add(nb.group);
       this.onBikeChange?.(true, nextType);
@@ -353,9 +400,24 @@ export class PlayerController {
       this.scene.add(rig.group);
     }
     const side = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(nextType === 'car' ? 2.8 : 1.6);
-    this.bike.group.position.set(this.position.x + side.x, 0, this.position.z + side.z);
+    const parkedX = this.position.x + side.x;
+    const parkedZ = this.position.z + side.z;
+    // v0.15 修埋胎：未上车时展示的载具也要踩在真实地表上（校园操场面 +0.16 / 街道面 +0.13 / 道路面 = getHeight+0.06）
+    this.bike.group.position.set(parkedX, this.rideSurfaceY(parkedX, parkedZ), parkedZ);
     this.bike.group.rotation.y = this.yaw + Math.PI;
     this.onBikeChange?.(false, nextType);
+  }
+
+  /**
+   * 载具可行驶表面的世界 y（轮胎底面应落在这里）：
+   *  · 校园/街区：可见橡胶跑道、球场、沥青街面铺在 base terrain 之上（0.13~0.16），
+   *    沿用步行同一条下限 Math.max(0.16, h + 路面面层 0.06)；
+   *  · 低于 -0.5 的区域（峪溪桥面、河谷）：道路面层 = getHeight + 0.06。
+   * 之前非骑行召唤把 y 写死 0 → 在操场 0.16 面层上正好埋掉约半个轮胎。
+   */
+  private rideSurfaceY(x: number, z: number): number {
+    const h = this.getHeight(x, z);
+    return h >= -0.5 ? Math.max(0.16, h + 0.06) : h + 0.06;
   }
 
   /** [F] 丝滑上下车 */
@@ -502,13 +564,21 @@ export class PlayerController {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) { mx -= forward.x; mz -= forward.z; }
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) { mx += right.x; mz += right.z; }
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) { mx -= right.x; mz -= right.z; }
+    // 触屏虚拟摇杆：方向叠加，幅度作为模拟量（轻推慢走，推满全速）
+    const vm = this.virtualMove;
+    if (Math.abs(vm.x) > 0.001 || Math.abs(vm.y) > 0.001) {
+      mx += forward.x * vm.y + right.x * vm.x;
+      mz += forward.z * vm.y + right.z * vm.x;
+    }
 
-    const moving = Math.hypot(mx, mz) > 0.01;
+    const moveLen = Math.hypot(mx, mz);
+    const analog = Math.min(1, moveLen);
+    const moving = moveLen > 0.01;
     const sprintHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
     if (this.isAerial) {
       this.kmh = 0;
-      const speed = (sprintHeld ? 160 : 58) * dt;
+      const speed = (sprintHeld ? 160 : 58) * dt * analog;
       if (moving) {
         const len = Math.hypot(mx, mz);
         this.position.x += (mx / len) * speed;
@@ -522,7 +592,7 @@ export class PlayerController {
       // 无限体力：按住 Shift 就是 3 倍速跑，想加速就加速，没有耐力条
       const sprint = sprintHeld;
       const boost = this.boostTime > 0 ? this.boostMult : 1;
-      const speed = (this.isGliding ? 16.0 : sprint ? 22.8 : 7.6) * boost * dt;
+      const speed = (this.isGliding ? 16.0 : sprint ? 22.8 : 7.6) * boost * dt * analog;
       if (moving) {
         const len = Math.hypot(mx, mz);
         const dx = (mx / len) * speed;
@@ -641,11 +711,13 @@ export class PlayerController {
     this.rideElapsed += dt;
     const boost = this.boostTime > 0 ? this.boostMult : 1;
     const maxMps = (rig.maxSpeedKmh / 3.6) * boost;
-    const throttle = this.keys.has('KeyW') || this.keys.has('ArrowUp');
-    const brake = this.keys.has('KeyS') || this.keys.has('ArrowDown');
-    const steer =
+    const vm = this.virtualMove;
+    const throttle = this.keys.has('KeyW') || this.keys.has('ArrowUp') || vm.y > 0.25;
+    const brake = this.keys.has('KeyS') || this.keys.has('ArrowDown') || vm.y < -0.25;
+    const keySteer =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
       (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+    const steer = Math.max(-1, Math.min(1, keySteer + (Math.abs(vm.x) > 0.12 ? vm.x : 0)));
 
     // 油门/刹车 + 惯性（car 倒车最低 -5 m/s）
     if (throttle) {
@@ -679,7 +751,7 @@ export class PlayerController {
     const step = b.speed * dt;
     const nx = b.group.position.x + fx * step;
     const nz = b.group.position.z + fz * step;
-    const gy = Math.max(0.05, this.getHeight(b.group.position.x, b.group.position.z));
+    const gy = this.rideSurfaceY(b.group.position.x, b.group.position.z);
     const rightX = Math.cos(b.heading);
     const rightZ = -Math.sin(b.heading);
     let blocked = false;
@@ -719,7 +791,8 @@ export class PlayerController {
       b.lean += (targetLean - b.lean) * Math.min(1, dt * 9);
       b.group.rotation.y = b.heading;
       b.group.rotation.z = b.lean;
-      b.group.position.y = gy + 0.012 * Math.sin(this.rideElapsed * 9.5) * speedRatio;
+      // 悬挂只向上起伏（0..0.012），避免向下穿过路面使轮胎底面低于地面
+      b.group.position.y = gy + 0.012 * (0.5 + 0.5 * Math.sin(this.rideElapsed * 9.5)) * speedRatio;
       const wn = rig.wheelNodes;
       b.wheelSpin += (b.speed * dt) / 0.27;
       const maxSteer = rig.maxSteer ?? 0.45;
@@ -760,7 +833,7 @@ export class PlayerController {
     this.kmh = Math.round(Math.abs(b.speed) * 3.6);
 
     // 骑行镜头：默认平滑跟随车尾，拖拽鼠标自由环视
-    if (!this.dragging) {
+    if (!this.dragging && !this.touchLookActive) {
       const targetYaw = b.heading + Math.PI;
       let diff = targetYaw - this.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;

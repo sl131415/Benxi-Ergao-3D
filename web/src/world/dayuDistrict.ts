@@ -99,32 +99,12 @@ const ROADS: RoadDef[] = [
   { id: 'link', name: '一中街西连接段', a: { x: 1290, z: 1336 }, b: { x: 1290, z: 1388 }, asphalt: 9, walk: 2, idx: 3 },
 ];
 
-interface DistrictBuilding {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number;
-}
-
-/** 周边居民 / 商业低层盒楼（h 12~24m），全部位于校园 bbox 之外、道路与人行道之外 */
-const DISTRICT_BUILDINGS: DistrictBuilding[] = [
-  // 滨河南路北侧
-  { x: 1330, z: 1290, w: 36, d: 20, h: 18 },
-  { x: 1390, z: 1292, w: 44, d: 22, h: 24 },
-  { x: 1460, z: 1288, w: 38, d: 20, h: 15 },
-  { x: 1530, z: 1290, w: 42, d: 22, h: 21 },
-  { x: 1620, z: 1290, w: 48, d: 22, h: 18 },
-  // 滨河南路与一中街之间
-  { x: 1330, z: 1362, w: 34, d: 16, h: 12 },
-  { x: 1408, z: 1362, w: 40, d: 16, h: 15 },
-  { x: 1490, z: 1362, w: 36, d: 16, h: 12 },
-  // 育龙路东侧（校园以东）
-  { x: 1630, z: 1420, w: 44, d: 24, h: 18 },
-  { x: 1630, z: 1490, w: 40, d: 22, h: 24 },
-  { x: 1600, z: 1600, w: 36, d: 20, h: 15 },
-  { x: 1600, z: 1690, w: 38, d: 20, h: 18 },
-];
+/**
+ * v0.15：原先这里手写的 12 栋「周边居民楼示意盒子」已删除。
+ * 大峪片区周边的真实建筑由 Overture 真实轮廓统一渲染（main.ts 的 buildOvertureCity；
+ * 数据已向东扩展到 123.833E，覆盖大峪东侧 348 栋），本文件只负责给其中的实景楼补碰撞体。
+ */
+export type RealBuildingTuple = [heightM: number, classChar: string, flatXZ: number[]];
 
 /** 行道树 [x, z, scale]（28 棵） */
 const TREES: Array<[number, number, number]> = [
@@ -629,7 +609,8 @@ export function buildDayuDistrict(
   physics: WalkPhysics | null,
   frame: CampusFrame,
   nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>,
-  getHeight: (x: number, z: number) => number
+  getHeight: (x: number, z: number) => number,
+  realBuildings?: RealBuildingTuple[]
 ): DayuDistrictResult {
   void getHeight; // 高度由 dayuGroundHeight 给出；主工程师用 createDayuHeightSampler 包装既有采样器即可对齐
   const group = new THREE.Group();
@@ -667,8 +648,6 @@ export function buildDayuDistrict(
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  const facadeMat = new THREE.MeshStandardMaterial({ map: createResidentialTileTexture(), roughness: 0.86, metalness: 0.02 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.9, metalness: 0.04 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6f4e37', roughness: 0.95 });
   const crownMat = new THREE.MeshStandardMaterial({ color: '#4c8e50', roughness: 0.88 });
   const postMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
@@ -719,39 +698,9 @@ export function buildDayuDistrict(
     group.add(lot);
   }
 
-  // ---- 4. 周边居民楼（12 栋，1 mesh/栋，共享 2 材质）----
-  const bay = 3.6;
-  const floorH = 3.2;
-  for (let bi = 0; bi < DISTRICT_BUILDINGS.length; bi++) {
-    const b = DISTRICT_BUILDINGS[bi];
-    const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
-    const uv = geo.attributes.uv as THREE.BufferAttribute;
-    const repU = Math.max(1, Math.round(b.w / bay));
-    const repD = Math.max(1, Math.round(b.d / bay));
-    const repH = Math.max(1, Math.round(b.h / floorH));
-    for (let f = 0; f < 6; f++) {
-      for (let k = 0; k < 4; k++) {
-        const i = f * 4 + k;
-        let u = uv.getX(i);
-        let v = uv.getY(i);
-        if (f === 0 || f === 1) {
-          u *= repD;
-          v *= repH;
-        } else if (f === 4 || f === 5) {
-          u *= repU;
-          v *= repH;
-        }
-        uv.setXY(i, u, v);
-      }
-    }
-    uv.needsUpdate = true;
-    const mesh = new THREE.Mesh(geo, [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat]);
-    mesh.position.set(b.x, dayuGroundHeight(b.x, b.z) + b.h / 2, b.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `dayu_residential_${bi}`;
-    group.add(mesh);
-  }
+  // ---- 4. 周边居民楼：不再画示意盒子 ----
+  // v0.15：原先 12 栋手写盒楼已删除。大峪周边的真实建筑轮廓（Overture，与 OSM 同名楼宇一致）
+  // 由 main.ts 的 buildOvertureCity 一次性渲染；下面「碰撞体落库」只为补片内的实景楼补 AABB 碰撞。
 
   // ---- 5. 围墙外绿化带（校园东墙外 + 南墙外，1 mesh）----
   {
@@ -903,6 +852,7 @@ export function buildDayuDistrict(
 
   // ---- 10. 碰撞体落库 ----
   let colliderCount = 0;
+  let realBuildingCount = 0;
   if (physics) {
     for (const c of collected) {
       const wp = localToWorld(c.cx, c.cz, DAYU_FRAME);
@@ -918,18 +868,31 @@ export function buildDayuDistrict(
         c.label ?? '大峪一中'
       );
     }
-    for (const b of DISTRICT_BUILDINGS) {
-      colliderCount += addWorldBoxColliders(
-        physics,
-        frame,
-        b.x,
-        b.z,
-        b.w,
-        b.d,
-        DAYU_GROUND_Y,
-        DAYU_GROUND_Y + b.h,
-        '大峪居民楼'
-      );
+    // v0.15：为补片内（台地 + 融合坡面）的真实建筑轮廓补碰撞（AABB 近似，同样切片进二高 frame）。
+    // realBuildings = main.ts 过滤后的 Overture 实景建筑 [h, cls, flatXZ...]；只处理质心落在补片内的。
+    for (const rb of realBuildings ?? []) {
+      const h = rb[0];
+      const flat = rb[2];
+      if (!Array.isArray(flat) || flat.length < 6 || !(h > 0)) continue;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let i = 0; i + 1 < flat.length; i += 2) {
+        minX = Math.min(minX, flat[i]);
+        maxX = Math.max(maxX, flat[i]);
+        minZ = Math.min(minZ, flat[i + 1]);
+        maxZ = Math.max(maxZ, flat[i + 1]);
+      }
+      const cx = (minX + maxX) / 2;
+      const cz = (minZ + maxZ) / 2;
+      if (cx < DAYU_PATCH.minX || cx > DAYU_PATCH.maxX || cz < DAYU_PATCH.minZ || cz > DAYU_PATCH.maxZ) continue;
+      const w = maxX - minX;
+      const d = maxZ - minZ;
+      if (w < 1.5 || d < 1.5 || w > 140 || d > 140) continue;
+      const gy = dayuGroundHeight(cx, cz);
+      colliderCount += addWorldBoxColliders(physics, frame, cx, cz, w, d, gy, gy + h, '大峪实景楼');
+      realBuildingCount++;
     }
   }
 
@@ -947,7 +910,7 @@ export function buildDayuDistrict(
     stats: {
       meshes,
       colliders: colliderCount,
-      buildings: campus.stats.buildings + DISTRICT_BUILDINGS.length,
+      buildings: campus.stats.buildings + realBuildingCount,
     },
   };
 }

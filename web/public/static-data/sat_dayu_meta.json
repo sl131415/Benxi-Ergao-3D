@@ -1,0 +1,24 @@
+{
+ "name": "dayu",
+ "zoom": 17,
+ "w": 1024,
+ "h": 794,
+ "bbox": {
+  "south": 41.296,
+  "west": 123.809,
+  "north": 41.3065,
+  "east": 123.827
+ },
+ "boundsENU": {
+  "minX": 781.96,
+  "maxX": 2286.99,
+  "minZ": 849.5,
+  "maxZ": 2016.39,
+  "widthM": 1505.03,
+  "depthM": 1166.89,
+  "centerX": 1534.47,
+  "centerZ": 1432.95
+ },
+ "source": "Esri World Imagery",
+ "file": "sat_dayu.jpg"
+}

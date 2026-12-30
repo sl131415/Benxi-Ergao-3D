@@ -151,7 +151,7 @@ export class CampusHUD {
       <div id="hud-top-right" class="hud-panel">
         <div class="hud-row">
           <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">14:30 晴朗蓝天</span>
-          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.14.0</span>
+          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.15.0</span>
           <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="14.5" />
         </div>
         <div class="hud-row time-chips">
@@ -355,6 +355,13 @@ export class CampusHUD {
       this.promptEl.style.display = 'none';
       this.onPromptClick = undefined;
       return;
+    }
+    // 触屏模式下把键位提示换成触屏按钮名（文案与交互回调不变，只替换给玩家看的字）
+    if (document.body.classList.contains('touch-mode')) {
+      text = text
+        .replace(/按 E 或 WASD 起身/g, '推动摇杆起身')
+        .replace(/按 E/g, '点「互动」')
+        .replace(/按 T/g, '点任务卡');
     }
     this.promptEl.textContent = text;
     this.promptEl.style.display = 'block';

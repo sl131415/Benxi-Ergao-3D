@@ -81,7 +81,11 @@ export function buildStylizedGrass(
       z = Math.sin(ang) * r;
     }
 
-    const y = Math.max(0.08, getHeight(x, z));
+    // v0.15 治水：河床/水面以下（地面采样 ≤ -11.3m）不长草——旧逻辑 max(0.08,h) 会把草尖强行抬到水面上，
+    // 是河面里仍能看见「绿色小尖刺」的来源；河床压低后这里直接跳过（世界范围 2600 株少几十株，仍 1 DrawCall）。
+    const groundY = getHeight(x, z);
+    if (groundY <= -11.3) continue;
+    const y = Math.max(0.08, groundY);
     dummy.position.set(x, y, z);
     const sc = 0.75 + seed(i + 71) * 0.95;
     dummy.scale.set(sc, sc * (0.85 + seed(i + 99) * 0.6), sc);

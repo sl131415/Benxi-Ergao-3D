@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { localToWorld } from '../types';
 import type { CampusFrame } from '../types';
+import { createGranitePlazaTexture, createPermeablePaverTexture } from './pavingTextures';
 
 export interface RiversideResult {
   group: THREE.Group;
@@ -149,11 +150,14 @@ function stripGeometry(stations: Station[], profile: Array<[number, number]>): T
   const K = profile.length;
   const pos: number[] = [];
   const idx: number[] = [];
+  const uv: number[] = [];
   for (let i = 0; i < stations.length; i++) {
     const st = stations[i];
     for (let k = 0; k < K; k++) {
       const [lat, vert] = profile[k];
       pos.push(st.x + st.nx * lat, st.y + vert, st.z + st.nz * lat);
+      // 铺装贴图用：沿程 s / 横向偏移均以 2.4m 为一格（道路/其它无 map 材质会忽略这组 uv）
+      uv.push(st.s / 2.4, lat / 2.4);
     }
   }
   for (let i = 0; i < stations.length - 1; i++) {
@@ -167,6 +171,7 @@ function stripGeometry(stations: Station[], profile: Array<[number, number]>): T
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -187,7 +192,11 @@ function groundPatchGeometry(
   g.rotateX(-Math.PI / 2);
   g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const p = g.attributes.position as THREE.BufferAttribute;
+  const uvAttr = g.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) p.setY(i, terrainMeshY(getHeight, p.getX(i), p.getZ(i)) + yOff);
+  // 世界坐标铺贴：每个 2.4m 重复一块透水砖/花岗岩拼花，不再把一张图拉满整块大平板
+  for (let i = 0; i < uvAttr.count; i++) uvAttr.setXY(i, p.getX(i) / 2.4, p.getZ(i) / 2.4);
+  uvAttr.needsUpdate = true;
   g.computeVertexNormals();
   return g;
 }
@@ -396,7 +405,9 @@ export function buildTaizichengRiverside(
   scene: THREE.Object3D,
   getHeight: (x: number, z: number) => number,
   frame: CampusFrame,
-  nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>
+  nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>,
+  /** v0.15：额外的水系走廊判定（世界 x,z）——滨河构建沿用旧地形采样时用它剔除落在河道里的树 */
+  isInWaterCorridor?: (x: number, z: number) => boolean
 ): RiversideResult {
   const g = new THREE.Group();
   g.name = 'taizicheng_riverside_v1';
@@ -422,6 +433,9 @@ export function buildTaizichengRiverside(
   const greenMat = track(new THREE.MeshStandardMaterial({ color: '#5e9160', roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   const redLeafMat = track(new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.75 }));
   const stoneMat = track(new THREE.MeshStandardMaterial({ color: '#cfc9bd', roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  // v0.15 铺装升级：暖灰透水方砖（人行道/步道/前庭）+ 深浅灰花岗岩拼花（枫叶广场大底板）
+  const paverMat = track(new THREE.MeshStandardMaterial({ map: createPermeablePaverTexture(), color: '#ffffff', roughness: 0.88, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const graniteMat = track(new THREE.MeshStandardMaterial({ map: createGranitePlazaTexture(), color: '#ffffff', roughness: 0.42, metalness: 0.06, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   const facadeTex = createFacadeTextures();
   const facadeMat = track(
     new THREE.MeshStandardMaterial({
@@ -544,7 +558,7 @@ export function buildTaizichengRiverside(
     (x, z, nx, nz) => Math.max(groundAt(x, z), groundAt(x + nx * 2.2, z + nz * 2.2), groundAt(x - nx * 2.2, z - nz * 2.2)),
     PAVE_Y
   );
-  const rwMesh = new THREE.Mesh(stripGeometry(rwSt, [[-RW_HALF, 0], [RW_HALF, 0]]), stoneMat);
+  const rwMesh = new THREE.Mesh(stripGeometry(rwSt, [[-RW_HALF, 0], [RW_HALF, 0]]), paverMat);
   rwMesh.receiveShadow = true;
   g.add(rwMesh);
 
@@ -620,7 +634,7 @@ export function buildTaizichengRiverside(
   g.add(ironLegs);
 
   // 行道树 10 棵（8 绿 + 2 红枫），沿步道北侧 z ≈ 471
-  const treeSpots: Array<[number, number, number, boolean]> = [
+  const treeSpotsAll: Array<[number, number, number, boolean]> = [
     [-630, 471.2, 1.05, false],
     [-590, 470.8, 0.92, false],
     [-505, 471.3, 1.0, true],
@@ -632,6 +646,9 @@ export function buildTaizichengRiverside(
     [-195, 471.1, 1.0, false],
     [-135, 471.0, 0.94, false],
   ];
+  // v0.15 治水：树穴实际地表 ≤ -11.3m（水面 -11.85 之上留 0.55m 余量）或已落入河床压低带的树全部跳过，
+  // 不再出现「水里冒树尖」。新河床在 104m 带内被压到 ≤ -13.65m，所以失配的滨河行道树会被这一条自然淘汰。
+  const treeSpots = treeSpotsAll.filter(([tx, tz]) => groundAt(tx, tz) > -11.3 && !(isInWaterCorridor && isInWaterCorridor(tx, tz)));
   const greenSpots = treeSpots.filter((t) => !t[3]);
   const redSpots = treeSpots.filter((t) => t[3]);
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.2, 3.4, 7), woodMat, treeSpots.length);
@@ -779,12 +796,12 @@ export function buildTaizichengRiverside(
 
   // ================= 5. 地面衔接（铺装 / 草坪贴地网格） =================
   const patchDefs: Array<[number, number, number, number, number, number, number, THREE.Material]> = [
-    [-470, 315, -390, 474, 16, 32, PAVE_Y, stoneMat], // 枫叶广场铺装衔接（含广场 glb 四周）
+    [-470, 315, -390, 474, 16, 32, PAVE_Y, graniteMat], // 枫叶广场铺装衔接（深/浅灰花岗岩拼花，含广场 glb 四周）
     [-565, 330, -472, 470, 8, 12, LAWN_Y, greenMat], // 广场西侧草坪
     [-388, 335, -285, 472, 8, 12, LAWN_Y, greenMat], // 广场东侧草坪
-    [-164, 335.5, -156, 473, 2, 28, PAVE_Y + 0.01, stoneMat], // 酒店 → 翠溪路 → 滨河步道中轴步道
-    [-202, 299, -118, 329, 14, 5, PAVE_Y, stoneMat], // 酒店前庭铺装
-    [-332, 162, -250, 313.5, 14, 26, PAVE_Y, stoneMat], // 富虹广场周边铺装（北/东/南三面接翠溪路）
+    [-164, 335.5, -156, 473, 2, 28, PAVE_Y + 0.01, paverMat], // 酒店 → 翠溪路 → 滨河步道中轴步道（透水砖）
+    [-202, 299, -118, 329, 14, 5, PAVE_Y, paverMat], // 酒店前庭铺装（透水砖）
+    [-332, 162, -250, 313.5, 14, 26, PAVE_Y, paverMat], // 富虹广场周边铺装（透水砖）
   ];
   for (const [x0, z0, x1, z1, sx, sz, yOff, mat] of patchDefs) {
     const m = new THREE.Mesh(groundPatchGeometry(x0, z0, x1, z1, sx, sz, yOff, getHeight), mat);
@@ -798,6 +815,68 @@ export function buildTaizichengRiverside(
   plazaPlinth.receiveShadow = true;
   plazaPlinth.castShadow = true;
   g.add(plazaPlinth);
+
+  // ================= 5b. 枫叶广场绿篱花坛收边（v0.15）：把 80×159m 白水泥大板变成花岗岩拼花广场 + 修剪绿篱/花箱
+  {
+    const hedgeSpots: Array<{ x: number; z: number; ry: number }> = [];
+    // 西/东两侧整排（内缩 1.1m）；南/北短边中间各留 10m 主入口
+    for (const x of [-468.6, -391.4]) {
+      for (let z = 344; z <= 466; z += 2.55) hedgeSpots.push({ x, z, ry: 0 });
+    }
+    for (let x = -464; x <= -396.01; x += 2.55) {
+      if (Math.abs(x + 430) < 6.5) continue; // 南北中轴入口
+      hedgeSpots.push({ x, z: 320.3, ry: Math.PI / 2 });
+      hedgeSpots.push({ x, z: 470.2, ry: Math.PI / 2 });
+    }
+    const curbMat = track(new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 0.82, metalness: 0.03 }));
+    const hedgeMat = track(new THREE.MeshStandardMaterial({ color: '#2f6b45', roughness: 0.95 }));
+    const flowerMat = track(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 }));
+    const curb = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.28, 2.45), curbMat, hedgeSpots.length);
+    const hedge = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.56, 2.22), hedgeMat, hedgeSpots.length);
+    const flowerList: Array<{ x: number; y: number; z: number; c: string }> = [];
+    const hd = new THREE.Object3D();
+    hedgeSpots.forEach((s, i) => {
+      const gy = groundAt(s.x, s.z) + PAVE_Y;
+      hd.position.set(s.x, gy + 0.14, s.z);
+      hd.rotation.set(0, s.ry, 0);
+      hd.scale.setScalar(1);
+      hd.updateMatrix();
+      curb.setMatrixAt(i, hd.matrix);
+      hd.position.set(s.x, gy + 0.28 + 0.28, s.z);
+      hd.updateMatrix();
+      hedge.setMatrixAt(i, hd.matrix);
+      if (i % 3 === 0) {
+        const cols = ['#e6534d', '#f4c84a', '#f29bc0', '#fff4e8'];
+        for (const off of [-0.6, 0.55]) {
+          const dx = s.ry === 0 ? 0 : off;
+          const dz = s.ry === 0 ? off : 0;
+          flowerList.push({ x: s.x + dx, y: gy + 0.28 + 0.56 + 0.05, z: s.z + dz, c: cols[(i + (off > 0 ? 1 : 0)) % cols.length] });
+        }
+      }
+    });
+    curb.instanceMatrix.needsUpdate = true;
+    hedge.instanceMatrix.needsUpdate = true;
+    curb.receiveShadow = true;
+    hedge.castShadow = true;
+    hedge.receiveShadow = true;
+    curb.frustumCulled = false;
+    hedge.frustumCulled = false;
+    g.add(curb, hedge);
+    const flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 5), flowerMat, flowerList.length);
+    const ctmp = new THREE.Color();
+    flowerList.forEach((f, i) => {
+      hd.position.set(f.x, f.y, f.z);
+      hd.rotation.set(0, 0, 0);
+      hd.scale.setScalar(1);
+      hd.updateMatrix();
+      flowers.setMatrixAt(i, hd.matrix);
+      flowers.setColorAt(i, ctmp.set(f.c));
+    });
+    flowers.instanceMatrix.needsUpdate = true;
+    if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
+    flowers.frustumCulled = false;
+    g.add(flowers);
+  }
 
   // ================= 6. 路牌（蓝底白字，一张图集 1 个材质） =================
   const signDefs: Array<{ x: number; z: number; rotY: number; title: string; sub: string; bg: string }> = [

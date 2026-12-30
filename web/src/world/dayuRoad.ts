@@ -152,6 +152,7 @@ function sNearest(path: P2[], cum: number[], target: P2): number {
 class StripMesh {
   private pos: number[] = [];
   private idx: number[] = [];
+  private uv: number[] = [];
 
   add(
     samples: Sample[],
@@ -167,6 +168,8 @@ class StripMesh {
       const [oa, da] = railA(p);
       const [ob, db] = railB(p);
       this.pos.push(p.x + p.nx * oa, p.y + da, p.z + p.nz * oa, p.x + p.nx * ob, p.y + db, p.z + p.nz * ob);
+      // 横向按全路宽归一，纵向沿弧长每 4m 一格——供沥青颗粒贴图平铺
+      this.uv.push(oa / (ROAD_HALF_W * 2) + 0.5, p.s / 4, ob / (ROAD_HALF_W * 2) + 0.5, p.s / 4);
     }
     const n = i1 - i0 + 1;
     for (let k = 0; k < n - 1; k++) {
@@ -182,6 +185,7 @@ class StripMesh {
     if (this.pos.length === 0) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    if (this.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.idx);
     g.computeVertexNormals();
     return g;
@@ -242,6 +246,58 @@ function drawSignAtlas(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * 颗粒沥青贴图（v0.15）：256×256 无缝灰蓝黑沥青 + 细骨料亮点 + 低频明暗，
+ * Mipmap 三线性 + anisotropy=8。用它替代峪溪桥/连线道路的纯色塑料带。
+ */
+function createAsphaltGrainTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(S, S);
+  const data = img.data;
+  let seed = 0x51a7c0de;
+  const rnd = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const TAU = Math.PI * 2;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const a = (x / S) * TAU;
+      const b = (y / S) * TAU;
+      // 整数频率的正弦叠加 → 纹理左右/上下自动无缝；低频负责修补损耗与油渍深浅
+      const coarse = 4.2 * Math.sin(a * 3 + b * 2) + 2.8 * Math.cos(a * 5 - b * 4) + 2.2 * Math.sin(a * 9 + b * 7);
+      let lum = 80 + coarse + (rnd() - 0.5) * 26;
+      const stone = rnd();
+      if (stone < 0.035) {
+        const hi = 18 + rnd() * 30; // 浅色碎石骨料
+        lum += hi;
+      } else if (stone > 0.966) {
+        lum -= 14 + rnd() * 12; // 深色小孔/油点
+      }
+      const o = (y * S + x) * 4;
+      data[o] = Math.max(0, Math.min(255, lum * 0.86));
+      data[o + 1] = Math.max(0, Math.min(255, lum * 0.94));
+      data[o + 2] = Math.max(0, Math.min(255, lum * 1.05));
+      data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -394,8 +450,12 @@ export function buildDayuRoad(
   const idxS4 = idxAt(S4);
 
   // ── 4. 材质（共 10 种） ────────────────────────────────────────────────────
+  const asphaltTex = createAsphaltGrainTexture();
   const matAsphalt = new THREE.MeshStandardMaterial({
-    color: '#586270',
+    map: asphaltTex,
+    color: '#ffffff',
+    bumpMap: asphaltTex,
+    bumpScale: 0.035,
     roughness: 0.9,
     metalness: 0.02,
     side: THREE.DoubleSide,
@@ -472,6 +532,21 @@ export function buildDayuRoad(
   gEdge.add(samples, n0, n1, rail(3.87, SURFACE_LIFT + 0.02), rail(3.72, SURFACE_LIFT + 0.02));
   gEdge.add(samples, n0, n1, rail(-3.72, SURFACE_LIFT + 0.02), rail(-3.87, SURFACE_LIFT + 0.02));
   addMesh(gEdge.build(), matWhite);
+
+  // 5.3b 车道白色虚线（双侧各一道，4.5m 实线 + 4.5m 间隔；桥面同样连续铺设；y=路面 +0.021 防 z-fight）
+  {
+    const gDash = new StripMesh();
+    const dashY = SURFACE_LIFT + 0.022;
+    for (const off of [2.05, -2.05]) {
+      for (let s = 9; s + 4.5 < total - 6; s += 9) {
+        const i0 = idxAt(s);
+        const i1 = idxAt(s + 4.5);
+        if (i1 <= i0) continue;
+        gDash.add(samples, i0, i1, rail(off + 0.075, dashY), rail(off - 0.075, dashY));
+      }
+    }
+    addMesh(gDash.build(), matWhite);
+  }
 
   // 5.4 路缘石：顶面（0.30 宽，+0.21）+ 外立面（+0.21 → -0.20）
   const curbTop = SURFACE_LIFT + CURB_H;
@@ -626,13 +701,19 @@ export function buildDayuRoad(
     const p = posAt(s);
     if (p.s > S3 - 12 && p.s < S4 + 30) continue; // 桥段/东引道
     if (p.s < CLIMB_END_S - 2 && p.y - p.t > 1.2) continue; // 高架引道
-    if (p.t < -12) continue; // 河道低洼
     const side = k % 2 === 0 ? -1 : 1;
     const off = 8.0;
+    const tx = p.x + p.nx * off * side;
+    const tz = p.z + p.nz * off * side;
+    // v0.15 治水：河道/河床里的树一律不种——中心或树穴处地表 ≤ -11.3m（水面 -11.85，外扩余量）都跳过；
+    // 河床压低后的走廊内高度 ≤ -13.65m 也会在这里被拦下，杜绝「水里冒树尖」。
+    if (p.t <= -11.3) continue;
+    const treeGround = getHeight(tx, tz);
+    if (treeGround <= -11.3) continue;
     treeSpots.push({
-      x: p.x + p.nx * off * side,
-      y: p.g - 0.05,
-      z: p.z + p.nz * off * side,
+      x: tx,
+      y: treeGround - 0.05,
+      z: tz,
       r: rand(),
     });
   }
@@ -723,7 +804,8 @@ export function buildDayuRoad(
     for (const pl of lampLights) pl.intensity = isNight ? 1.3 : 0;
     matAsphalt.roughness = isRainy ? 0.32 : 0.9;
     matAsphalt.metalness = isRainy ? 0.18 : 0.02;
-    matAsphalt.color.set(isRainy ? '#3f4753' : isNight ? '#4a525e' : '#586270');
+    // 带 map 后 color 是乘色：白天必须 0xffffff 才不把颗粒贴图压黑；夜景/雨夜用冷灰蓝乘暗
+    matAsphalt.color.set(isRainy ? '#7f93a8' : isNight ? '#7a8494' : '#ffffff');
   });
 
   scene.add(group);

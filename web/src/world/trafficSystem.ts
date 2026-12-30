@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { animateAnimeCharacter, buildAnimeCharacter } from '../player/animeCharacter';
 import type { AnimeCharRig } from '../player/animeCharacter';
+import { groundAlignModel } from './vehicleGrounding';
 
 /**
  * 本溪「活城市」交通系统：
@@ -89,6 +90,9 @@ export class TrafficSystem {
   private getHeight?: (x: number, z: number) => number;
   /** glb 精模车流（加载成功后替换旧盒子；失败为 null，旧逻辑照常工作） */
   private gltfCars: GltfCarMesh[] | null = null;
+  /** 可显隐的全部车流/红绿灯对象（v0.15：用于 hero 机位临时清场，不影响其它机位） */
+  private renderables: THREE.Object3D[] = [];
+  private visible = true;
 
   constructor(scene: THREE.Object3D, lights: SmartLightSpec[], loops: TrafficLoop[], getHeight?: (x: number, z: number) => number) {
     this.scene = scene;
@@ -158,6 +162,7 @@ export class TrafficSystem {
       });
       this.bulbMats.push(mats);
       this.lightGroups.push(grp);
+      this.renderables.push(grp);
       this.lastState.push(-1);
       scene.add(grp);
     });
@@ -211,6 +216,9 @@ export class TrafficSystem {
         loader.loadAsync(asset('models/generated/traffic_sedan.glb')),
         loader.loadAsync(asset('models/generated/traffic_van.glb')),
       ]);
+      // v0.15：Box3 实测每个 glb 的 min.y 并把底部校到 y=0（extractTrafficParts 会 apply matrixWorld，自动带上这一步平移）
+      groundAlignModel(sedanGltf.scene);
+      groundAlignModel(vanGltf.scene);
       const sedan = this.extractTrafficParts(sedanGltf.scene);
       const van = this.extractTrafficParts(vanGltf.scene);
       if (!sedan || !van) return;
@@ -240,7 +248,9 @@ export class TrafficSystem {
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           this.scene.add(mesh);
+          mesh.visible = this.visible;
           created.push({ kind, slot, mesh });
+          this.renderables.push(mesh);
         }
       };
       addKind('sedan', sedan, nSedan);
@@ -271,7 +281,9 @@ export class TrafficSystem {
     let vi = 0;
     for (const v of cars) {
       const p = this.sampleLoop(v.loopIdx, v.s);
-      const gy = (this.getHeight ? Math.max(0, this.getHeight(p.x, p.z)) : 0) + 0.02;
+      // 轮胎底面（校准后 = 实例原点）落在路面：街区沥青面在本地 y=0.13，宏观道路 ribbon 在 getHeight+0.12。
+      // 旧值 +0.02 是 AI 精模「吃完地面」的根因之一（盒子车是 0.14，曾比精模高 0.12）。
+      const gy = (this.getHeight ? Math.max(0, this.getHeight(p.x, p.z)) : 0) + 0.13;
       this.dummy.position.set(p.x, gy, p.z);
       this.dummy.rotation.set(0, p.heading * v.dir, 0);
       this.dummy.scale.setScalar(1);
@@ -300,7 +312,15 @@ export class TrafficSystem {
     m.castShadow = true;
     m.receiveShadow = true;
     this.scene.add(m);
+    m.visible = this.visible;
+    this.renderables.push(m);
     return m;
+  }
+
+  /** 显隐全部车流/红绿灯（只影响画面；update 仍照常推进循环）。v0.15 hero 机位清场用。 */
+  public setVisible(visible: boolean): void {
+    this.visible = visible;
+    for (const o of this.renderables) o.visible = visible;
   }
 
   private polylineLen(points: Array<{ x: number; z: number }>): number {

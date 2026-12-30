@@ -4,6 +4,26 @@ import type { WalkPhysics } from '../player/walkPhysics';
 import { TrafficSystem } from './trafficSystem';
 import { PedestrianSystem } from './pedestrianSystem';
 import type { PedestrianSpec } from './pedestrianSystem';
+import { createPermeablePaverTexture } from './pavingTextures';
+
+/** 把 BoxGeometry 顶面的 UV 按真实米数展开（tile=2.4m 一格透水砖贴图），避免一张贴图被拉满整条人行道 */
+function tileBoxTopUV(geo: THREE.BoxGeometry, w: number, d: number, tile = 2.4): void {
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let face = 0; face < 6; face++) {
+    for (let i = 0; i < 4; i++) {
+      const k = face * 4 + i;
+      if (face === 2 || face === 3) uv.setXY(k, uv.getX(k) * (w / tile), uv.getY(k) * (d / tile));
+      else uv.setXY(k, uv.getX(k) * 0.4, uv.getY(k) * 0.03);
+    }
+  }
+  uv.needsUpdate = true;
+}
+/** PlaneGeometry 默认 0..1 UV → 按米铺砖 */
+function tilePlaneUV(geo: THREE.PlaneGeometry, w: number, d: number, tile = 2.4): void {
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / tile), uv.getY(i) * (d / tile));
+  uv.needsUpdate = true;
+}
 
 export interface GisDetailData {
   pois?: Array<{ id: number; name: string; kind: string; u: number; v: number }>;
@@ -606,10 +626,12 @@ export function buildStreetAndCommunity(
   g.name = 'street_commercial_community_v5';
 
   const asphaltMat = new THREE.MeshStandardMaterial({ color: '#586270', roughness: 0.90, metalness: 0.04 });
-  const sidewalkMat = toonMat('#cbd5e1');
+  // v0.15：暖灰透水方砖拼缝（Mipmap + anisotropy=8）替代大块单色灰白板
+  const paverTex = createPermeablePaverTexture();
+  const sidewalkMat = new THREE.MeshStandardMaterial({ map: paverTex, color: '#ffffff', roughness: 0.88, metalness: 0.02 });
   const stripeMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
   const yellowLineMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-  const plazaMat = toonMat('#d6cfc2');
+  const plazaMat = new THREE.MeshStandardMaterial({ map: paverTex, color: '#ffffff', roughness: 0.9, metalness: 0.02 });
   const wallCreamMat = toonMat('#efe6d8');
   const orangeRoofMat = toonMat('#c46246');
   const shopTileMat = toonMat('#e2e8f0');
@@ -637,15 +659,19 @@ export function buildStreetAndCommunity(
   // Sidewalks flanking both roads
   const swEastL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.16, 255), sidewalkMat);
   swEastL.position.set(130.5, 0.08, 82.5);
+  tileBoxTopUV(swEastL.geometry as THREE.BoxGeometry, 9.0, 255);
   g.add(swEastL);
   const swEastR = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.16, 255), sidewalkMat);
   swEastR.position.set(154.25, 0.08, 82.5);
+  tileBoxTopUV(swEastR.geometry as THREE.BoxGeometry, 6.5, 255);
   g.add(swEastR);
   const swSouthN = new THREE.Mesh(new THREE.BoxGeometry(240, 0.16, 5.2), sidewalkMat);
   swSouthN.position.set(32, 0.08, 143.4);
+  tileBoxTopUV(swSouthN.geometry as THREE.BoxGeometry, 240, 5.2);
   g.add(swSouthN);
   const swSouthS = new THREE.Mesh(new THREE.BoxGeometry(240, 0.16, 5.0), sidewalkMat);
   swSouthS.position.set(32, 0.08, 160.5);
+  tileBoxTopUV(swSouthS.geometry as THREE.BoxGeometry, 240, 5.0);
   g.add(swSouthS);
 
   // Center double yellow lines & dashed lane markers
@@ -1026,6 +1052,7 @@ export function buildStreetAndCommunity(
 
   // === 3. WALKABLE COMMUNITY PASSAGE (u: 157..182, v: 64..76) -> 「富虹·太子城」EAST COMMUNITY ===
   const passage = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), plazaMat);
+  tilePlaneUV(passage.geometry as THREE.PlaneGeometry, 26, 12);
   passage.rotation.x = -Math.PI / 2;
   passage.position.set(169.5, 0.14, 70.0);
   passage.receiveShadow = true;
@@ -1035,6 +1062,7 @@ export function buildStreetAndCommunity(
 
   // East Community Central Plaza & Green Walkways (u: 180..240, v: 60..92)
   const eastPlaza = new THREE.Mesh(new THREE.PlaneGeometry(46, 30), plazaMat);
+  tilePlaneUV(eastPlaza.geometry as THREE.PlaneGeometry, 46, 30);
   eastPlaza.rotation.x = -Math.PI / 2;
   eastPlaza.position.set(202.0, 0.13, 74.0);
   eastPlaza.receiveShadow = true;
@@ -1082,6 +1110,7 @@ export function buildStreetAndCommunity(
   // === 4. 「富虹·太子城二期」SOUTH COMMUNITY (straight out South Main Gate u=84, v=140.6!) ===
   g.add(buildArchwayGate(84.0, 162.5, 0, '富虹 · 太子城二期', '南社区入口 · 欢迎漫步', '#b45309'));
   const southPlaza = new THREE.Mesh(new THREE.PlaneGeometry(34, 28), plazaMat);
+  tilePlaneUV(southPlaza.geometry as THREE.PlaneGeometry, 34, 28);
   southPlaza.rotation.x = -Math.PI / 2;
   southPlaza.position.set(80.0, 0.13, 178.0);
   southPlaza.receiveShadow = true;
