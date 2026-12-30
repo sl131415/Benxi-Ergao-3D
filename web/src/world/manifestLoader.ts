@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asset } from '../assetPath';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export interface ManifestEntry {
@@ -28,7 +29,7 @@ export class GlbManifestLoader {
 
   public async load(): Promise<number> {
     try {
-      const res = await fetch('/models/generated/manifest.json', { cache: 'no-store' });
+      const res = await fetch(asset('models/generated/manifest.json'), { cache: 'no-store' });
       if (!res.ok) return 0; // 豆包尚未导出 .glb → 静默跳过，保留现有简模
       const data = await res.json();
       const entries: ManifestEntry[] = Array.isArray(data) ? data : data.models || data.entries || [];
@@ -37,7 +38,7 @@ export class GlbManifestLoader {
         const url = e.glb;
         if (!url) continue;
         try {
-          const gltf = await new GLTFLoader().loadAsync(url.startsWith('/') ? url : `/models/generated/${url}`);
+          const gltf = await new GLTFLoader().loadAsync(asset(url.startsWith('/') ? url : `models/generated/${url}`));
           const root = gltf.scene;
           if (e.position) root.position.set(e.position[0], e.position[1], e.position[2]);
           if (e.rotation) root.rotation.set(e.rotation[0], e.rotation[1], e.rotation[2]);

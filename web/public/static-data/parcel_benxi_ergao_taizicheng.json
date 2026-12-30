@@ -1,0 +1,265 @@
+{
+  "id": "benxi_ergao_taizicheng",
+  "version": "5.0.0-open-street-community",
+  "name": "本溪市第二高级中学（太子城校区）",
+  "district": "辽宁省本溪市 · 明山区 · 太子城片区",
+  "note": "V5.0 全无缝开放世界版：严格依据 9 张校内实景照片（IMG_6183–6200）、OSM Overpass 细粒度路网与 POI、Esri Z18 正射卫星图及 Copernicus DEM 构建。打通南主校门/东临街门双门出校 → 真实峪溪街/翠溪路街道与斑马线 → 红顶商业街（狮子托管 + 可推门进入的二高文具小卖部） → 富虹·太子城东/南社区漫游 → 地下 -2F 学生食堂 ↔ -1F 艺术中心视觉开洞无缝连通 → 1-5F 45 间全可进教室（含 2024 届高三13班与高三5班）。",
+  "frame": {
+    "originX": -93.73,
+    "originZ": -10.99,
+    "rotationY": 0.7235,
+    "widthU": 128.0,
+    "depthV": 140.6,
+    "comment": "对齐 OSM way/692268405：u 沿西北围墙向东北(0→125.8m)，v 沿西南围墙向东南(0→140.6m)"
+  },
+  "gate": {
+    "u": 84.0,
+    "v": 140.6,
+    "width": 16.0,
+    "depth": 3.6,
+    "signText": "本溪市第二高级中学",
+    "subText": "崇德尚美 · 开智养正"
+  },
+  "eastGate": {
+    "u": 125.8,
+    "v": 128.0,
+    "width": 12.0,
+    "signText": "本溪二高 · 东临街门",
+    "subText": "通往商业街 · 富虹太子城"
+  },
+  "sports": {
+    "track": {
+      "u": 38.0,
+      "v": 62.0,
+      "length": 60.0,
+      "width": 110.0,
+      "lanes": 6,
+      "courtCols": 2,
+      "courtRows": 3
+    },
+    "flagpole": {
+      "u": 69.5,
+      "v": 52.0
+    },
+    "bleachers": {
+      "u": 6.5,
+      "v": 62.0,
+      "length": 44.0,
+      "depth": 5.5
+    }
+  },
+  "eComplex": {
+    "wallBrickColor": "#63382e",
+    "wallTopWhiteColor": "#e7e4dc",
+    "beltWhiteColor": "#eceae4",
+    "roofColor": "#6b7078",
+    "towerGlassColor": "#152623",
+    "spine": {
+      "u": 118.0,
+      "v": 62.0,
+      "width": 16.0,
+      "depth": 112.0,
+      "floors": 5,
+      "floorHeight": 3.8
+    },
+    "wings": [
+      {
+        "id": "wing_north",
+        "name": "北翼教学楼",
+        "u": 95.0,
+        "v": 31.0,
+        "width": 34.0,
+        "depth": 14.0,
+        "floors": 5,
+        "floorHeight": 3.8,
+        "tower": { "u": 72.7, "v": 31.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.2, "slopeDir": -1 }
+      },
+      {
+        "id": "wing_mid",
+        "name": "中翼教学楼（1F · 2024届 高三13班 / 5班）",
+        "u": 95.0,
+        "v": 67.0,
+        "width": 34.0,
+        "depth": 14.0,
+        "floors": 5,
+        "floorHeight": 3.8,
+        "hasInterior": true,
+        "tower": { "u": 72.7, "v": 67.0, "width": 10.5, "depth": 10.0, "extraHeight": 4.6, "slopeDir": -1 }
+      },
+      {
+        "id": "wing_south",
+        "name": "南翼教学楼",
+        "u": 95.0,
+        "v": 104.0,
+        "width": 34.0,
+        "depth": 15.0,
+        "floors": 5,
+        "floorHeight": 3.8,
+        "tower": { "u": 72.7, "v": 104.0, "width": 10.5, "depth": 10.0, "extraHeight": 3.6, "slopeDir": -1 }
+      }
+    ],
+    "curvedWing": {
+      "name": "西北半圆形综合角楼",
+      "u": 96.0,
+      "v": 13.0,
+      "width": 36.0,
+      "depth": 16.5,
+      "rotundaU": 79.0,
+      "rotundaV": 13.0,
+      "rotundaRadius": 8.4,
+      "floors": 5,
+      "floorHeight": 3.8,
+      "slogans": [
+        "自由 平等 公正 法治",
+        "民主 文明 和谐",
+        "敬业 诚信 友善",
+        "少年共谱中国梦"
+      ]
+    },
+    "atrium": {
+      "name": "青灰玻璃采光中庭大厅",
+      "u": 98.0,
+      "v": 49.0,
+      "width": 24.0,
+      "depth": 22.0,
+      "floors": 2,
+      "floorHeight": 4.2,
+      "bannerText": "热烈欢迎校友重返本溪市第二高级中学 · 崇德尚美 开智养正"
+    }
+  },
+  "guardHouse": {
+    "u": 72.5,
+    "v": 138.2,
+    "width": 6.0,
+    "depth": 4.2
+  },
+  "surroundingTowers": [
+    { "u": -28, "v": 10, "w": 22, "d": 15, "floors": 20, "hasSpire": true, "hasGreenLift": false },
+    { "u": -42, "v": 48, "w": 24, "d": 16, "floors": 24, "hasSpire": true, "hasGreenLift": true },
+    { "u": -38, "v": 86, "w": 26, "d": 16, "floors": 27, "hasSpire": true, "hasGreenLift": true },
+    { "u": -22, "v": 122, "w": 24, "d": 16, "floors": 22, "hasSpire": true, "hasGreenLift": false },
+    { "u": -62, "v": 112, "w": 22, "d": 16, "floors": 19, "hasSpire": true, "hasGreenLift": false },
+    { "u": -68, "v": 70, "w": 24, "d": 16, "floors": 23, "hasSpire": true, "hasGreenLift": false },
+    { "u": -72, "v": 28, "w": 22, "d": 15, "floors": 18, "hasSpire": false, "hasGreenLift": false },
+
+    { "u": 14, "v": -28, "w": 26, "d": 15, "floors": 22, "hasSpire": true, "hasGreenLift": false },
+    { "u": 54, "v": -26, "w": 26, "d": 15, "floors": 24, "hasSpire": true, "hasGreenLift": true },
+    { "u": 96, "v": -28, "w": 28, "d": 16, "floors": 26, "hasSpire": true, "hasGreenLift": true },
+    { "u": 134, "v": -34, "w": 22, "d": 16, "floors": 20, "hasSpire": true, "hasGreenLift": false },
+    { "u": -18, "v": -34, "w": 22, "d": 15, "floors": 17, "hasSpire": false, "hasGreenLift": false },
+
+    { "u": 16, "v": 170, "w": 24, "d": 15, "floors": 21, "hasSpire": true, "hasGreenLift": false },
+    { "u": 56, "v": 172, "w": 24, "d": 16, "floors": 23, "hasSpire": true, "hasGreenLift": false },
+    { "u": 106, "v": 172, "w": 24, "d": 15, "floors": 22, "hasSpire": true, "hasGreenLift": true },
+    { "u": 138, "v": 174, "w": 24, "d": 16, "floors": 25, "hasSpire": true, "hasGreenLift": false },
+    { "u": 116, "v": 204, "w": 22, "d": 15, "floors": 20, "hasSpire": true, "hasGreenLift": false },
+    { "u": 68, "v": 206, "w": 22, "d": 15, "floors": 18, "hasSpire": false, "hasGreenLift": false },
+
+    { "u": 188, "v": 14, "w": 22, "d": 16, "floors": 18, "hasSpire": true, "hasGreenLift": false },
+    { "u": 222, "v": 48, "w": 24, "d": 16, "floors": 22, "hasSpire": true, "hasGreenLift": false },
+    { "u": 224, "v": 102, "w": 24, "d": 16, "floors": 24, "hasSpire": true, "hasGreenLift": false },
+    { "u": 196, "v": 140, "w": 22, "d": 15, "floors": 19, "hasSpire": true, "hasGreenLift": false }
+  ],
+  "commercialStrip": {
+    "u": 164.0,
+    "v": 58.0,
+    "width": 13.0,
+    "length": 168.0,
+    "floors": 3,
+    "shopSign": "狮子托管 · 二高文具小卖部 · 太子城商业街"
+  },
+  "spawnPoints": [
+    { "id": "photo_spot", "label": "操场实景机位", "u": 24.0, "v": 72.0, "yaw": -1.35 },
+    { "id": "class_2022_12", "label": "高三13班教室", "u": 91.2, "v": 67.2, "yaw": 1.57 },
+    { "id": "b1_art", "label": "艺术中心(-1F)", "u": 22.0, "v": 34.0, "yaw": -0.6 },
+    { "id": "b2_canteen", "label": "地下食堂(-2F)", "u": 34.0, "v": 91.0, "yaw": -1.57 },
+    { "id": "rooftop", "label": "5F天台跳伞", "u": 84.0, "v": 67.0, "yaw": 1.57 },
+    { "id": "main_gate", "label": "南主校门", "u": 84.0, "v": 146.5, "yaw": 3.14 },
+    { "id": "commercial_street", "label": "校外商业街", "u": 150.0, "v": 106.0, "yaw": -1.57 },
+    { "id": "taizicheng_comm", "label": "太子城社区", "u": 194.0, "v": 74.0, "yaw": 1.57 },
+    { "id": "aerial", "label": "航拍全景", "u": 68.0, "v": 62.0, "aerial": true }
+  ],
+  "npcs": [
+    {
+      "id": "guard_zhang",
+      "name": "老张 · 校门保安",
+      "role": "门卫大叔",
+      "u": 77.0,
+      "v": 135.5,
+      "shirtColor": "#1e40af",
+      "pantsColor": "#0f172a",
+      "hairColor": "#374151",
+      "greeting": "回来啦，2024届的老毕业生！南主校门和东临街门都给你敞着呢，出门跨过斑马线就是狮子托管、文具小卖部和富虹太子城社区，随便逛！"
+    },
+    {
+      "id": "teacher_li",
+      "name": "李老师 · 2024届班主任",
+      "role": "班主任",
+      "u": 88.5,
+      "v": 66.0,
+      "shirtColor": "#475569",
+      "pantsColor": "#0f172a",
+      "hairColor": "#1f2937",
+      "greeting": "来啦，还是你坐过的那套白桌套课桌吧？黑板上还写着数学和地理作业呢，快回头看看咱班那排蓝橙柜子。"
+    },
+    {
+      "id": "classmate_chen",
+      "name": "小陈 · 5班/13班老同学",
+      "role": "老同学",
+      "u": 44.0,
+      "v": 58.0,
+      "shirtColor": "#0284c7",
+      "pantsColor": "#1f2937",
+      "hairColor": "#111827",
+      "greeting": "哎！操场北边能下艺术中心、南边能下地下二层食堂，两层内部还通着呢。待会打完球一起走东门去刘叔小卖部买烤肠！"
+    },
+    {
+      "id": "auntie_wang",
+      "name": "王阿姨 · 食堂1号窗",
+      "role": "食堂阿姨",
+      "u": 56.5,
+      "v": 89.0,
+      "y": -8.0,
+      "isFemale": true,
+      "shirtColor": "#dc2626",
+      "pantsColor": "#1e293b",
+      "hairColor": "#374151",
+      "greeting": "来打饭啦孩子？今天1号窗有锅包肉和炖豆角，顺着北边楼梯上去就是艺术中心画室，吃完去逛逛！"
+    },
+    {
+      "id": "teacher_zhao",
+      "name": "赵老师 · 艺术中心",
+      "role": "美术老师",
+      "u": 36.0,
+      "v": 38.0,
+      "y": -4.0,
+      "isFemale": true,
+      "shirtColor": "#6d28d9",
+      "pantsColor": "#1e293b",
+      "hairColor": "#1f2937",
+      "greeting": "欢迎回到地下艺术中心！这边是红枫画廊和素描画室，东边有钢琴厅，南面楼梯直接通地下二层食堂。"
+    },
+    {
+      "id": "shopkeeper_liu",
+      "name": "刘叔 · 文具小卖部",
+      "role": "小卖部老板",
+      "u": 165.5,
+      "v": 106.0,
+      "shirtColor": "#0f766e",
+      "pantsColor": "#1e293b",
+      "hairColor": "#4b5563",
+      "greeting": "哎哟，2024届毕业回来看看啊？咱店里冰红茶、烤肠、2B铅笔都给你们备着呢！隔壁就是狮子托管，后面通道直通太子城社区！"
+    }
+  ],
+  "trees": [
+    [52, 118], [40, 118], [62, 134], [98, 134], [108, 134],
+    [74, 86], [74, 42], [74, 20], [116, 122], [108, 122],
+    [5, 16], [6, 102], [122, 20], [122, 52], [122, 86],
+    [121, 114], [132, 36], [132, 76], [132, 108]
+  ],
+  "lamps": [
+    [66, 114], [66, 88], [66, 56], [66, 44], [66, 20],
+    [10, 96], [10, 62], [10, 28], [38, 128], [38, 6],
+    [64, 78], [64, 38]
+  ]
+}

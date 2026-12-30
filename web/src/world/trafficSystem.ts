@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asset } from '../assetPath';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { animateAnimeCharacter, buildAnimeCharacter } from '../player/animeCharacter';
@@ -207,8 +208,8 @@ export class TrafficSystem {
     try {
       const loader = new GLTFLoader();
       const [sedanGltf, vanGltf] = await Promise.all([
-        loader.loadAsync('/models/generated/traffic_sedan.glb'),
-        loader.loadAsync('/models/generated/traffic_van.glb'),
+        loader.loadAsync(asset('models/generated/traffic_sedan.glb')),
+        loader.loadAsync(asset('models/generated/traffic_van.glb')),
       ]);
       const sedan = this.extractTrafficParts(sedanGltf.scene);
       const van = this.extractTrafficParts(vanGltf.scene);

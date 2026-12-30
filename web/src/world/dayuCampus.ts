@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asset } from '../assetPath';
 import type { CampusFrame } from '../types';
 import type { WalkPhysics } from '../player/walkPhysics';
 import { buildCampusFromKit, type CampusKitSpec } from './campusKit';
@@ -51,7 +52,7 @@ let cachedKit: DayuCampusKitSpec | null = null;
 
 /** 可选：从服务器读取 data/parcels/dayu_yizhong.json 并缓存其 campusKit 字段（供 buildDayuCampus 优先使用） */
 export async function loadDayuCampusSpec(): Promise<DayuCampusKitSpec> {
-  const res = await fetch('/api/parcel/dayu_yizhong');
+  const res = await fetch(asset('static-data/parcel_dayu_yizhong.json'));
   if (!res.ok) throw new Error(`加载 dayu_yizhong 地块失败：HTTP ${res.status}`);
   const parcel = (await res.json()) as { campusKit?: DayuCampusKitSpec };
   if (!parcel.campusKit || !Array.isArray(parcel.campusKit.buildings)) {

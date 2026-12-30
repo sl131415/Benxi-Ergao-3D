@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asset } from '../assetPath';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CampusFrame, ParcelData } from '../types';
 import { createNameTagSprite } from '../render/toonMaterials';
@@ -35,7 +36,7 @@ export async function loadBlenderLandmarks(
   };
 
   // 1. Campus Crimson Maple Monument (mid plaza clear of track & gate paths!)
-  const maple = await loadSafe('/models/landmarks/benxi_maple_monument.glb');
+  const maple = await loadSafe(asset('models/landmarks/benxi_maple_monument.glb'));
   if (maple) {
     maple.position.set(68.5, 0.16, 78.0);
     maple.scale.setScalar(1.0);
@@ -48,7 +49,7 @@ export async function loadBlenderLandmarks(
   }
 
   // 2. European Emblem Archway Crown over South Main Gate (15.6m clear span, ZERO walk blocking!)
-  const arch = await loadSafe('/models/landmarks/benxi_ergao_emblem_arch.glb');
+  const arch = await loadSafe(asset('models/landmarks/benxi_ergao_emblem_arch.glb'));
   if (arch) {
     arch.position.set(parcel.gate.u, 0.0, parcel.gate.v);
     arch.scale.setScalar(1.0);
@@ -57,7 +58,7 @@ export async function loadBlenderLandmarks(
   }
 
   // 3. Taizi River Crimson Cable-Stayed Bridge (southeast river crossing visible from sky & rooftops!)
-  const bridge = await loadSafe('/models/landmarks/taizi_river_cable_bridge.glb');
+  const bridge = await loadSafe(asset('models/landmarks/taizi_river_cable_bridge.glb'));
   if (bridge) {
     bridge.position.set(245.0, -0.5, 325.0);
     bridge.rotation.y = -0.68;

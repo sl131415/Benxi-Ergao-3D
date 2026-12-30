@@ -180,6 +180,11 @@ export class StorySystem {
   }
 
   /** 额外：当前零花钱 */
+  /** 任务奖励等外部来源加零花钱（任务链 2.0 用） */
+  public grantMoney(n: number): void {
+    this.addMoney(n);
+  }
+
   public getMoney(): number {
     return this.money;
   }

@@ -1,9 +1,12 @@
 import { getFloorBadgeLabel } from '../player/walkPhysics';
+import { asset } from '../assetPath';
 import { gcj02ToWgs84, haversineKm } from '../geo/gps';
 import type { ChunkData, MemoryItem, NpcSpec, ParcelData, SatelliteMeta } from '../types';
 import { localToWorld, worldToLocal } from '../types';
 import type { GeoProjection } from '../geo/projection';
 import { QuestSystem } from './questSystem';
+import type { QuestReward, QuestSnapshot, QuestStageV2 } from './questSystem';
+import { matchStoryInteractEvent } from './questSystem';
 
 interface ChatHistoryEntry {
   role: 'user' | 'assistant';
@@ -37,9 +40,14 @@ export class CampusHUD {
   // GTA-6 主线任务卡
   private questProgress!: HTMLElement;
   private questStage!: HTMLElement;
+  private questBrief!: HTMLElement;
   private questTarget!: HTMLElement;
   private questHint!: HTMLElement;
+  private questExtra!: HTMLElement;
   private quest: QuestSystem;
+  private questRewardFlashUntil = 0;
+  private questFailNotified = false;
+  private questRewardHandler: ((reward: QuestReward, stage: QuestStageV2) => void) | null = null;
   // 圆形旋转小地图标注
   private mapZoneEl!: HTMLElement;
   private mapRoadEl!: HTMLElement;
@@ -89,7 +97,16 @@ export class CampusHUD {
         this.satImage = img;
       };
     }
-    this.quest = new QuestSystem(parcel.frame);
+    this.quest = new QuestSystem(parcel.frame, {
+      onReward: (reward, stage) => {
+        this.questRewardFlashUntil = Date.now() + 4200;
+        try {
+          this.questRewardHandler?.(reward, stage);
+        } catch {
+          /* 主工程师回调异常不影响 HUD */
+        }
+      },
+    });
     this.mount();
   }
 
@@ -122,17 +139,19 @@ export class CampusHUD {
       <div id="hud-top-left" class="quest-card">
         <div class="quest-head">
           <span class="quest-main">主线任务</span>
-          <span id="quest-progress" class="quest-progress">主线 01/05</span>
+          <span id="quest-progress" class="quest-progress">第 01/09 阶段</span>
         </div>
-        <div id="quest-stage" class="quest-stage">返校报到 · 2024届 5班/13班</div>
-        <div id="quest-target" class="quest-target">🎯 高三13班教室</div>
+        <div id="quest-stage" class="quest-stage">早读不迟到</div>
+        <div id="quest-brief" class="quest-brief" style="margin-top:3px;font-size:12px;line-height:1.45;color:#e2e8f0;opacity:0.92;">早读铃响之前，赶到教学楼高三(13)班。</div>
+        <div id="quest-target" class="quest-target">🎯 南主校门</div>
         <div id="quest-hint" class="quest-hint">-- m · 直行</div>
+        <div id="quest-extra" class="quest-extra" style="margin-top:4px;font-size:12px;font-weight:700;color:#7dd3fc;line-height:1.4;"></div>
       </div>
 
       <div id="hud-top-right" class="hud-panel">
         <div class="hud-row">
           <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">14:30 晴朗蓝天</span>
-          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.11.0</span>
+          <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.13.0</span>
           <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="14.5" />
         </div>
         <div class="hud-row time-chips">
@@ -221,8 +240,15 @@ export class CampusHUD {
     this.speedoTicks = document.getElementById('speedo-ticks') as HTMLCanvasElement;
     this.questProgress = document.getElementById('quest-progress')!;
     this.questStage = document.getElementById('quest-stage')!;
+    this.questBrief = document.getElementById('quest-brief')!;
     this.questTarget = document.getElementById('quest-target')!;
     this.questHint = document.getElementById('quest-hint')!;
+    this.questExtra = document.getElementById('quest-extra')!;
+    // 失败态下点击任务卡可直接重来当前阶段（键盘 T 由 main.ts 绑定）
+    this.questExtra.style.cursor = 'pointer';
+    this.questExtra.addEventListener('click', () => {
+      if (this.quest.isFailed()) this.questRetry();
+    });
     this.mapZoneEl = document.getElementById('map-zone')!;
     this.mapRoadEl = document.getElementById('map-road')!;
     this.keysEl = document.getElementById('hud-keys')!;
@@ -292,7 +318,7 @@ export class CampusHUD {
     this.vrmToggleBtn.addEventListener('click', async () => {
       this.vrmIsGirl = !this.vrmIsGirl;
       this.vrmToggleBtn.textContent = this.vrmIsGirl ? '换形象 2/2' : '换形象 1/2';
-      await this.callbacks.onSwitchVrm(this.vrmIsGirl ? '/models/vrm/student_girl.vrm' : '/models/vrm/student_boy.vrm');
+      await this.callbacks.onSwitchVrm(this.vrmIsGirl ? asset('models/vrm/student_girl.vrm') : asset('models/vrm/student_boy.vrm'));
     });
     document.getElementById('vrm-file-input')!.addEventListener('change', async (e) => {
       const inp = e.target as HTMLInputElement;
@@ -455,29 +481,135 @@ export class CampusHUD {
     this.activeNpc = null;
   }
 
-  public update(playerX: number, playerZ: number, playerY: number, playerYaw: number) {
+  public update(playerX: number, playerZ: number, playerY: number, playerYaw: number, dt = 1 / 60) {
     const ll = this.proj.enuToLatLon(playerX, playerZ);
     const local = worldToLocal(playerX, playerZ, this.parcel.frame);
     const fl = getFloorBadgeLabel(playerY, local.u, local.v);
     this.coordEl.textContent = `[${fl}] ${ll.lat.toFixed(5)}°N, ${ll.lon.toFixed(5)}°E · 海拔 ${playerY.toFixed(1)}m`;
 
-    // GTA-6 主线导航：面向角 = yaw + π（forward = (-sin yaw, -cos yaw)）
-    const snap = this.quest.update(playerX, playerZ, playerYaw + Math.PI);
+    // GTA-6 主线导航 2.0：本地坐标 + 楼层 y + 面向角（yaw + π，forward = (-sin yaw, -cos yaw)）
+    const snap = this.quest.update(
+      dt,
+      { u: local.u, v: local.v, y: playerY },
+      { facing: playerYaw + Math.PI }
+    );
     this.renderQuest(snap);
     this.updateZoneLabels(local.u, local.v, playerY);
     this.drawMinimap(playerX, playerZ, playerYaw);
   }
 
-  private renderQuest(snap: ReturnType<QuestSystem['update']>) {
+  // =====================================================================
+  // 主线任务 2.0 公开方法（供 main.ts 接线）
+  // =====================================================================
+
+  /** 外部事件：'interact:stall_jianbing' / 'interact:guard_zhang' / 'flag:xxx' ... */
+  public questNotify(event: string) {
+    this.quest.notify(event);
+  }
+
+  /** 玩家按下互动键且 story.interact 返回 true 后调用：按当前世界坐标反查互动点并派发事件 */
+  public questNotifyInteractAt(worldX: number, worldZ: number, worldY = 0): string | null {
+    const l = worldToLocal(worldX, worldZ, this.parcel.frame);
+    const ev = matchStoryInteractEvent(l.u, l.v, worldY);
+    if (ev) this.quest.notify(ev);
+    return ev;
+  }
+
+  /** 失败后重来当前阶段（玩家位置不动）；同时清掉失败/完成提示标记 */
+  public questRetry() {
+    this.quest.retryStage();
+    this.questFailNotified = false;
+  }
+
+  /** 跳关（0-based，对应 ?story=N 时传 N-1） */
+  public questJump(stageIndex: number) {
+    this.quest.jumpTo(stageIndex);
+    this.questDoneNotified = false;
+    this.questFailNotified = false;
+    this.questRewardFlashUntil = 0;
+  }
+
+  /** 清空 benxi_quest_v2 存档并回到第 1 阶段 */
+  public questReset() {
+    this.quest.resetSave();
+    this.questDoneNotified = false;
+    this.questFailNotified = false;
+    this.questRewardFlashUntil = 0;
+  }
+
+  /** 当前任务快照（主工程师可轮询 lastReward / rewardSeq 发奖） */
+  public questSnapshot(): QuestSnapshot {
+    return this.quest.snapshot();
+  }
+
+  public isQuestFailed(): boolean {
+    return this.quest.isFailed();
+  }
+
+  /** 注册奖励回调：阶段完成且带奖励时触发（加零花钱 / setSpeedBoost） */
+  public setQuestRewardHandler(fn: ((reward: QuestReward, stage: QuestStageV2) => void) | null) {
+    this.questRewardHandler = fn;
+  }
+
+  private renderQuest(snap: QuestSnapshot) {
+    const failed = snap.failed && !snap.done;
+    const flash = Date.now() < this.questRewardFlashUntil && !!snap.rewardText;
+
+    // 第 N/M 阶段 · title
     this.questProgress.textContent = snap.progressText;
-    this.questStage.textContent = `${snap.title} · ${snap.subtitle}`;
-    this.questTarget.textContent = `🎯 ${snap.targetLabel}`;
+    this.questStage.textContent = snap.done ? '毕业快乐 · 本溪二高' : snap.title;
+    this.questBrief.textContent = snap.brief;
+    this.questTarget.textContent = snap.done ? '🎯 自由探索中' : `🎯 ${snap.targetLabel}`;
     this.questHint.textContent = snap.hint;
+    this.questHint.style.color = failed ? '#fca5a5' : '#fde047';
+
+    // 附加行：失败红色提示 / 限时倒计时 / 待完成互动 / 完成奖励
+    let extra = '';
+    let color = '#7dd3fc';
+    if (failed) {
+      extra = '✖ 任务失败 · 按 T 重来';
+      color = '#fca5a5';
+    } else if (snap.done) {
+      extra = snap.rewardText || '🎉 九段主线全部完成';
+      color = '#86efac';
+    } else if (flash) {
+      extra = snap.rewardText;
+      color = '#86efac';
+    } else {
+      const parts: string[] = [];
+      if (snap.timeLeft !== null) {
+        const t = Math.max(0, Math.ceil(snap.timeLeft));
+        parts.push(`⏱ 剩余 ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+        if (snap.timeLeft <= 10) color = '#fca5a5';
+      }
+      if (snap.requireText) parts.push(`📌 ${snap.requireText}`);
+      if (parts.length === 0 && snap.tip) parts.push(`💡 ${snap.tip}`);
+      extra = parts.join('  ·  ');
+    }
+    this.questExtra.textContent = extra;
+    this.questExtra.style.color = color;
+    this.questExtra.style.display = extra ? 'block' : 'none';
+    this.questExtra.title = failed ? '点击重来本阶段（或按 T）' : '';
+    this.questStage.style.color = failed ? '#fecaca' : '#f8fafc';
+
+    // 提示 toast
+    if (failed) {
+      if (!this.questFailNotified) {
+        this.questFailNotified = true;
+        this.showToast(`任务失败：${snap.failReason || '超时'} · 按 T 重来当前阶段`);
+      }
+    } else {
+      this.questFailNotified = false;
+    }
     if (snap.advanced && !snap.done) {
-      this.showToast(`主线推进 → ${snap.progressText} ${snap.title}：${snap.targetLabel}`);
-    } else if (snap.done && !this.questDoneNotified) {
-      this.questDoneNotified = true;
-      this.showToast('🎉 主线全部完成！继续自由探索本溪城吧');
+      this.showToast(snap.rewardText ? `${snap.rewardText} → ${snap.title}` : `阶段完成 → ${snap.title}：${snap.targetLabel}`);
+    } else if (snap.done) {
+      if (!this.questDoneNotified) {
+        this.questDoneNotified = true;
+        this.showToast(`🎉 主线全部完成！${snap.rewardText || '继续自由探索本溪城吧'}`);
+      }
+    } else {
+      this.questDoneNotified = false;
     }
   }
 

@@ -13,7 +13,6 @@ data/satellite/
 _*.json
 *.bak.json
 web/public/models/vrm/*.vrm
-web/public/models/generated/*.glb
 scripts/_gen_showcase.py
 .DS_Store
 Thumbs.db

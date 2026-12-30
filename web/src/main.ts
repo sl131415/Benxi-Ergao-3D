@@ -1,4 +1,5 @@
 import './styles.css';
+import { asset } from './assetPath';
 import * as THREE from 'three';
 import type { GpsPhotoPin } from './geo/gps';
 import type { MemoryItem, ParcelData, SatelliteMeta } from './types';
@@ -13,6 +14,9 @@ import { buildCloudSea } from './world/cloudSea';
 import { loadBlenderLandmarks } from './world/landmarksLoader';
 import { buildCampus } from './world/campusBuilder';
 import { buildStreetAndCommunity } from './world/streetAndCommunityBuilder';
+import { buildDayuDistrict, createDayuHeightSampler } from './world/dayuDistrict';
+import { buildDayuRoad, createRoadAwareHeightSampler } from './world/dayuRoad';
+import { buildTaizichengRiverside } from './world/taizichengRiverside';
 import { buildTaizichengDistrict } from './world/taizichengDistrict';
 import { GlbManifestLoader } from './world/manifestLoader';
 import { buildStylizedGrass } from './world/stylizedGrass';
@@ -28,7 +32,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.12.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.13.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -52,15 +56,15 @@ async function boot() {
     const chunkMgr = new ChunkManager();
     const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes, detailRes, overtureRes] = await Promise.all([
       chunkMgr.loadChunk('0_0'),
-      fetch('/api/parcel/benxi_ergao_taizicheng'),
-      fetch('/api/memories'),
-      fetch('/data-assets/satellite/taizicheng_z18_meta.json').catch(() => null),
-      fetch('/api/gis/macro').catch(() => null),
-      fetch('/api/inbox/gps-pins').catch(() => null),
-      fetch('/api/gis/details').catch(() => null),
-      fetch('/api/gis/overture').catch(() => null),
+      fetch(asset('static-data/parcel_benxi_ergao_taizicheng.json')),
+      fetch(asset('static-data/memories_data.json')),
+      fetch(asset('static-data/satellite_meta.json')).catch(() => null),
+      fetch(asset('static-data/gis_macro.json')).catch(() => null),
+      fetch(asset('static-data/gps_pins.json')).catch(() => null),
+      fetch(asset('static-data/gis_details.json')).catch(() => null),
+      fetch(asset('static-data/gis_overture.json')).catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.12.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.13.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -106,13 +110,35 @@ async function boot() {
     const postFx = new PostFxPipeline(renderer, scene, camera);
     const proj = new GeoProjection(chunk.origin);
     const sky = new SkySystem(scene);
-    const getHeight = createElevationSampler(chunk);
+    // 大峪片区台地高度包装：补片矩形内返回台地高度（约 +17m），其余区域沿用原采样器
+    const baseHeight = createDayuHeightSampler(createElevationSampler(chunk));
 
     const campus = buildCampus(scene, parcel);
-    const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData, campus.physics);
+    const city = buildTerrainAndCity(scene, chunk, parcel, baseHeight, satMeta, macroData, campus.physics);
     const street = buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
     buildTaizichengDistrict(campus.campusGroup, campus.physics, city.nightCallbacks);
-    const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, getHeight, city.nightCallbacks) : null;
+    // 过滤落在大峪校区矩形 / 滨河南路走廊内的 Overture 盒子（避免与自建校区、道路穿模）
+    if (overtureData?.buildings?.length) {
+      const inRect = (cx: number, cz: number) => cx >= 1170 && cx <= 1500 && cz >= 1400 && cz <= 1690;
+      const inRoad = (cx: number, cz: number) => cx >= 900 && cx <= 1700 && cz >= 1324 && cz <= 1348;
+      overtureData.buildings = overtureData.buildings.filter((b: [number, string, number[]]) => {
+        const pts = b[2] || [];
+        let sx = 0, sz = 0, n = 0;
+        for (let i = 0; i + 1 < pts.length; i += 2) { sx += pts[i]; sz += pts[i + 1]; n++; }
+        if (!n) return true;
+        const cx = sx / n, cz = sz / n;
+        return !(inRect(cx, cz) || inRoad(cx, cz));
+      });
+      overtureData.count = overtureData.buildings.length;
+    }
+    const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, baseHeight, city.nightCallbacks) : null;
+    // 大峪片区：地形补片 + 大峪一中校区 + 一中街/育龙路/滨河南路 + 周边居民楼（台地 +17m）
+    const dayu = buildDayuDistrict(scene, campus.physics, parcel.frame, city.nightCallbacks, baseHeight);
+    // 连线道路：二高东门 → 翠溪路 → 峪溪桥 → 滨河南路 → 大峪一中北门（2692m），并把沿路高度并入采样器
+    const dayuRoad = buildDayuRoad(scene, baseHeight, parcel.frame, city.nightCallbacks);
+    const getHeight = createRoadAwareHeightSampler(baseHeight, dayuRoad);
+    // 太子城滨河片区：翠溪路 / 滨河步道 + 护栏 + 行道树 / 富虹广场裙楼 / 枫叶广场与富虹饭店周边铺装
+    const riverside = buildTaizichengRiverside(scene, getHeight, parcel.frame, city.nightCallbacks);
     const cloudSea = buildCloudSea(scene);
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
     let landmarksLoaded: string[] = [];
@@ -248,6 +274,14 @@ async function boot() {
     // 第 5 轮：GTA 风「本溪爆梗」分支对话 + 摊位消费 + 5 个互动点（自建 DOM 弹窗，不占用 hud 的 modal）
     const story = new StorySystem(scene, parcel, player, { toast: (msg) => hud.showToast(msg) });
 
+    // 第 5 轮：任务链 2.0 —— ?story=N 跳关 + 阶段奖励发放（零花钱 → story，buff → 加速）
+    const storyParam = new URLSearchParams(location.search).get('story');
+    if (storyParam && Number.isFinite(Number(storyParam))) hud.questJump(Number(storyParam) - 1);
+    hud.setQuestRewardHandler((reward) => {
+      if (reward.money) story.grantMoney(reward.money);
+      if (reward.buff) player.setSpeedBoost(reward.buff.seconds, reward.buff.mult);
+    });
+
     city.nightCallbacks.forEach((cb) => cb(false, false));
     campus.nightCallbacks.forEach((cb) => cb(false, false));
     postFx.setRainyMood(false, false);
@@ -260,9 +294,12 @@ async function boot() {
         if (player.isSitting) player.standUp();
         else if (!player.isAerial && story.interact(player.position)) {
           /* 已触发爆梗分支对话 / 摊位消费 */
+          hud.questNotifyInteractAt(player.position.x, player.position.z, player.position.y);
         } else if (pendingAction) pendingAction();
       } else if (e.code === 'Escape' && hud.isModalOpen()) {
         hud.closeModal();
+      } else if (e.code === 'KeyT' && !hud.isModalOpen() && hud.isQuestFailed()) {
+        hud.questRetry();
       } else if (e.code === 'KeyU' && !hud.isModalOpen()) {
         if (!player.isVrmLoaded()) {
           hud.showToast('当前是原生动漫角色，默认穿着二高校服；导入 .vrm 后按 U 可切换外套');
@@ -392,7 +429,7 @@ async function boot() {
         }
       }
       hud.setPrompt(promptLabel, pendingAction ?? undefined);
-      hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
+      hud.update(player.position.x, player.position.z, player.position.y, player.yaw, dt);
       hud.updateSpeed(
         player.kmh,
         player.isRiding,
@@ -426,6 +463,49 @@ async function boot() {
       camera.lookAt(debugCamOverride.look);
       hud.update(cp.x, cp.z, camY, Math.atan2(cp.x - lp.x, cp.z - lp.z));
       postFx.render();
+    };
+
+    // 预告片/运镜用：强制指定世界坐标机位（位置 + 注视点），主循环里 debugCamOverride 会保持它不被覆盖
+    const setCineCamera = (pos: [number, number, number], look: [number, number, number]) => {
+      debugCamOverride = {
+        pos: new THREE.Vector3(pos[0], pos[1], pos[2]),
+        look: new THREE.Vector3(look[0], look[1], look[2]),
+      };
+      player.avatar.visible = false;
+      camera.position.copy(debugCamOverride.pos);
+      camera.lookAt(debugCamOverride.look);
+      postFx.render();
+      return true;
+    };
+
+    // 电影机位辅助：辽E 微型电车停在峪溪街 (143, 96)，按「车尾/车侧/车前」相对量摆机位
+    // back: 相机沿车尾方向退后米数（负值=在车头前方）；side: 车右侧偏移；ahead: 注视点在车头前方的米数
+    const cineLiaoECarView = (
+      back: number, side: number, camH: number,
+      ahead: number, lookSide: number, lookH: number,
+      hour = 16.4
+    ) => {
+      if (player.isRiding) player.toggleMount();
+      player.teleportLocal(143.0, 96.0, -Math.PI, false);
+      if (!player.bike || player.bikeType !== 'car') {
+        player.bikeType = 'scooter';
+        player.summonOrSwitchBike(); // scooter → car（辽E 四轮微型电车）
+      }
+      const g = player.bike?.group;
+      const bx = g ? g.position.x : 0;
+      const bz = g ? g.position.z : 0;
+      const heading = g ? g.rotation.y : 0;
+      const gy = Math.max(0.05, getHeight(bx, bz));
+      if (g) g.position.y = gy;
+      const fx = Math.sin(heading), fz = Math.cos(heading);
+      const rx = Math.cos(heading), rz = -Math.sin(heading);
+      sky.setRainyNight(false);
+      sky.setHour(hour);
+      cloudSea.setMood(false, false, hour);
+      return setCineCamera(
+        [bx - fx * back + rx * side, gy + camH, bz - fz * back + rz * side],
+        [bx + fx * ahead + rx * lookSide, gy + lookH, bz + fz * ahead + rz * lookSide]
+      );
     };
 
     const setPreset = (name: string) => {
@@ -498,6 +578,47 @@ async function boot() {
       } else if (name === 'street_awning') {
         // 第 4 轮：商业街店面近景 —— 条纹遮阳棚 + 红灯笼 + 橱窗暖光
         setLocalView(153.0, 131.6, 2.5, 157.4, 125.6, 2.9, false, 15.6);
+      } else if (name === 'cine_chase') {
+        // 预告片机位 1：辽E 追尾低机位 —— 相机在车后 5.5m、高 1.6m，看向车头前方 12m
+        cineLiaoECarView(5.5, 0.0, 1.6, 12.0, 0.0, 0.85, 16.4);
+      } else if (name === 'cine_side') {
+        // 预告片机位 2：小车侧面低机位跟拍 —— 车侧 4.5m、高 1.2m，看向车身
+        cineLiaoECarView(0.3, 4.5, 1.2, 0.0, 0.0, 0.72, 16.4);
+      } else if (name === 'cine_front') {
+        // 预告片机位 3：车头前视 —— 车前 6m、高 0.9m 回看车头
+        cineLiaoECarView(-6.0, 0.9, 0.9, 0.0, 0.0, 0.72, 16.4);
+      } else if (name === 'cine_aerial') {
+        // 预告片机位 4：商业街高空拉升俯拍 —— 峪溪街 u≈150~157 段
+        const cp = localToWorld(130, 102, parcel.frame);
+        const lp = localToWorld(157, 118, parcel.frame);
+        sky.setRainyNight(false);
+        sky.setHour(16.2);
+        cloudSea.setMood(false, false, 16.2);
+        setCineCamera([cp.x, 55, cp.z], [lp.x, 2.0, lp.z]);
+      } else if (name === 'cine_sunset') {
+        // 预告片机位 5：17:12 晚霞下的商业街门头 —— 低机位贴近遮阳棚与灯笼
+        setLocalView(154.8, 132.2, 1.35, 157.6, 125.4, 2.45, false, 17.2);
+      } else if (name === 'riverside_aerial') {
+        // 调试：太子城滨河片区高空俯瞰（枫叶广场 + 富虹酒店 + 翠溪路）
+        sky.setRainyNight(false);
+        sky.setHour(16.0);
+        cloudSea.setMood(false, false, 16.0);
+        setCineCamera([-520, 130, 520], [-330, -15, 320]);
+      } else if (name === 'maple_plaza') {
+        // 第 6 轮：太子城滨河片区 —— 枫叶广场（红枫雕塑/喷泉/舞台）+ 富虹国际饭店
+        sky.setRainyNight(false);
+        sky.setHour(17.0);
+        cloudSea.setMood(false, false, 17.0);
+        setCineCamera([-388, 6.5, 352], [-432, -10.5, 392]);
+      } else if (name === 'fuhong_hotel') {
+        // 第 6 轮：富虹国际饭店（塔楼 + 裙楼 + 顶部招牌）
+        setLocalView(-212, 112, 12.0, -236, 167, 34.0, false, 17.0);
+      } else if (name === 'dayu_campus') {
+        // 第 6 轮：大峪一中（本溪市第一中学大峪校区）航拍
+        setLocalView(6, 2020, 92, 41, 2112, 22, false, 15.6);
+      } else if (name === 'dayu_road_bridge') {
+        // 第 6 轮：二高 → 大峪 连线道路 · 峪溪桥（红桥）段
+        setLocalView(112, 492, 26, 166, 562, -2, false, 16.2);
       } else if (name === 'overture_cloud_aerial') {
         // High panoramic shot looking across campus, Taizi River Cable Bridge & Pingshan Overture skyline!
         debugCamOverride = { pos: new THREE.Vector3(460, 260, -320), look: new THREE.Vector3(-420, 12, 320) };
@@ -552,12 +673,30 @@ async function boot() {
         'player_liao_e_car',
         'street_crowd',
         'street_awning',
+        'cine_chase',
+        'cine_side',
+        'cine_front',
+        'cine_aerial',
+        'cine_sunset',
+        'maple_plaza',
+        'fuhong_hotel',
+        'dayu_campus',
+        'dayu_road_bridge',
+        'riverside_aerial',
       ],
       get vrmReady() { return player.isVrmLoaded(); },
       get overtureCount() { return overtureCity?.count || 0; },
       get landmarksLoaded() { return landmarksLoaded; },
       setLocalView,
       setPreset,
+      setCineCamera,
+      getCam: () => ({
+        pos: camera.position.toArray() as [number, number, number],
+        look: debugCamOverride ? (debugCamOverride.look.toArray() as [number, number, number]) : null,
+        car: player.bike && player.bikeType === 'car'
+          ? { pos: player.bike.group.position.toArray() as [number, number, number], heading: player.bike.group.rotation.y }
+          : null,
+      }),
       testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {        if (!Array.isArray(waypoints) || waypoints.length < 2) {
           return { ok: false, blockedSteps: 0, error: '需要至少 2 个路径点' };
         }
@@ -605,9 +744,9 @@ async function boot() {
         };
       },
       setHudVisible: (visible: boolean) => {
-        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast'].forEach((id) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast', 'hud-keys'].forEach((id) => {
           const el = document.getElementById(id);
-          if (el) el.style.opacity = visible ? '1' : '0';
+          if (el) el.style.setProperty('opacity', visible ? '1' : '0', 'important');
         });
       },
       clearOverride: () => {

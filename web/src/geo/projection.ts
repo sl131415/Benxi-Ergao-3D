@@ -1,4 +1,5 @@
 import type { ChunkData } from '../types';
+import { asset } from '../assetPath';
 
 export interface GeoOrigin {
   lat: number;
@@ -36,7 +37,7 @@ export class ChunkManager {
   async loadChunk(key: string): Promise<ChunkData> {
     const cached = this.loaded.get(key);
     if (cached) return cached;
-    const res = await fetch(`/api/gis/chunk/${encodeURIComponent(key)}`);
+    const res = await fetch(asset(`static-data/gis_chunk_${encodeURIComponent(key)}.json`));
     if (!res.ok) throw new Error(`加载地图分块 ${key} 失败（HTTP ${res.status}）`);
     const data = (await res.json()) as ChunkData;
     this.loaded.set(key, data);

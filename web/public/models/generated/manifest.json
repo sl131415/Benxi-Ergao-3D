@@ -243,6 +243,38 @@
       ],
       "scale": 1,
       "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "landmark_maple_plaza",
+      "glb": "landmark_maple_plaza.glb",
+      "position": [
+        -430,
+        -15.25,
+        390
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "note": "枫叶广场（红枫雕塑/喷泉/舞台/LED大屏），正面+Z朝南面太子河；DEM 中心 -15.298 +0.05"
+    },
+    {
+      "id": "landmark_fuhong_hotel",
+      "glb": "landmark_fuhong_hotel.glb",
+      "position": [
+        -160,
+        -4.4,
+        270
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "note": "富虹国际饭店（塔楼+裙楼，27 层原型），正面+Z朝南对枫叶广场；DEM 中心 -3.713，四角 -1.23~-6.73 取 -4.40 沉入坡地，台基在 taizichengRiverside 内补齐"
     }
   ]
 }
