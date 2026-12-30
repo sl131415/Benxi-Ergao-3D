@@ -503,6 +503,66 @@ export function buildStreetAndCommunity(
     addStorefrontDetail(g, sv, 0, 157.48, 13.0, 4.0, { outDir: -1, signW: 11.2, signH: 1.12, signY: 3.72 });
   });
 
+  // === 2A. 商业街立面层次：墙裙 / 壁柱 / 门框卷帘门 / 雨棚 / 暖光灯带 / 空调外机 / 排水管 ===
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x6b6257, roughness: 0.9 });
+  const pilasterMat = new THREE.MeshStandardMaterial({ color: 0xd8c9a8, roughness: 0.85 });
+  const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.6 });
+  const shutterMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a6, roughness: 0.55, metalness: 0.2 });
+  const shopGlassMat = new THREE.MeshStandardMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.35, roughness: 0.2 });
+  const warmStripMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffc070, emissiveIntensity: 0.9 });
+  const acMat = new THREE.MeshStandardMaterial({ color: 0xdcdcdc, roughness: 0.7 });
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.8 });
+  const skirtGeo = new THREE.BoxGeometry(0.06, 0.9, 1);
+  const pilasterGeo = new THREE.BoxGeometry(0.08, csH, 0.25);
+  const acGeo = new THREE.BoxGeometry(0.35, 0.6, 0.8);
+  const pipeGeo = new THREE.CylinderGeometry(0.06, 0.06, csH, 8);
+  // 墙裙 + 壁柱 + 空调外机 + 排水管（小卖部门洞 v∈[102,110] 处断开，保持可进入）
+  const facadeBlocks: Array<[number, number]> = [[22.0, 84.0], [87.0, 22.0], [100.0, 4.0], [112.0, 4.0], [128.0, 28.0]];
+  facadeBlocks.forEach(([bv, blen], bi) => {
+    const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+    skirt.scale.z = blen;
+    skirt.position.set(157.47, 0.45, bv);
+    g.add(skirt);
+    const n = Math.max(2, Math.round(blen / 5));
+    for (let i = 0; i <= n; i++) {
+      const pil = new THREE.Mesh(pilasterGeo, pilasterMat);
+      pil.position.set(157.46, csH / 2, bv - blen / 2 + (blen * i) / n);
+      g.add(pil);
+    }
+    for (let k = 0; k < 3; k++) {
+      const h = Math.sin(bi * 12.9898 + k * 78.233) * 43758.5453;
+      const ac = new THREE.Mesh(acGeo, acMat);
+      ac.position.set(157.32, 5.2 + (k % 2) * 2.6, bv - blen / 2 + 1.5 + (h - Math.floor(h)) * Math.max(1, blen - 3));
+      g.add(ac);
+    }
+    const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+    pipe.position.set(157.42, csH / 2, bv + blen / 2 - 0.5);
+    g.add(pipe);
+  });
+  // 店铺开口：深色门框 + 卷帘门/玻璃门 + 雨棚 + 招牌下暖光灯带
+  shopSigns.forEach(([sv, , , bg]) => {
+    const dw = 3.2, dh = 2.7;
+    const fH = new THREE.BoxGeometry(0.12, 0.12, dw + 0.24);
+    const fV = new THREE.BoxGeometry(0.12, dh, 0.12);
+    [dh, 0].forEach((y) => { const m = new THREE.Mesh(fH, doorFrameMat); m.position.set(157.44, y, sv); g.add(m); });
+    [sv - dw / 2, sv + dw / 2].forEach((z) => { const m = new THREE.Mesh(fV, doorFrameMat); m.position.set(157.44, dh / 2, z); g.add(m); });
+    const slatGeo = new THREE.BoxGeometry(0.05, 0.16, dw - 0.1);
+    for (let s = 0; s < 12; s++) {
+      const slat = new THREE.Mesh(slatGeo, shutterMat);
+      slat.position.set(157.47, 0.2 + s * 0.21, sv);
+      g.add(slat);
+    }
+    const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.05, dh - 0.3, dw - 0.3), shopGlassMat);
+    doorGlass.position.set(157.42, dh / 2, sv);
+    g.add(doorGlass);
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, dw + 1.4), new THREE.MeshStandardMaterial({ color: new THREE.Color(bg), roughness: 0.7 }));
+    awn.position.set(156.9, dh + 0.35, sv);
+    g.add(awn);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 11.2), warmStripMat);
+    strip.position.set(157.4, 3.06, sv);
+    g.add(strip);
+  });
+
   // === 2B. FULLY ENTERABLE 「二高文具 · 校园小卖部」 (u: 157.5..170.5, v: 98..114, open doorway v∈[102,110]!) ===
   const sFloor = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.18, 16.0), shopTileMat);
   sFloor.position.set(164.0, 0.12, 106.0);
@@ -627,6 +687,55 @@ export function buildStreetAndCommunity(
   sCommTag.position.set(80.0, 4.8, 178.0);
   sCommTag.scale.set(6.4, 1.35, 1);
   g.add(sCommTag);
+
+  // === 5. 社区高层住宅塔楼：确定性亮窗 / 阳台板 / 屋顶红色航空障碍灯 ===
+  const towerWallMat = toonMat('#d9d2c4');
+  const darkWinMat = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.35, metalness: 0.2 });
+  const litWinMat = darkWinMat.clone();
+  litWinMat.color.set(0xfff0c8);
+  litWinMat.emissive = new THREE.Color(0xffd9a0);
+  litWinMat.emissiveIntensity = 1.3;
+  const balconyMat = new THREE.MeshStandardMaterial({ color: 0xb9b0a0, roughness: 0.85 });
+  const aviationLightMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+  const winGeo = new THREE.BoxGeometry(0.08, 1.5, 1.6);
+  const balconyGeo = new THREE.BoxGeometry(0.6, 0.1, 3.2);
+  const aviationGeo = new THREE.SphereGeometry(0.35, 10, 10);
+  nightCallbacks.push((isNight) => { litWinMat.emissiveIntensity = isNight ? 1.3 : 0.12; });
+  const towerSpots: Array<[number, number, number, number]> = [
+    [196, 96, 12, 26], [222, 100, 12, 30], [238, 66, 12, 24], [66, 190, 12, 28], [96, 196, 12, 24],
+  ];
+  towerSpots.forEach(([tu, tv, tw, th], ti) => {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerWallMat);
+    body.position.set(tu, th / 2, tv);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+    physics.addBoxCollider(tu, tv, tw, tw, 0, th, '社区高层住宅');
+    const floors = Math.floor((th - 3) / 3);
+    for (let j = 0; j < floors; j++) {
+      const fy = 3.0 + j * 3.0;
+      // 阳台板居中，窗格分列两侧，避免穿插
+      const bal = new THREE.Mesh(balconyGeo, balconyMat);
+      bal.position.set(tu - tw / 2 - 0.3, fy - 0.9, tv);
+      g.add(bal);
+      for (let k = 0; k < 2; k++) {
+        const h = Math.sin(ti * 12.9898 + j * 78.233 + k * 37.719) * 43758.5453;
+        const win = new THREE.Mesh(winGeo, h - Math.floor(h) < 0.2 ? litWinMat : darkWinMat);
+        win.position.set(tu - tw / 2 - 0.04, fy, tv + (k === 0 ? -1 : 1) * (tw / 2 - 2.2));
+        g.add(win);
+      }
+    }
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const lamp = new THREE.Mesh(aviationGeo, aviationLightMat);
+      lamp.position.set(tu + sx * (tw / 2 - 0.6), th + 0.5, tv + sz * (tw / 2 - 0.6));
+      g.add(lamp);
+    });
+    if (ti < 3) {
+      const pl = new THREE.PointLight(0xff3020, 0.6, 12);
+      pl.position.set(tu, th + 1.2, tv);
+      g.add(pl);
+    }
+  });
 
   // Subtle OSM real-world POI markers fetched via Overpass (e.g. 枫叶广场, 富虹酒店, 满宝馄饨)
   if (gisDetails?.pois?.length) {
