@@ -21,6 +21,7 @@ export function buildOvertureCity(
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
 
   const cWallTmp = new THREE.Color();
@@ -57,6 +58,7 @@ export function buildOvertureCity(
     const baseY = getHeight(cx, cz) - 0.5;
     const h = Math.max(4.0, Math.min(130, rawH || 14));
     const topY = baseY + h;
+    let perimeterUv = 0;
 
     // Subtle color variation based on height & class
     const pIdx = bi % wallPalette.length;
@@ -92,6 +94,14 @@ export function buildOvertureCity(
       );
       normals.push(nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz);
       colors.push(br, bg, bb, br, bg, bb, tr, tg, tb, tr, tg, tb);
+      // 夜窗贴图 UV：u=沿墙米数/3.2（每 3.2m 一扇窗），v=层高 2.6m 一行
+      const wallLenUv = (perimeterUv + len) / 3.2;
+      const u0 = perimeterUv / 3.2;
+      const v0 = 0;
+      const v1 = Math.max(0.6, Math.min(4, h / 2.6));
+      uvs.push(u0, v0, wallLenUv, v0, wallLenUv, v1, u0, v1);
+      perimeterUv += len;
+
       indices.push(vOffset, vOffset + 1, vOffset + 2, vOffset, vOffset + 2, vOffset + 3);
       vOffset += 4;
     }
@@ -105,6 +115,7 @@ export function buildOvertureCity(
           positions.push(contour[i].x, topY, contour[i].y);
           normals.push(0, 1, 0);
           colors.push(cRoofTmp.r, cRoofTmp.g, cRoofTmp.b);
+          uvs.push(0, 0);
         }
         for (let t = 0; t < tris.length; t++) {
           const [i0, i1, i2] = tris[t];
@@ -123,7 +134,11 @@ export function buildOvertureCity(
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
+
+  // 夜间亮窗贴图：确定性窗格（暖黄/冷蓝随机亮灯），墙面 UV 平铺
+  const winTex = createNightWindowTexture();
 
   const mat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -131,6 +146,9 @@ export function buildOvertureCity(
     roughness: 0.85,
     metalness: 0.05,
     side: THREE.DoubleSide,
+    emissiveMap: winTex,
+    emissive: new THREE.Color('#000000'),
+    emissiveIntensity: 0,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -142,12 +160,12 @@ export function buildOvertureCity(
   nightCallbacks.push((isNight, isRainy) => {
     if (isRainy) {
       mat.color.set('#556070');
-      mat.emissive.set('#2c2419');
-      mat.emissiveIntensity = 0.25;
+      mat.emissive.set('#d9b26a');
+      mat.emissiveIntensity = 0.30;
     } else if (isNight) {
       mat.color.set('#64748b');
-      mat.emissive.set('#382d1b');
-      mat.emissiveIntensity = 0.35;
+      mat.emissive.set('#ffd9a0');
+      mat.emissiveIntensity = 0.62;
     } else {
       mat.color.set('#f8fafc');
       mat.emissive.set('#000000');
@@ -156,4 +174,37 @@ export function buildOvertureCity(
   });
 
   return { mesh, count: payload.buildings.length };
+}
+
+/** 5126 栋城景夜间亮窗贴图（8 行 × 16 列窗格，约 1/4 随机亮灯） */
+function createNightWindowTexture(): THREE.CanvasTexture {
+  const cw = 512;
+  const ch = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#101218';
+  ctx.fillRect(0, 0, cw, ch);
+  const cols = 16;
+  const rows = 8;
+  const cwpx = cw / cols;
+  const chpx = ch / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const hash = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453;
+      const hf = hash - Math.floor(hash);
+      if (hf < 0.24) {
+        ctx.fillStyle = hf < 0.08 ? '#ffe3a0' : hf < 0.16 ? '#cfe8ff' : '#ffd9a0';
+      } else {
+        ctx.fillStyle = '#151a22';
+      }
+      ctx.fillRect(c * cwpx + 3, r * chpx + 3, cwpx - 6, chpx - 6);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
 }

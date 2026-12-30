@@ -13,6 +13,7 @@ import { buildCloudSea } from './world/cloudSea';
 import { loadBlenderLandmarks } from './world/landmarksLoader';
 import { buildCampus } from './world/campusBuilder';
 import { buildStreetAndCommunity } from './world/streetAndCommunityBuilder';
+import { GlbManifestLoader } from './world/manifestLoader';
 import { buildStylizedGrass } from './world/stylizedGrass';
 import { PlayerController } from './player/controller';
 import { buildNpcsAndMemories } from './interaction/npcsAndMemories';
@@ -151,6 +152,15 @@ async function boot() {
     player.teleportLocal(defaultSpawn.u, defaultSpawn.v, defaultSpawn.yaw ?? -1.35, false);
     player.pitch = 0.14;
     player.camDist = 6.2;
+
+    // 豆包 Blender .glb manifest 加载器：有 manifest.json 就自动按坐标挂载替换简模，
+    // player_ 前缀条目注入为骑行载具替换模型；无文件/404 时静默保留简模
+    const manifestLoader = new GlbManifestLoader(scene);
+    player.bikeOverride = (type) =>
+      manifestLoader.getModel(type === 'ninebot' ? 'ninebot' : type === 'scooter' ? 'scooter' : 'bike');
+    void manifestLoader.load().then((n) => {
+      if (n > 0) hud?.showToast(`已接入豆包导出的 ${n} 个 .glb 模型 ✓`);
+    });
 
     hud = new CampusHUD(chunk, parcel, proj, satMeta, {
       onHourChange: (hour) => {
@@ -453,6 +463,7 @@ async function boot() {
       get vrmReady() { return player.isVrmLoaded(); },
       get overtureCount() { return overtureCity?.count || 0; },
       get landmarksLoaded() { return landmarksLoaded; },
+      setLocalView,
       setPreset,
       testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {
         if (!Array.isArray(waypoints) || waypoints.length < 2) {

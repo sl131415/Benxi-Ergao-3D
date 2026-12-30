@@ -178,27 +178,27 @@ function createOpenStairTowerShell(
   const floorCount = Math.max(1, Math.round(baseH / 3.6));
   const floorH = baseH / floorCount;
 
-  // 深墨绿玻璃幕墙本体（透出内侧绿色发光条，不再使用随机绿斑贴图）
+  // 青黑反光玻璃幕墙本体（抖音 1:1：深青黑玻璃 + 深色铝框分格 + 内侧青色发光条）
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x0e1a14,
+    color: 0x0b1a26,
     transparent: true,
     opacity: 0.55,
-    roughness: 0.15,
-    metalness: 0.2,
+    roughness: 0.12,
+    metalness: 0.25,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const brickMat = toonMat(brickColor);
   const trimMat = toonMat('#e5e3dd');
-  const mullionMat = new THREE.MeshStandardMaterial({ color: '#1A1D1A', metalness: 0.6, roughness: 0.4 });
+  const mullionMat = new THREE.MeshStandardMaterial({ color: '#14171c', metalness: 0.62, roughness: 0.38 });
   const glowMat = new THREE.MeshStandardMaterial({
-    color: 0x1e7a3a,
-    emissive: 0x2fa84f,
-    emissiveIntensity: 1.3,
+    color: 0x0e7490,
+    emissive: 0x22d3ee,
+    emissiveIntensity: 1.15,
     transparent: true,
     opacity: 0.95,
   });
-  const bandMat = new THREE.MeshStandardMaterial({ color: 0x7be08a, emissive: 0x7be08a, emissiveIntensity: 1.6 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x67e8f9, emissiveIntensity: 1.5 });
 
   nightCallbacks.push((isNight) => {
     glowMat.emissiveIntensity = isNight ? 1.9 : 1.3;
@@ -288,6 +288,94 @@ function createOpenStairTowerShell(
   g.add(exitSign);
 
   return g;
+}
+
+/** 6F 红砖校名塔楼：竖排白字「本溪市第二高级中学」+ 白色镂空方框塔冠（抖音 1:1 实拍校准） */
+function createNameTower(
+  u: number,
+  v: number,
+  w: number,
+  d: number,
+  floors: number,
+  floorHeight: number,
+  brickColor: string,
+  topWhite: string,
+  roofColor: string,
+  nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>
+): THREE.Group {
+  const h = floors * floorHeight;
+  const g = new THREE.Group();
+  g.position.set(u, 0, v);
+
+  const body = makeBrickBox(w, h, d, floors, 3, 3, brickColor, topWhite, roofColor, nightCallbacks);
+  body.position.y = h / 2;
+  g.add(body);
+
+  // 白色镂空方框塔冠：底台 + 四角立柱 + 顶部回形梁（中空透天）
+  const crownMat = toonMat('#F4F2EC');
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.5, d + 0.5), crownMat);
+  cap.position.y = h + 0.25;
+  cap.castShadow = true;
+  g.add(cap);
+  const postH = 3.4;
+  [-1, 1].forEach((sx) => {
+    [-1, 1].forEach((sz) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, postH, 0.55), crownMat);
+      post.position.set(sx * (w / 2 - 0.28), h + 0.5 + postH / 2, sz * (d / 2 - 0.28));
+      post.castShadow = true;
+      g.add(post);
+    });
+  });
+  const ringY = h + 0.5 + postH;
+  const beamN = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.55, 0.55), crownMat);
+  beamN.position.set(0, ringY, -(d / 2 - 0.28));
+  g.add(beamN);
+  const beamS = beamN.clone();
+  beamS.position.z = d / 2 - 0.28;
+  g.add(beamS);
+  const beamW = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, d + 0.5), crownMat);
+  beamW.position.set(-(w / 2 - 0.28), ringY, 0);
+  g.add(beamW);
+  const beamE = beamW.clone();
+  beamE.position.x = w / 2 - 0.28;
+  g.add(beamE);
+
+  // 竖排白字「本溪市第二高级中学」（正立面朝南 · 面向校门）
+  const textTex = createVerticalNameTexture('本溪市第二高级中学');
+  const textPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 15.4),
+    new THREE.MeshBasicMaterial({ map: textTex, transparent: true, side: THREE.DoubleSide })
+  );
+  textPlane.position.set(0, 9.8, d / 2 + 0.06);
+  g.add(textPlane);
+
+  return g;
+}
+
+/** 竖排白字贴图（红砖塔楼校名牌，逐字竖排 + 白字阴影） */
+function createVerticalNameTexture(text: string): THREE.CanvasTexture {
+  const chars = Array.from(text);
+  const cw = 256;
+  const ch = Math.max(256, chars.length * 108 + 40);
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.font = 'bold 96px "Microsoft YaHei", "SimHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  chars.forEach((chr, i) => {
+    const y = 54 + i * 108;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillText(chr, cw / 2 + 4, y + 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(chr, cw / 2, y);
+  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
 function createGreenHoop(facingX: number): THREE.Group {
@@ -440,6 +528,14 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
     campusGroup.add(shell);
     addFacadeBeltLines(campusGroup, w.u, w.v, w.width, w.depth, w.floors, w.floorHeight);
   }
+
+  // 3b. 6F 红砖校名塔楼（紧邻中部青黑玻璃楼梯塔左侧 · 竖排白字 + 白色镂空方框塔冠）
+  const nameTower = createNameTower(
+    72.7, 56, 9.5, 9.5, 6, 3.6,
+    ec.wallBrickColor, ec.wallTopWhiteColor, ec.roofColor, nightCallbacks
+  );
+  campusGroup.add(nameTower);
+  physics.addBoxCollider(72.7, 56, 9.5, 9.5, 0, 21.6, '校名塔楼');
 
   // 4. Connected Underground World: B1 Art Center (-4.0m) <-> B2 Student Canteen (-8.0m)
   const ug = buildUndergroundWorld(campusGroup, physics);

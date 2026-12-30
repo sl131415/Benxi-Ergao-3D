@@ -402,6 +402,13 @@ export function createTaizichengTowerFacadeTexture(
       ctx.fillRect(w * 0.52, f * rh + 2, 5, Math.max(3, rh * 0.36));
     }
   }
+  // 抖音实拍：米黄外墙 + 亮蓝色竖向窗间带（富虹·太子城围栏外住宅楼 1:1）
+  if (!nightMode) {
+    for (let c = 1; c < cols; c += 2) {
+      ctx.fillStyle = '#2f6fd6';
+      ctx.fillRect(c * rw - 2, 2, 4, h - 4);
+    }
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

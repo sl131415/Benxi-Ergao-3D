@@ -44,6 +44,8 @@ export class PlayerController {
   public viewMode: ViewMode = 'tpp';
   /** 当前实时速度（km/h，供 HUD 大表盘） */
   public kmh = 0;
+  /** 豆包 Blender 导出的载具替换模型（manifest 加载后注入） */
+  public bikeOverride: ((type: BikeType) => THREE.Group | null) | null = null;
 
   private sitLookTarget: THREE.Vector3 | null = null;
   private savedPosBeforeSit = new THREE.Vector3();
@@ -267,6 +269,17 @@ export class PlayerController {
 
   // ==================== GTA-6 骑行系统 ====================
 
+  /** 创建载具：优先使用豆包 Blender 导出的 .glb 替换模型，否则程序化简模 */
+  private createBikeRig(type: BikeType): BikeRig {
+    const rig = buildBikeModel(type);
+    const over = this.bikeOverride?.(type);
+    if (over) {
+      rig.group.clear();
+      rig.group.add(over);
+    }
+    return rig;
+  }
+
   /** [Q] 召唤/切换「浅青白九号电动车」与「橙色鬼火踏板」 */
   public summonOrSwitchBike() {
     if (this.isSitting || this.isAerial) return;
@@ -279,7 +292,7 @@ export class PlayerController {
       const oldSpeed = b.speed;
       const oldHeading = b.heading;
       this.scene.remove(b.group);
-      const rig = buildBikeModel(nextType);
+      const rig = this.createBikeRig(nextType);
       const nb: BikeState = { rig, group: rig.group, heading: oldHeading, speed: oldSpeed, lean: 0, steerInput: 0, wheelSpin: b.wheelSpin };
       this.bike = nb;
       this.scene.add(nb.group);
@@ -288,13 +301,13 @@ export class PlayerController {
     }
 
     if (!this.bike) {
-      const rig = buildBikeModel(nextType);
+      const rig = this.createBikeRig(nextType);
       this.bike = { rig, group: rig.group, heading: this.yaw + Math.PI, speed: 0, lean: 0, steerInput: 0, wheelSpin: 0 };
       this.scene.add(rig.group);
     } else {
       // 已有车：换车型并挪到主角身旁
       this.scene.remove(this.bike.group);
-      const rig = buildBikeModel(nextType);
+      const rig = this.createBikeRig(nextType);
       this.bike = { rig, group: rig.group, heading: this.yaw + Math.PI, speed: 0, lean: 0, steerInput: 0, wheelSpin: 0 };
       this.scene.add(rig.group);
     }

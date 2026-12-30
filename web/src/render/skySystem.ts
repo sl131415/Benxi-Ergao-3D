@@ -321,14 +321,37 @@ export class SkySystem {
       nightFactor = 0;
       label = '晴朗午间';
     } else if (h >= 15.5 && h < 19.2) {
+      // 17:12 晚霞色温调优：午后天光 → 17.2h 暖橙紫晚霞峰值 → 18.6h 深紫红暮色 → 入夜
       const t = (h - 15.5) / 3.7;
-      top.lerpColors(new THREE.Color('#3a4657'), new THREE.Color(SKY_TOP), t);
-      hor.lerpColors(new THREE.Color('#9a8d80'), new THREE.Color(SKY_HORIZON), t);
-      bot.lerpColors(new THREE.Color('#5a6474'), new THREE.Color(SKY_MID), t);
-      sunCol.lerpColors(new THREE.Color('#ffd9b0'), new THREE.Color('#e0a878'), t);
-      fogCol.lerpColors(new THREE.Color(FOG_COLOR), new THREE.Color('#6f7784'), t);
-      sunInt = 1.7 - t * 0.85;
-      hemiInt = 0.8 - t * 0.3;
+      const c = (from: string, to: string, f: number) => new THREE.Color(from).lerp(new THREE.Color(to), Math.max(0, Math.min(1, f)));
+      if (t < 0.45) {
+        const k = t / 0.45;
+        top.copy(c('#3a4657', '#4c3a66', k));
+        hor.copy(c('#9a8d80', '#ff9d5c', k));
+        bot.copy(c('#5a6474', '#6b4a4a', k));
+        sunCol.copy(c('#ffd9b0', '#ffb066', k));
+        fogCol.copy(c(FOG_COLOR, '#b98a72', k));
+        sunInt = 1.7 - k * 0.45;
+        hemiInt = 0.8 - k * 0.18;
+      } else if (t < 0.8) {
+        const k = (t - 0.45) / 0.35;
+        top.copy(c('#4c3a66', '#241f3d', k));
+        hor.copy(c('#ff9d5c', '#a8573a', k));
+        bot.copy(c('#6b4a4a', '#332a3d', k));
+        sunCol.copy(c('#ffb066', '#d98a5a', k));
+        fogCol.copy(c('#b98a72', '#6a5a6e', k));
+        sunInt = 1.25 - k * 0.55;
+        hemiInt = 0.62 - k * 0.2;
+      } else {
+        const k = (t - 0.8) / 0.2;
+        top.copy(c('#241f3d', '#0b1120', k));
+        hor.copy(c('#a8573a', '#1f2937', k));
+        bot.copy(c('#332a3d', '#0f172a', k));
+        sunCol.copy(c('#d98a5a', '#93c5fd', k));
+        fogCol.copy(c('#6a5a6e', '#172033', k));
+        sunInt = 0.7 - k * 0.15;
+        hemiInt = 0.42;
+      }
       nightFactor = Math.max(0, (t - 0.55) / 0.45) * 0.55;
       label = '本溪晚霞';
     } else {
