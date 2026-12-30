@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createNameTagSprite, createSignTexture, toonMat } from '../render/toonMaterials';
 import type { WalkPhysics } from '../player/walkPhysics';
+import { PedestrianSystem, TrafficSystem } from './trafficSystem';
 
 export interface GisDetailData {
   pois?: Array<{ id: number; name: string; kind: string; u: number; v: number }>;
@@ -748,6 +749,162 @@ export function buildStreetAndCommunity(
     });
   }
 
+  // === 6. 「活城市」烟火气：黄黑隔离带 / 智能红绿灯 / AI 车流 / 行人 NPC / 枫叶季灯箱 ===
+  // 黄黑隔离带（东街 + 南街中线，斑马线处断开；纯视觉无碰撞，绝不阻挡任何验真路径）
+  const medianMatY = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.6 });
+  const medianMatB = new THREE.MeshStandardMaterial({ color: '#111318', roughness: 0.6 });
+  const medianGeo = new THREE.BoxGeometry(0.5, 0.9, 0.26);
+  const medianPts: Array<[number, number, number]> = []; // x(u), z(v), 0=竖直段(沿v) 1=水平段(沿u)
+  for (let v = -40; v <= 146; v += 4) {
+    const skip = (v > 63 && v < 76) || (v > 100 && v < 112) || (v > 123 && v < 134);
+    if (!skip) medianPts.push([143, v, 0]);
+  }
+  for (let u = -92; u <= 148; u += 4) {
+    const skip = u > 75 && u < 93;
+    if (!skip) medianPts.push([u, 152, 1]);
+  }
+  const medY = new THREE.InstancedMesh(medianGeo, medianMatY, medianPts.length);
+  const medB = new THREE.InstancedMesh(medianGeo, medianMatB, medianPts.length);
+  const medDummy = new THREE.Object3D();
+  let medYi = 0;
+  let medBi = 0;
+  medianPts.forEach(([mu, mv, axis], i) => {
+    medDummy.position.set(mu, 0.45, mv);
+    medDummy.rotation.set(0, axis === 0 ? 0 : Math.PI / 2, 0);
+    medDummy.updateMatrix();
+    if (i % 2 === 0) medY.setMatrixAt(medYi++, medDummy.matrix);
+    else medB.setMatrixAt(medBi++, medDummy.matrix);
+  });
+  medY.count = Math.max(1, medYi);
+  medB.count = Math.max(1, medBi);
+  medY.castShadow = true;
+  medB.castShadow = true;
+  g.add(medY, medB);
+
+  // AI 移动车流：峪溪街(东街双向) + 翠溪路(南街双向) + 峪溪街电动车道（InstancedMesh 低 DrawCall）
+  const traffic = new TrafficSystem(
+    g,
+    [
+      { x: 138.2, z: 131.5, offset: 0 },   // 东临街门斑马线红绿灯
+      { x: 86.0, z: 156.8, offset: 6.5 },  // 南主校门斑马线红绿灯
+    ],
+    [
+      {
+        points: [
+          { x: 138.8, z: 150 }, { x: 138.8, z: -38 },
+          { x: 147.2, z: -38 }, { x: 147.2, z: 150 },
+        ],
+        closed: true, speedKmh: 30, vehicle: 'car', count: 6,
+      },
+      {
+        points: [
+          { x: -88, z: 148.7 }, { x: 148, z: 148.7 },
+          { x: 148, z: 155.3 }, { x: -88, z: 155.3 },
+        ],
+        closed: true, speedKmh: 26, vehicle: 'car', count: 4,
+      },
+      {
+        points: [
+          { x: 147.9, z: -38 }, { x: 147.9, z: 146 },
+          { x: 147.3, z: 146 }, { x: 147.3, z: -38 },
+        ],
+        closed: true, speedKmh: 17, vehicle: 'ebike', count: 4,
+      },
+    ]
+  );
+
+  // 人行道走动学生/居民（校服学生 2 组 + 居民 2 组）
+  const pedestrians = new PedestrianSystem(g, [
+    { points: [{ x: 155.0, z: -18 }, { x: 155.0, z: 62 }], speed: 1.05, isStudent: true, uniform: true, hairColor: '#1e293b' },
+    { points: [{ x: 154.4, z: 62 }, { x: 154.4, z: -18 }], speed: 0.95, isStudent: true, uniform: true, hairColor: '#7c3aed', isFemale: true, bagColor: '#4f46e5' },
+    { points: [{ x: 131.5, z: 8 }, { x: 131.5, z: 140 }], speed: 1.0, isStudent: true, uniform: true, hairColor: '#3b2f2f' },
+    { points: [{ x: -78, z: 161.8 }, { x: 146, z: 161.8 }], speed: 0.85, isStudent: false, hairColor: '#4b5563', bagColor: '#78350f' },
+    { points: [{ x: 146, z: 161.0 }, { x: -78, z: 161.0 }], speed: 0.8, isStudent: false, hairColor: '#b45309', isFemale: true, bagColor: '#831843' },
+    { points: [{ x: 190, z: 66 }, { x: 214, z: 66 }, { x: 214, z: 82 }, { x: 190, z: 82 }], speed: 0.9, isStudent: false, hairColor: '#0f172a', bagColor: '#14532d' },
+  ]);
+
+  // 「本溪枫叶季」竖向灯箱（峪溪街 · 二高文具旁）
+  const mapleGroup = new THREE.Group();
+  mapleGroup.position.set(150.2, 0.14, 88.0);
+  const mapleTex = createMapleLightboxTexture();
+  const mapleBoardMat = new THREE.MeshStandardMaterial({
+    map: mapleTex,
+    emissive: new THREE.Color('#ffedd5'),
+    emissiveMap: mapleTex,
+    emissiveIntensity: 0.55,
+    roughness: 0.6,
+  });
+  const mapleBoard = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 4.8), mapleBoardMat);
+  mapleBoard.position.set(0, 3.0, 0);
+  mapleBoard.rotation.y = -Math.PI / 2;
+  mapleGroup.add(mapleBoard);
+  const mapleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 5.0, 2.7), toonMat('#7c2d12'));
+  mapleFrame.position.set(-0.05, 3.0, 0);
+  mapleGroup.add(mapleFrame);
+  const maplePost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.1, 8), toonMat('#334155'));
+  maplePost.position.set(0, 0.55, 0);
+  mapleGroup.add(maplePost);
+  g.add(mapleGroup);
+  const mapleGlow = new THREE.PointLight('#ffb27d', 0, 9, 1.6);
+  mapleGlow.position.set(149.6, 3.4, 88.0);
+  g.add(mapleGlow);
+  nightCallbacks.push((isNight) => {
+    mapleBoardMat.emissiveIntensity = isNight ? 1.15 : 0.55;
+    mapleGlow.intensity = isNight ? 7 : 0;
+  });
+
+  // 补充蓝底白字本溪路牌
+  g.add(buildRoadSign(134.0, 6.0, -Math.PI / 2, '峪溪街', '太子城四期 · 北段', '#1d4ed8'));
+  g.add(buildRoadSign(152.5, 3.5, -Math.PI / 2, '← 滨河北路', '太子河景观带', '#1d4ed8'));
+  g.add(buildRoadSign(-2.0, 157.0, 0, '峪溪街 →', '翠溪路 · 二高南门', '#1d4ed8'));
+
   campusGroup.add(g);
-  return { group: g };
+  return { group: g, traffic, pedestrians };
+}
+
+/** 「本溪枫叶季」灯箱贴图：暗红渐变底 + 手绘五角枫叶 + 白字 */
+function createMapleLightboxTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#3a0d0d');
+  grad.addColorStop(0.5, '#7c1d1d');
+  grad.addColorStop(1, '#451a03');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(14, 14, 228, 484);
+  // 手绘枫叶（五裂）
+  ctx.fillStyle = '#e11d2e';
+  ctx.beginPath();
+  const leaf = (cx: number, cy: number, r: number) => {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      const tipX = cx + Math.cos(a) * r;
+      const tipY = cy + Math.sin(a) * r;
+      const midA = a + Math.PI / 5;
+      const mx = cx + Math.cos(midA) * r * 0.42;
+      const my = cy + Math.sin(midA) * r * 0.42;
+      if (i === 0) ctx.moveTo(tipX, tipY);
+      else ctx.lineTo(tipX, tipY);
+      ctx.quadraticCurveTo(mx, my, cx, cy);
+    }
+    ctx.closePath();
+  };
+  leaf(128, 180, 92);
+  ctx.fill();
+  ctx.fillStyle = '#ffd7d7';
+  ctx.font = 'bold 40px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('本溪枫叶季', 128, 356);
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+  ctx.fillText('太子城 · 秋', 128, 414);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

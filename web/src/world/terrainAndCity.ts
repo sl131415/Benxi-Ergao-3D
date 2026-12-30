@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { ChunkData, ParcelData, SatelliteMeta } from '../types';
-import { localToWorld } from '../types';
+import { localToWorld, worldToLocal } from '../types';
 import { toonMat, createNameTagSprite, createTaizichengTowerFacadeTexture } from '../render/toonMaterials';
 import type { WalkPhysics } from '../player/walkPhysics';
 import { UNDERGROUND_ENTRANCES } from './undergroundBuilder';
+import { TrafficSystem } from './trafficSystem';
 
 export function createElevationSampler(chunk: ChunkData) {
   const { size, bbox, baseElevationM, values } = chunk.elevation;
@@ -132,6 +133,7 @@ export interface CityBuildResult {
   roadGroup: THREE.Group;
   nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>;
   beaconLights: THREE.Mesh[];
+  traffic: TrafficSystem | null;
 }
 
 export function buildTerrainAndCity(
@@ -439,5 +441,44 @@ export function buildTerrainAndCity(
 
   scene.add(group);
 
-  return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights };
+  // 9. 「滨河北路」远山 AI 车流（校园北侧东西向次干道，双向 + 电动车道，InstancedMesh 零新 DrawCall 压力）
+  let farTraffic: TrafficSystem | null = null;
+  const campusLocal = { u: 63, v: 70 };
+  let bestRoad: { points: Array<{ x: number; z: number }> } | null = null;
+  let bestScore = Infinity;
+  for (const r of chunk.roads) {
+    if (!r.points || r.points.length < 3) continue;
+    const mid = worldToLocal(
+      (r.points[0].x + r.points[r.points.length - 1].x) / 2,
+      (r.points[0].z + r.points[r.points.length - 1].z) / 2,
+      parcel.frame
+    );
+    if (mid.v > -25) continue; // 只取校园北侧道路
+    const score = Math.hypot(mid.u - campusLocal.u, mid.v - campusLocal.v);
+    if (score < bestScore) {
+      bestScore = score;
+      bestRoad = r;
+    }
+  }
+  if (bestRoad) {
+    const localPts = bestRoad.points.map((p) => {
+      const l = worldToLocal(p.x, p.z, parcel.frame);
+      return { x: l.u, z: l.v };
+    });
+    farTraffic = new TrafficSystem(
+      cityRotGroup,
+      [],
+      [
+        { points: localPts, closed: false, speedKmh: 42, vehicle: 'car', count: 3, lateral: 2.4 },
+        { points: localPts, closed: false, speedKmh: 34, vehicle: 'car', count: 2, lateral: -2.4, direction: -1 },
+        { points: localPts, closed: false, speedKmh: 20, vehicle: 'ebike', count: 3, lateral: 5.6 },
+      ],
+      (lx, lz) => {
+        const w = localToWorld(lx, lz, parcel.frame);
+        return getHeight(w.x, w.z);
+      }
+    );
+  }
+
+  return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights, traffic: farTraffic };
 }

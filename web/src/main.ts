@@ -88,7 +88,7 @@ async function boot() {
 
     const campus = buildCampus(scene, parcel);
     const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData, campus.physics);
-    buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
+    const street = buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
     const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, getHeight, city.nightCallbacks) : null;
     const cloudSea = buildCloudSea(scene);
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
@@ -247,6 +247,10 @@ async function boot() {
       cloudSea.update(elapsed, dt);
       grass.update(elapsed);
       interactables.update(elapsed, dt, player.position);
+      // 「活城市」AI 车流 + 人行道 NPC
+      street.traffic.update(dt, elapsed);
+      street.pedestrians.update(dt);
+      if (city.traffic) city.traffic.update(dt, elapsed);
 
       const shotMsg = bball.update(dt);
       if (shotMsg) hud.showToast(shotMsg);
