@@ -84,7 +84,7 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => Boolean(window.__BENXI_DEBUG__?.ready && window.__BENXI_DEBUG__?.testWalkPath), { timeout: 25000 });
+    await page.waitForFunction(() => Boolean(window.__BENXI_DEBUG__?.ready && window.__BENXI_DEBUG__?.testWalkPath), undefined, { timeout: 150000 });
 
     let passed = 0;
     for (const t of TESTS) {

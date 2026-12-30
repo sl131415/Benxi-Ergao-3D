@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.8.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.8.0)
+[![Version](https://img.shields.io/badge/Version-v0.9.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.9.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -151,7 +151,9 @@ npm start
 - [x] **V0.1–V0.3**：真实 OSM 太子城围墙、6×5.5 km 大地图、1–5F 全楼道/教室、轻原神泛光与风动草地
 - [x] **V0.5**：地下 `-2F 食堂 ↔ -1F 艺术中心` 精准开洞互通、敞开双校门、峪溪街商业街与社区广场（`5/5` 实走全 PASS）
 - [x] **V0.6**：Overture Maps `5,126` 栋真实建筑、真 VRoid `.vrm` 双主角 + 无缝回退、Blender 4.2 三座地标 `.glb`、`AnimeOutlinePass` 描边 + 3 层立体云海
-- [x] **V0.7（当前版本）**：本溪二高 1:1 紫色校服、双车型骑行、三视角 + 无限体力 3 倍速、GTA 风格 HUD + 主线导航 + 圆形小地图、AI 车流红绿灯行人、实景教学楼精修、5,126 栋夜灯、豆包 Blender `.glb` manifest 接入
+- [x] **V0.7**：本溪二高 1:1 紫色校服、双车型骑行、三视角 + 无限体力 3 倍速、GTA 风格 HUD + 主线导航 + 圆形小地图、AI 车流红绿灯行人、实景教学楼精修、5,126 栋夜灯、豆包 Blender `.glb` manifest 接入
+- [x] **V0.8**：地下大两层扩建（B1 艺术中心 74m×66m / B2 食堂+体育中心 88m×64m）、双入口按实拍标注重定位、教学楼楼梯折返轴向修复、GitHub Actions CI 恢复绿灯
+- [x] **V0.9（当前版本）**：校园围墙 2.0 真墙整圈实装（墙裙 + 铁艺栅栏 + 红砖方柱，三豁口精确让位）、富虹·太子城西苑/北苑街区 + 西街北街市政路开建
 - [ ] **V1.0（规划中）**：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
 
 ---
@@ -159,6 +161,13 @@ npm start
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.9.0 · 2026-12-30 「围墙 2.0 · 富虹太子城」
+<small>
+- 🧱 **校园围墙真墙实装**：按真实校界 6 点坐标整圈重建——蘑菇石墙裙 + 米白墙身 + 混凝土压顶 + 顶部黑横梁，上沿 1.36m 镂空矛尖铁艺栅栏，每 4.8m 一根红砖方柱带压顶帽；南门（16m）/东门（12m）/西南凹墙与地下双入口豁口全部精确让位，贴墙行走不穿模。
+- 🏘️ **富虹·太子城街区开建**：西街/北街市政路（沥青 + 双侧人行道 + 路缘石 + 中线黄线 + 5 条斑马线 + 路灯行道树 + 路边停车）、富虹·太子城西苑 3 栋 6 层板楼 + 凉亭与停车场、北苑 3 栋板楼、西南凹口口袋公园；6 栋楼全部带碰撞。
+- 📸 **验收升级**：自动截图机位从 14 个增至 18 个（新增南墙/西墙/西苑/北苑 4 机位），验证脚本超时放宽以适配首次进入的着色器编译耗时。
+</small>
 
 ### v0.8.0 · 2026-12-30 「地下城 · 双重扩张」
 <small>

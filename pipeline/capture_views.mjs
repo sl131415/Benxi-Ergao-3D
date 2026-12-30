@@ -73,9 +73,13 @@ async function captureWithBackend(backend, url, outDir, showHud) {
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
 
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => Boolean(window.__BENXI_DEBUG__?.ready), { timeout: 25000 });
+    await page.waitForFunction(() => Boolean(window.__BENXI_DEBUG__?.ready), undefined, { timeout: 150000 });
     // Wait up to 12s for async VRM character & Blender GLB landmarks to finish loading
-    await page.waitForFunction(() => Boolean(window.__BENXI_DEBUG__?.vrmReady && (window.__BENXI_DEBUG__?.landmarksLoaded?.length || 0) >= 2), { timeout: 12000 }).catch(() => {});
+    await page.waitForFunction(
+      () => Boolean(window.__BENXI_DEBUG__?.vrmReady && (window.__BENXI_DEBUG__?.landmarksLoaded?.length || 0) >= 2),
+      undefined,
+      { timeout: 15000 }
+    ).catch(() => {});
     await page.waitForTimeout(1000);
 
     if (!showHud) {

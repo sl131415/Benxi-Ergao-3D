@@ -22,3 +22,8 @@ Thumbs.db
 HANDOFF_WORKBUDDY_DOUBAO.md
 HANDOFF_WORKBUDDY_DOUBAO.html
 
+# 双打交接说明与 CI 调试克隆（含本机绝对路径，永不入库）
+AGENTS.md
+_ci_clone/
+
+

@@ -5,6 +5,7 @@ import { toonMat, createNameTagSprite, createTaizichengTowerFacadeTexture } from
 import type { WalkPhysics } from '../player/walkPhysics';
 import { UNDERGROUND_ENTRANCES } from './undergroundBuilder';
 import { TrafficSystem } from './trafficSystem';
+import { buildCampusPerimeterWall } from './campusWall';
 
 export function createElevationSampler(chunk: ChunkData) {
   const { size, bbox, baseElevationM, values } = chunk.elevation;
@@ -281,53 +282,8 @@ export function buildTerrainAndCity(
     campusFloorMat.metalness = isRainy ? 0.35 : 0.05;
   });
 
-  // Perimeter iron fence leaving clean openings at BOTH South Main Gate & East Street Gate!
-  const gateWorld = localToWorld(parcel.gate.u, parcel.gate.v, parcel.frame);
-  const eastGateWorld = parcel.eastGate
-    ? localToWorld(parcel.eastGate.u, parcel.eastGate.v, parcel.frame)
-    : null;
-  const wallBaseMat = toonMat('#d9d4c9');
-  const wallPillarMat = toonMat('#63382e');
-  const railBarMat = toonMat('#1e293b');
-  // 地下食堂南口（校墙外下穿楼梯）：围墙视觉需在此让出豁口
-  const canteenWellWorld = localToWorld(4.5, 120.0, parcel.frame);
-
-  for (let i = 0; i < cbPts.length; i++) {
-    const a = cbPts[i];
-    const b = cbPts[(i + 1) % cbPts.length];
-    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
-    const steps = Math.max(1, Math.floor(segLen / 10));
-    for (let s = 0; s < steps; s++) {
-      const t0 = s / steps;
-      const t1 = (s + 1) / steps;
-      const mx = a.x + (b.x - a.x) * ((t0 + t1) / 2);
-      const mz = a.z + (b.z - a.z) * ((t0 + t1) / 2);
-      if (Math.hypot(mx - gateWorld.x, mz - gateWorld.z) < 9.5) continue;
-      if (eastGateWorld && Math.hypot(mx - eastGateWorld.x, mz - eastGateWorld.z) < 7.5) continue;
-      if (Math.hypot(mx - canteenWellWorld.x, mz - canteenWellWorld.z) < 7.2) continue;
-
-      const x0 = a.x + (b.x - a.x) * t0;
-      const z0 = a.z + (b.z - a.z) * t0;
-      const x1 = a.x + (b.x - a.x) * t1;
-      const z1 = a.z + (b.z - a.z) * t1;
-      const wLen = Math.hypot(x1 - x0, z1 - z0);
-      const ang = -Math.atan2(z1 - z0, x1 - x0);
-
-      const base = new THREE.Mesh(new THREE.BoxGeometry(wLen, 0.9, 0.35), wallBaseMat);
-      base.position.set(mx, 0.45, mz);
-      base.rotation.y = ang;
-      group.add(base);
-
-      const fence = new THREE.Mesh(new THREE.BoxGeometry(wLen, 1.35, 0.12), railBarMat);
-      fence.position.set(mx, 1.58, mz);
-      fence.rotation.y = ang;
-      group.add(fence);
-
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.5, 0.6), wallPillarMat);
-      pillar.position.set(x0, 1.25, z0);
-      group.add(pillar);
-    }
-  }
+  // 校园围墙 2.0（v0.9）：米白实体墙 + 红砖方柱 + 矛尖铁艺栅栏，双校门 & 地下食堂南口楼梯精确留口
+  buildCampusPerimeterWall(group, chunk, parcel);
 
   // 6. Iconic Surrounding Fuhong Taizicheng High-Rise Towers (warm European orange-red roofs + obstacle beacons!)
   const cityRotGroup = new THREE.Group();

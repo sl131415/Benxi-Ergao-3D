@@ -13,6 +13,7 @@ import { buildCloudSea } from './world/cloudSea';
 import { loadBlenderLandmarks } from './world/landmarksLoader';
 import { buildCampus } from './world/campusBuilder';
 import { buildStreetAndCommunity } from './world/streetAndCommunityBuilder';
+import { buildTaizichengDistrict } from './world/taizichengDistrict';
 import { GlbManifestLoader } from './world/manifestLoader';
 import { buildStylizedGrass } from './world/stylizedGrass';
 import { PlayerController } from './player/controller';
@@ -25,7 +26,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.8.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.9.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -57,7 +58,7 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.8.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.9.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -77,9 +78,12 @@ async function boot() {
     loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
 
     const scene = new THREE.Scene();
+    (window as any).__BENXI_SCENE__ = scene;
+    (window as any).__BENXI_THREE__ = THREE;
     scene.fog = new THREE.FogExp2('#cbe8fc', 0.00055);
 
     const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 6500);
+    (window as any).__BENXI_CAM__ = camera;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -98,6 +102,7 @@ async function boot() {
     const campus = buildCampus(scene, parcel);
     const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData, campus.physics);
     const street = buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
+    buildTaizichengDistrict(campus.campusGroup, campus.physics, city.nightCallbacks);
     const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, getHeight, city.nightCallbacks) : null;
     const cloudSea = buildCloudSea(scene);
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
@@ -410,6 +415,10 @@ async function boot() {
       else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
       else if (name === 'underground_entrances') setLocalView(22.0, 138.0, 42.0, 14.0, 50.0, 0.0, false, 14.8);
       else if (name === 'street_community') setLocalView(132.5, 124, 5.2, 168, 94, 4.0, false, 16.0);
+      else if (name === 'wall_south') setLocalView(56.0, 156.0, 3.2, 76.0, 140.6, 1.8, false, 16.2);
+      else if (name === 'wall_west') setLocalView(-17.0, 40.0, 3.0, 0.0, 62.0, 1.9, false, 15.8);
+      else if (name === 'taizicheng_west') setLocalView(-72.0, 6.0, 46.0, -34.0, 70.0, 0.0, false, 15.5);
+      else if (name === 'taizicheng_north') setLocalView(36.0, -48.0, 40.0, 74.0, -18.0, 0.0, false, 15.5);
       else if (name === 'vrm_hero_closeup') {
         player.teleportLocal(28.0, 72.0, 0.0, false);
         player.avatar.visible = true;
@@ -468,6 +477,10 @@ async function boot() {
         'b2_gym',
         'underground_entrances',
         'street_community',
+        'wall_south',
+        'wall_west',
+        'taizicheng_west',
+        'taizicheng_north',
         'vrm_hero_closeup',
         'blender_landmark',
         'overture_cloud_aerial',
