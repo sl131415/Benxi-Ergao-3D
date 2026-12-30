@@ -8,6 +8,7 @@ import type { WalkPhysics } from './walkPhysics';
 import { buildBikeModel } from './bikeModels';
 import type { BikeRig, BikeType } from './bikeModels';
 import { detectFootSurface, FootstepAudio } from './footstepAudio';
+import { VehicleAudio } from './vehicleAudio';
 
 export type ViewMode = 'tpp' | 'fpp' | 'orbit';
 
@@ -55,6 +56,12 @@ export class PlayerController {
   private orbitAngle = 0;
   private stepAccum = 0;
   private footstep = new FootstepAudio();
+  private bikeAudio = new VehicleAudio();
+  /** 加速 buff（吃烤豆皮等）：剩余秒数与速度倍率 */
+  private boostTime = 0;
+  private boostMult = 1;
+  /** 骑行累计时间（悬挂起伏 / 转向灯闪烁相位） */
+  private rideElapsed = 0;
   private scene: THREE.Scene;
 
   private getHeight: (x: number, z: number) => number;
@@ -148,6 +155,8 @@ export class PlayerController {
         this.toggleMount();
       } else if (code === 'KeyQ' && !this.isSitting && !this.isAerial && !hudModalOpen()) {
         this.summonOrSwitchBike();
+      } else if (code === 'KeyH' && isFresh && this.isRiding) {
+        this.bikeAudio.horn();
       } else if (code === 'KeyV' && isFresh && !this.isSitting) {
         this.cycleViewMode();
       } else if (code === 'Space' && isFresh && !this.isAerial && !this.isSitting && !this.grounded && !this.isRiding) {
@@ -273,14 +282,49 @@ export class PlayerController {
     if (over) {
       rig.group.clear();
       rig.group.add(over);
+      if (rig.kind === 'car') {
+        // 精模替换后旧轮节点已脱离场景，重新按节点名/材质名收集
+        rig.wheelNodes = {};
+        rig.carLights = {};
+      }
     }
+    if (rig.kind === 'car') this.collectCarParts(rig);
     return rig;
   }
 
-  /** [Q] 召唤/切换「浅青白九号电动车」与「橙色鬼火踏板」 */
+  /** 从车辆模型（简模兜底或 glb 精模）里收集四轮节点与车灯材质 */
+  private collectCarParts(rig: BikeRig) {
+    const nodes = rig.wheelNodes ?? (rig.wheelNodes = {});
+    const lights = rig.carLights ?? (rig.carLights = {});
+    const want = ['car_headlight', 'car_taillight', 'car_turn_l', 'car_turn_r'];
+    rig.group.traverse((o) => {
+      const n = (o.name || '').toLowerCase();
+      if (n === 'wheel_fl') nodes.fl = o;
+      else if (n === 'wheel_fr') nodes.fr = o;
+      else if (n === 'wheel_rl') nodes.rl = o;
+      else if (n === 'wheel_rr') nodes.rr = o;
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        const mn = (m?.name || '').toLowerCase();
+        for (const key of want) {
+          if (mn.includes(key) && (m as THREE.MeshStandardMaterial).emissive) {
+            lights[key] = m as THREE.MeshStandardMaterial;
+          }
+        }
+      }
+    });
+    // 前轮：先转向（Y）再滚动（X）
+    for (const w of [nodes.fl, nodes.fr]) {
+      if (w) w.rotation.order = 'YXZ';
+    }
+  }
+
+  /** [Q] 召唤/切换「浅青白九号电动车」→「橙色鬼火踏板」→「辽E 微型电车」 */
   public summonOrSwitchBike() {
     if (this.isSitting || this.isAerial) return;
-    const nextType: BikeType = this.bikeType === 'ninebot' ? 'scooter' : 'ninebot';
+    const nextType: BikeType = this.bikeType === 'ninebot' ? 'scooter' : this.bikeType === 'scooter' ? 'car' : 'ninebot';
     this.bikeType = nextType;
 
     if (this.bike && this.isRiding) {
@@ -308,7 +352,7 @@ export class PlayerController {
       this.bike = { rig, group: rig.group, heading: this.yaw + Math.PI, speed: 0, lean: 0, steerInput: 0, wheelSpin: 0 };
       this.scene.add(rig.group);
     }
-    const side = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(1.6);
+    const side = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(nextType === 'car' ? 2.8 : 1.6);
     this.bike.group.position.set(this.position.x + side.x, 0, this.position.z + side.z);
     this.bike.group.rotation.y = this.yaw + Math.PI;
     this.onBikeChange?.(false, nextType);
@@ -322,7 +366,7 @@ export class PlayerController {
     }
     if (!this.bike) return;
     const d = Math.hypot(this.bike.group.position.x - this.position.x, this.bike.group.position.z - this.position.z);
-    if (d > 3.6) return;
+    if (d > (this.bike.rig.kind === 'car' ? 4.6 : 3.6)) return;
     this.mountBike();
   }
 
@@ -338,7 +382,7 @@ export class PlayerController {
     b.heading = b.group.rotation.y;
     this.position.set(b.group.position.x, 0.16, b.group.position.z);
     this.yaw = b.heading + Math.PI;
-    this.camDist = 7.2;
+    this.camDist = b.rig.kind === 'car' ? 8.8 : 7.2;
     this.onBikeChange?.(true, b.rig.type);
   }
 
@@ -348,13 +392,39 @@ export class PlayerController {
     const b = this.bike;
     b.speed = 0;
     b.steerInput = 0;
-    const side = new THREE.Vector3(Math.cos(b.heading), 0, -Math.sin(b.heading)).multiplyScalar(1.3);
+    b.lean = 0;
+    b.group.rotation.z = 0;
+    this.bikeAudio.setEngine(0, b.rig.kind === 'car' ? 'car' : 'bike');
+    if (b.rig.kind === 'car') this.resetCarLights(b.rig, b.group.position.y);
+    const side = new THREE.Vector3(Math.cos(b.heading), 0, -Math.sin(b.heading)).multiplyScalar(b.rig.kind === 'car' ? 2.0 : 1.3);
     this.position.set(b.group.position.x + side.x, this.getHeight(b.group.position.x, b.group.position.z), b.group.position.z + side.z);
     this.yaw = b.heading + Math.PI;
     this.avatar.visible = !this.isAerial;
     this.avatar.position.copy(this.position);
     this.camDist = Math.min(this.camDist, 6.2);
     this.onBikeChange?.(false, b.rig.type);
+  }
+
+  /** 下车后车灯恢复默认（头灯 2.2 / 尾灯 1.2 / 转向灯 0.15），车身回正贴地 */
+  private resetCarLights(rig: BikeRig, groundY: number) {
+    const L = rig.carLights;
+    if (L) {
+      if (L.car_headlight) L.car_headlight.emissiveIntensity = 2.2;
+      if (L.car_taillight) L.car_taillight.emissiveIntensity = 1.2;
+      if (L.car_turn_l) L.car_turn_l.emissiveIntensity = 0.15;
+      if (L.car_turn_r) L.car_turn_r.emissiveIntensity = 0.15;
+    }
+    const wn = rig.wheelNodes;
+    if (wn) {
+      for (const w of [wn.fl, wn.fr]) if (w) w.rotation.y = 0;
+    }
+    rig.group.position.y = Math.max(0.05, groundY);
+  }
+
+  /** 吃烤豆皮等加速 buff：seconds 秒内步行/骑行最大速度乘以 mult（>1 加速） */
+  public setSpeedBoost(seconds: number, mult: number) {
+    this.boostTime = Math.max(this.boostTime, seconds);
+    this.boostMult = Math.max(1, mult);
   }
 
   /** [V] 一键切换 第三人称 → 第一人称 → 环视 */
@@ -413,6 +483,11 @@ export class PlayerController {
       return;
     }
 
+    if (this.boostTime > 0) {
+      this.boostTime = Math.max(0, this.boostTime - dt);
+      if (this.boostTime === 0) this.boostMult = 1;
+    }
+
     if (this.isRiding) {
       this.updateRiding(dt);
       return;
@@ -446,7 +521,8 @@ export class PlayerController {
     } else {
       // 无限体力：按住 Shift 就是 3 倍速跑，想加速就加速，没有耐力条
       const sprint = sprintHeld;
-      const speed = (this.isGliding ? 16.0 : sprint ? 22.8 : 7.6) * dt;
+      const boost = this.boostTime > 0 ? this.boostMult : 1;
+      const speed = (this.isGliding ? 16.0 : sprint ? 22.8 : 7.6) * boost * dt;
       if (moving) {
         const len = Math.hypot(mx, mz);
         const dx = (mx / len) * speed;
@@ -561,19 +637,22 @@ export class PlayerController {
       return;
     }
     const rig = b.rig;
-    const maxMps = rig.maxSpeedKmh / 3.6;
+    const isCar = rig.kind === 'car';
+    this.rideElapsed += dt;
+    const boost = this.boostTime > 0 ? this.boostMult : 1;
+    const maxMps = (rig.maxSpeedKmh / 3.6) * boost;
     const throttle = this.keys.has('KeyW') || this.keys.has('ArrowUp');
     const brake = this.keys.has('KeyS') || this.keys.has('ArrowDown');
     const steer =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
       (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
 
-    // 油门/刹车 + 惯性
+    // 油门/刹车 + 惯性（car 倒车最低 -5 m/s）
     if (throttle) {
-      b.speed = Math.min(maxMps, b.speed + rig.accel * dt);
+      b.speed = Math.min(maxMps, b.speed + rig.accel * boost * dt);
     } else if (brake) {
       if (b.speed > 0.35) b.speed = Math.max(0, b.speed - rig.brake * dt);
-      else b.speed = Math.max(-4.5, b.speed - 3.8 * dt);
+      else b.speed = Math.max(isCar ? -5 : -4.5, b.speed - (isCar ? 3.2 : 3.8) * dt);
     } else {
       const drag = rig.drag * dt;
       if (b.speed > drag) b.speed -= drag;
@@ -581,13 +660,20 @@ export class PlayerController {
       else b.speed = 0;
     }
 
-    // 速度相关压弯转向：越慢越钝，倒车反向
+    // 速度相关转向：越慢越钝，倒车反向。D=右 → heading 减小（相机在车尾，+X 在屏幕左侧）
     const speedSign = b.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(1, Math.max(0.15, Math.abs(b.speed) / 6.5));
     b.steerInput = steer;
-    b.heading += steer * 1.35 * dt * speedSign * speedFactor;
+    if (isCar) {
+      // 四轮：低速 1.9 rad/s → 高速 0.55 rad/s（比两轮钝）
+      const hi = Math.min(1, Math.abs(b.speed) / maxMps);
+      const steerRate = 1.9 + (0.55 - 1.9) * hi;
+      b.heading -= steer * steerRate * dt * speedSign * speedFactor;
+    } else {
+      b.heading -= steer * 1.35 * dt * speedSign * speedFactor;
+    }
 
-    // 位移 + 三采样点碰撞（0 穿墙）
+    // 位移 + 碰撞采样（两轮 3 点 / 四轮 4 角）
     const fx = Math.sin(b.heading);
     const fz = Math.cos(b.heading);
     const step = b.speed * dt;
@@ -597,16 +683,28 @@ export class PlayerController {
     const rightX = Math.cos(b.heading);
     const rightZ = -Math.sin(b.heading);
     let blocked = false;
-    for (const lat of [-0.5, 0, 0.5]) {
-      const px = nx + rightX * lat;
-      const pz = nz + rightZ * lat;
-      if (this.collidesAt(px, pz, gy)) {
-        blocked = true;
-        break;
+    if (isCar) {
+      // 四轮四角采样：半宽 0.72 / 前后半长 1.35
+      for (const lz of [1.35, -1.35]) {
+        for (const lx of [-0.72, 0.72]) {
+          const px = nx + rightX * lx + fx * lz;
+          const pz = nz + rightZ * lx + fz * lz;
+          if (this.collidesAt(px, pz, gy)) { blocked = true; break; }
+        }
+        if (blocked) break;
+      }
+    } else {
+      for (const lat of [-0.5, 0, 0.5]) {
+        const px = nx + rightX * lat;
+        const pz = nz + rightZ * lat;
+        if (this.collidesAt(px, pz, gy)) {
+          blocked = true;
+          break;
+        }
       }
     }
     if (blocked) {
-      b.speed *= 0.25;
+      b.speed *= isCar ? 0.2 : 0.25;
     } else {
       b.group.position.x = nx;
       b.group.position.z = nz;
@@ -614,14 +712,48 @@ export class PlayerController {
     b.group.position.y = gy;
 
     // 车身压弯 + 车把偏转 + 轮子滚动
-    const targetLean = -steer * Math.min(1, Math.abs(b.speed) / maxMps) * 0.42;
-    b.lean += (targetLean - b.lean) * Math.min(1, dt * 9);
-    b.group.rotation.y = b.heading;
-    b.group.rotation.z = b.lean;
-    rig.steerGroup.rotation.y = steer * 0.42 * speedSign;
-    b.wheelSpin += (b.speed * dt) / rig.wheelRadius;
-    rig.wheelFront.rotation.x = b.wheelSpin;
-    rig.wheelRear.rotation.x = b.wheelSpin;
+    const speedRatio = Math.min(1, Math.abs(b.speed) / maxMps);
+    if (isCar) {
+      // 四轮：轻微侧倾 ±0.06 + 悬挂起伏；四轮独立滚动、前轮转向；刹车灯/转向灯
+      const targetLean = -steer * speedRatio * 0.06;
+      b.lean += (targetLean - b.lean) * Math.min(1, dt * 9);
+      b.group.rotation.y = b.heading;
+      b.group.rotation.z = b.lean;
+      b.group.position.y = gy + 0.012 * Math.sin(this.rideElapsed * 9.5) * speedRatio;
+      const wn = rig.wheelNodes;
+      b.wheelSpin += (b.speed * dt) / 0.27;
+      const maxSteer = rig.maxSteer ?? 0.45;
+      if (wn) {
+        for (const w of [wn.rl, wn.rr]) if (w) w.rotation.x = b.wheelSpin;
+        if (wn.fl) {
+          wn.fl.rotation.x = b.wheelSpin;
+          wn.fl.rotation.y = -steer * maxSteer * speedSign;
+        }
+        if (wn.fr) {
+          wn.fr.rotation.x = b.wheelSpin;
+          wn.fr.rotation.y = -steer * maxSteer * speedSign;
+        }
+      }
+      const L = rig.carLights;
+      if (L) {
+        const braking = brake && b.speed > 0.3;
+        if (L.car_taillight) L.car_taillight.emissiveIntensity = braking ? 3.5 : 1.2;
+        if (L.car_headlight) L.car_headlight.emissiveIntensity = 2.2;
+        const blinkOn = Math.sin(this.rideElapsed * Math.PI * 2 * 2.2) > 0 ? 3.0 : 0.2;
+        if (L.car_turn_l) L.car_turn_l.emissiveIntensity = steer < -0.1 ? blinkOn : 0.15;
+        if (L.car_turn_r) L.car_turn_r.emissiveIntensity = steer > 0.1 ? blinkOn : 0.15;
+      }
+    } else {
+      const targetLean = -steer * speedRatio * 0.42;
+      b.lean += (targetLean - b.lean) * Math.min(1, dt * 9);
+      b.group.rotation.y = b.heading;
+      b.group.rotation.z = b.lean;
+      rig.steerGroup.rotation.y = -steer * 0.42 * speedSign;
+      b.wheelSpin += (b.speed * dt) / rig.wheelRadius;
+      rig.wheelFront.rotation.x = b.wheelSpin;
+      rig.wheelRear.rotation.x = b.wheelSpin;
+    }
+    this.bikeAudio.setEngine(Math.min(1, Math.abs(b.speed) / maxMps), isCar ? 'car' : 'bike');
 
     this.position.set(b.group.position.x, gy, b.group.position.z);
     this.yaw = b.heading + Math.PI;
@@ -635,10 +767,10 @@ export class PlayerController {
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.yaw += diff * Math.min(1, dt * 2.0);
     }
-    this.camDist = Math.max(this.camDist, 7.0);
+    this.camDist = Math.max(this.camDist, isCar ? 8.5 : 7.0);
 
     if (this.viewMode === 'fpp') {
-      const eyeY = gy + 1.45;
+      const eyeY = gy + (isCar ? 1.35 : 1.45);
       const lookDir = new THREE.Vector3(
         Math.sin(b.heading) * Math.cos(this.pitch),
         -Math.sin(this.pitch),

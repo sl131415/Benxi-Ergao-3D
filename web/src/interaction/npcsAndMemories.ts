@@ -3,7 +3,65 @@ import type { CampusFrame, MemoryItem, NpcSpec } from '../types';
 import { localToWorld } from '../types';
 import { createNameTagSprite } from '../render/toonMaterials';
 import { animateAnimeCharacter, buildAnimeCharacter } from '../player/animeCharacter';
-import type { AnimeCharRig } from '../player/animeCharacter';
+import type { AnimeCharOptions, AnimeCharRig } from '../player/animeCharacter';
+
+/** 每个 NPC 的专属外观（发型 / 性别 / 背包 / 配饰色），未列出的走默认 */
+const NPC_LOOKS: Record<string, Partial<AnimeCharOptions>> = {
+  // 老张 · 校门保安：蓝保安服 + 花白短发 + 老花镜 + 荧光黄袖标/鞋条
+  guard_zhang: {
+    hairStyle: 'short',
+    eyeColor: '#475569',
+    hasGlasses: true,
+    hasBag: false,
+    accentColor: '#facc15',
+    hairColor: '#4b5563',
+  },
+  // 李老师 · 班主任：深灰西装 + 黑短发 + 眼镜 + 红领带
+  teacher_li: {
+    hairStyle: 'short',
+    eyeColor: '#0f766e',
+    hasGlasses: true,
+    hasBag: false,
+    accentColor: '#b91c1c',
+    hairColor: '#1f2937',
+  },
+  // 小陈 · 老同学：本溪紫色校服 + 天蓝双肩包 + 运动橙鞋条 + 黑色短发
+  classmate_chen: {
+    hairStyle: 'short',
+    eyeColor: '#1d4ed8',
+    hasBag: true,
+    bagColor: '#0ea5e9',
+    accentColor: '#f97316',
+    hairColor: '#111827',
+  },
+  // 王阿姨 · 食堂 1 号窗：红围裙 + 低马尾 + 琥珀色发圈 + 温柔紫瞳
+  auntie_wang: {
+    hairStyle: 'ponytail',
+    eyeColor: '#7c3aed',
+    hairTieColor: '#f59e0b',
+    hasBag: false,
+    accentColor: '#fde68a',
+    hairColor: '#374151',
+  },
+  // 赵老师 · 艺术中心：紫色针织衫 + 双马尾 + 粉色发圈 + 青绿瞳
+  teacher_zhao: {
+    hairStyle: 'twin',
+    eyeColor: '#0d9488',
+    hairTieColor: '#f472b6',
+    hasBag: false,
+    accentColor: '#f9a8d4',
+    hairColor: '#1f2937',
+  },
+  // 刘叔 · 文具小卖部：墨绿夹克 + 灰白短发 + 眼镜 + 亮黄鞋条
+  shopkeeper_liu: {
+    hairStyle: 'short',
+    eyeColor: '#334155',
+    hasGlasses: true,
+    hasBag: false,
+    accentColor: '#facc15',
+    hairColor: '#4b5563',
+  },
+};
 
 export interface InteractiveNpc {
   spec: NpcSpec & { y?: number; isFemale?: boolean };
@@ -30,17 +88,17 @@ export function buildNpcsAndMemories(
   const group = new THREE.Group();
   group.name = 'interactables';
 
-  // 地下城 V2 扩建后：王阿姨随食堂 1 号窗迁至新北墙打饭位（原坐标已落在室内篮球馆内）
-  const npcPosOverrides: Record<string, { u: number; v: number }> = {
-    王阿姨: { u: 12.0, v: 73.5 },
-  };
+  // 王阿姨站位与 parcel.npcs 原始坐标 (56.5, 89) 对齐（地下 -2F 食堂/球馆北侧空地，地面 y=-8），
+  // 这样 storySystem 的「打饭不抖勺」互动点与她的可见位置一致。
+  const npcPosOverrides: Record<string, { u: number; v: number }> = {};
 
   for (const spec of npcSpecs) {
-    const pos = npcPosOverrides[spec.name] ?? { u: spec.u, v: spec.v };
+    const pos = npcPosOverrides[spec.id] ?? { u: spec.u, v: spec.v };
     const wp = localToWorld(pos.u, pos.v, frame);
     const gy = spec.y !== undefined ? spec.y : Math.max(0.16, getHeight(wp.x, wp.z));
     // 学生类 NPC（如小陈）穿 1:1 本溪二高紫色校服；教职工保留职业装配色
     const isStudentNpc = /学生|同学/.test(spec.role);
+    const look = NPC_LOOKS[spec.id] ?? {};
     const rig = buildAnimeCharacter({
       jacketColor: spec.shirtColor,
       pantsColor: spec.pantsColor,
@@ -50,6 +108,7 @@ export function buildNpcsAndMemories(
       isSkirt: Boolean(spec.isFemale) && !isStudentNpc,
       outline: true,
       uniformStyle: isStudentNpc ? 'benxi' : null,
+      ...look,
     });
     const mesh = rig.root;
     mesh.position.set(wp.x, gy, wp.z);

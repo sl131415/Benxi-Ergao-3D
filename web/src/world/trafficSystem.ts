@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { animateAnimeCharacter, buildAnimeCharacter } from '../player/animeCharacter';
 import type { AnimeCharRig } from '../player/animeCharacter';
 
@@ -42,6 +44,22 @@ interface Vehicle {
   loopIdx: number;
   dir: 1 | -1;
   color: THREE.Color;
+  /** 精模车型（每 4 辆里 1 辆面包车） */
+  kind?: 'sedan' | 'van';
+}
+
+/** glb 车流按材质拆出的四类几何 */
+interface TrafficParts {
+  body?: THREE.BufferGeometry;
+  glass?: THREE.BufferGeometry;
+  tire?: THREE.BufferGeometry;
+  light?: THREE.BufferGeometry;
+}
+
+interface GltfCarMesh {
+  kind: 'sedan' | 'van';
+  slot: 'body' | 'glass' | 'tire' | 'light';
+  mesh: THREE.InstancedMesh;
 }
 
 const CAR_COLORS = ['#f8fafc', '#1e293b', '#dc2626', '#2563eb', '#64748b', '#059669', '#7c3aed', '#f59e0b'];
@@ -68,6 +86,8 @@ export class TrafficSystem {
   private lastState: number[] = [];
   /** 可选：车辆离地高度采样（宏观道路起伏地形用） */
   private getHeight?: (x: number, z: number) => number;
+  /** glb 精模车流（加载成功后替换旧盒子；失败为 null，旧逻辑照常工作） */
+  private gltfCars: GltfCarMesh[] | null = null;
 
   constructor(scene: THREE.Object3D, lights: SmartLightSpec[], loops: TrafficLoop[], getHeight?: (x: number, z: number) => number) {
     this.scene = scene;
@@ -101,6 +121,7 @@ export class TrafficSystem {
     this.riderHead = this.makeInstanced(new THREE.SphereGeometry(0.115, 8, 6), helmetMat, Math.max(1, bikeN));
 
     // 初始化车辆
+    let carSeq = 0;
     loops.forEach((loop, li) => {
       const len = this.totalLen[li];
       for (let i = 0; i < loop.count; i++) {
@@ -111,6 +132,7 @@ export class TrafficSystem {
           loopIdx: li,
           dir,
           color: new THREE.Color((loop.colors ?? (loop.vehicle === 'car' ? CAR_COLORS : EBIKE_COLORS))[i % (loop.colors?.length ?? 8)]),
+          kind: loop.vehicle === 'car' ? (carSeq++ % 4 === 0 ? 'van' : 'sedan') : undefined,
         });
       }
     });
@@ -138,6 +160,134 @@ export class TrafficSystem {
       this.lastState.push(-1);
       scene.add(grp);
     });
+
+    // 异步加载 sedan / van 精模，成功后替换盒子车流
+    void this.loadTrafficModels();
+  }
+
+  /** 按材质名把 glb 拆成 body/glass/tire/light 四类合并几何 */
+  private extractTrafficParts(root: THREE.Object3D): TrafficParts | null {
+    root.updateWorldMatrix(true, true);
+    const buckets: Record<string, THREE.BufferGeometry[]> = { body: [], glass: [], tire: [], light: [] };
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+      const name = (mat?.name || '').toLowerCase();
+      const slot = name.includes('body')
+        ? 'body'
+        : name.includes('glass')
+          ? 'glass'
+          : name.includes('tire')
+            ? 'tire'
+            : name.includes('light')
+              ? 'light'
+              : '';
+      if (!slot) return;
+      let g = m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      if (g.index) g = g.toNonIndexed();
+      for (const k of Object.keys(g.attributes)) {
+        if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      }
+      if (!g.attributes.normal) g.computeVertexNormals();
+      buckets[slot].push(g);
+    });
+    const out: TrafficParts = {};
+    for (const slot of ['body', 'glass', 'tire', 'light'] as const) {
+      const list = buckets[slot];
+      if (!list.length) continue;
+      const merged = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (merged) out[slot] = merged;
+    }
+    return out.body ? out : null;
+  }
+
+  private async loadTrafficModels() {
+    try {
+      const loader = new GLTFLoader();
+      const [sedanGltf, vanGltf] = await Promise.all([
+        loader.loadAsync('/models/generated/traffic_sedan.glb'),
+        loader.loadAsync('/models/generated/traffic_van.glb'),
+      ]);
+      const sedan = this.extractTrafficParts(sedanGltf.scene);
+      const van = this.extractTrafficParts(vanGltf.scene);
+      if (!sedan || !van) return;
+      let nSedan = 0;
+      let nVan = 0;
+      for (const v of this.vehicles) {
+        if (this.loops[v.loopIdx].vehicle !== 'car') continue;
+        if (v.kind === 'van') nVan++;
+        else nSedan++;
+      }
+      if (nSedan + nVan === 0) return;
+
+      const mats: Record<string, THREE.Material> = {
+        body: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.25 }),
+        glass: new THREE.MeshStandardMaterial({ color: 0x0e1a26, roughness: 0.18, metalness: 0.45 }),
+        tire: new THREE.MeshStandardMaterial({ color: 0x0d0f13, roughness: 0.9 }),
+        light: new THREE.MeshStandardMaterial({ color: 0xfff2d2, emissive: 0xffd9a0, emissiveIntensity: 1.5, roughness: 0.4 }),
+      };
+      const created: GltfCarMesh[] = [];
+      const addKind = (kind: 'sedan' | 'van', parts: TrafficParts, n: number) => {
+        for (const slot of ['body', 'glass', 'tire', 'light'] as const) {
+          const geo = parts[slot];
+          if (!geo || n === 0) continue;
+          const mesh = new THREE.InstancedMesh(geo, mats[slot], n);
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          mesh.frustumCulled = false;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          this.scene.add(mesh);
+          created.push({ kind, slot, mesh });
+        }
+      };
+      addKind('sedan', sedan, nSedan);
+      addKind('van', van, nVan);
+      if (!created.length) return;
+
+      // 旧盒子车流退场
+      for (const m of [this.carBody, this.carCabin, this.carWheelL, this.carWheelR]) {
+        this.scene.remove(m);
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+        m.dispose();
+      }
+      this.carBody = null as unknown as THREE.InstancedMesh;
+      this.carCabin = null as unknown as THREE.InstancedMesh;
+      this.carWheelL = null as unknown as THREE.InstancedMesh;
+      this.carWheelR = null as unknown as THREE.InstancedMesh;
+      this.gltfCars = created;
+    } catch {
+      /* 无 glb / 加载失败：保留盒子车流 */
+    }
+  }
+
+  /** 精模车流：按车型分别写实例矩阵（每车型 4 个材质槽 ≤ 8 draw call） */
+  private writeGltfCars(cars: Vehicle[]) {
+    if (!this.gltfCars) return;
+    let si = 0;
+    let vi = 0;
+    for (const v of cars) {
+      const p = this.sampleLoop(v.loopIdx, v.s);
+      const gy = (this.getHeight ? Math.max(0, this.getHeight(p.x, p.z)) : 0) + 0.02;
+      this.dummy.position.set(p.x, gy, p.z);
+      this.dummy.rotation.set(0, p.heading * v.dir, 0);
+      this.dummy.scale.setScalar(1);
+      this.dummy.updateMatrix();
+      const kind = v.kind ?? 'sedan';
+      const idx = kind === 'van' ? vi++ : si++;
+      for (const c of this.gltfCars) {
+        if (c.kind !== kind) continue;
+        c.mesh.setMatrixAt(idx, this.dummy.matrix);
+        if (c.slot === 'body') c.mesh.setColorAt(idx, v.color);
+      }
+    }
+    for (const c of this.gltfCars) {
+      c.mesh.count = c.kind === 'van' ? vi : si;
+      c.mesh.instanceMatrix.needsUpdate = true;
+      if (c.mesh.instanceColor) c.mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   private scene: THREE.Object3D;
@@ -273,14 +423,18 @@ export class TrafficSystem {
     });
 
     // —— 写入实例矩阵 ——
-    cars.forEach((v, i) => {
-      const p = this.sampleLoop(v.loopIdx, v.s);
-      this.setCar(i, p.x, p.z, p.heading * v.dir, v.color, cars.length);
-    });
-    this.carBody.count = Math.max(1, cars.length);
-    this.carCabin.count = Math.max(1, cars.length);
-    this.carWheelL.count = Math.max(1, cars.length * 2);
-    this.carWheelR.count = Math.max(1, cars.length * 2);
+    if (this.gltfCars) {
+      this.writeGltfCars(cars);
+    } else {
+      cars.forEach((v, i) => {
+        const p = this.sampleLoop(v.loopIdx, v.s);
+        this.setCar(i, p.x, p.z, p.heading * v.dir, v.color, cars.length);
+      });
+      this.carBody.count = Math.max(1, cars.length);
+      this.carCabin.count = Math.max(1, cars.length);
+      this.carWheelL.count = Math.max(1, cars.length * 2);
+      this.carWheelR.count = Math.max(1, cars.length * 2);
+    }
 
     bikes.forEach((v, i) => {
       const p = this.sampleLoop(v.loopIdx, v.s);
@@ -347,17 +501,26 @@ export class TrafficSystem {
 
   /** 每帧更新实例缓冲（所有 count 修改后调用一次） */
   public commit() {
-    for (const m of [
-      this.carBody, this.carCabin, this.carWheelL, this.carWheelR,
+    const list: THREE.InstancedMesh[] = [
       this.bikeBody, this.bikeWheelF, this.bikeWheelR, this.riderTorso, this.riderHead,
-    ]) {
+    ];
+    if (this.gltfCars) {
+      for (const c of this.gltfCars) list.push(c.mesh);
+    } else if (this.carBody) {
+      list.push(this.carBody, this.carCabin, this.carWheelL, this.carWheelR);
+    }
+    for (const m of list) {
+      if (!m) continue;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
 
   public dispose() {
-    this.scene.remove(this.carBody, this.carCabin, this.carWheelL, this.carWheelR, this.bikeBody, this.bikeWheelF, this.bikeWheelR, this.riderTorso, this.riderHead);
+    const list: THREE.InstancedMesh[] = [this.bikeBody, this.bikeWheelF, this.bikeWheelR, this.riderTorso, this.riderHead];
+    if (this.gltfCars) for (const c of this.gltfCars) list.push(c.mesh);
+    else if (this.carBody) list.push(this.carBody, this.carCabin, this.carWheelL, this.carWheelR);
+    for (const m of list) if (m) this.scene.remove(m);
   }
 }
 

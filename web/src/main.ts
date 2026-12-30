@@ -19,6 +19,7 @@ import { buildStylizedGrass } from './world/stylizedGrass';
 import { PlayerController } from './player/controller';
 import { buildNpcsAndMemories } from './interaction/npcsAndMemories';
 import { BasketballGame } from './interaction/basketballGame';
+import { StorySystem } from './interaction/storySystem';
 import { CampusHUD } from './ui/hud';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -27,7 +28,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.11.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.12.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -59,7 +60,7 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.11.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.12.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -165,7 +166,15 @@ async function boot() {
       },
       (riding, type) => {
         hud?.setKeyBar(riding);
-        if (riding) hud?.showToast(type === 'ninebot' ? '骑上浅青白九号电动车 🛴' : '骑上橙色鬼火踏板 🏍️');
+        if (riding) {
+          hud?.showToast(
+            type === 'ninebot'
+              ? '骑上浅青白九号电动车 🛴'
+              : type === 'scooter'
+                ? '骑上橙色鬼火踏板 🏍️'
+                : '开上辽E 微型电车 🚗'
+          );
+        }
       }
     );
 
@@ -178,7 +187,7 @@ async function boot() {
     // player_ 前缀条目注入为骑行载具替换模型；无文件/404 时静默保留简模
     const manifestLoader = new GlbManifestLoader(scene);
     player.bikeOverride = (type) =>
-      manifestLoader.getModel(type === 'ninebot' ? 'ninebot' : type === 'scooter' ? 'scooter' : 'bike');
+      manifestLoader.getModel(type === 'ninebot' ? 'ninebot' : type === 'scooter' ? 'scooter' : 'liao_e_car');
     void manifestLoader.load().then((n) => {
       if (n > 0) hud?.showToast(`已接入豆包导出的 ${n} 个 .glb 模型 ✓`);
     });
@@ -236,6 +245,9 @@ async function boot() {
 
     hud.setKeyBar(false);
 
+    // 第 5 轮：GTA 风「本溪爆梗」分支对话 + 摊位消费 + 5 个互动点（自建 DOM 弹窗，不占用 hud 的 modal）
+    const story = new StorySystem(scene, parcel, player, { toast: (msg) => hud.showToast(msg) });
+
     city.nightCallbacks.forEach((cb) => cb(false, false));
     campus.nightCallbacks.forEach((cb) => cb(false, false));
     postFx.setRainyMood(false, false);
@@ -244,8 +256,11 @@ async function boot() {
     window.addEventListener('keydown', (e) => {
       if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
       if (e.code === 'KeyE' && !hud.isModalOpen()) {
+        if (story.isOpen()) return; // 爆梗对话弹窗自己处理 E（跳过打字机/推进）
         if (player.isSitting) player.standUp();
-        else if (pendingAction) pendingAction();
+        else if (!player.isAerial && story.interact(player.position)) {
+          /* 已触发爆梗分支对话 / 摊位消费 */
+        } else if (pendingAction) pendingAction();
       } else if (e.code === 'Escape' && hud.isModalOpen()) {
         hud.closeModal();
       } else if (e.code === 'KeyU' && !hud.isModalOpen()) {
@@ -277,11 +292,12 @@ async function boot() {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
 
-      if (!hud.isModalOpen()) player.update(dt);
+      if (!hud.isModalOpen() && !story.isOpen()) player.update(dt);
       sky.updateRain(dt, player.position);
       cloudSea.update(elapsed, dt);
       grass.update(elapsed);
       interactables.update(elapsed, dt, player.position);
+      story.update(dt);
       // 「活城市」AI 车流 + 人行道 NPC
       street.traffic.update(dt, elapsed);
       street.pedestrians.update(dt);
@@ -316,6 +332,13 @@ async function boot() {
         promptLabel = '正在 2024届 高三(13)班 听课 · 按 E 或 WASD 起身';
       } else if (!player.isAerial) {
         let bestDist = 5.4;
+        // 第 5 轮：爆梗分支对话 / 摊位消费优先（命中时把 bestDist 压到 0.01，后续普通交互不再覆盖提示）
+        const storyPrompt = story.getPrompt(player.position);
+        if (storyPrompt) {
+          promptLabel = storyPrompt;
+          pendingAction = () => story.interact(player.position);
+          bestDist = 0.01;
+        }
         for (const npc of interactables.npcs) {
           const d = player.position.distanceTo(npc.worldPos);
           if (d < bestDist) {
@@ -370,7 +393,12 @@ async function boot() {
       }
       hud.setPrompt(promptLabel, pendingAction ?? undefined);
       hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
-      hud.updateSpeed(player.kmh, player.isRiding, player.bikeType === 'ninebot' ? '浅青白九号电动车' : '橙色鬼火踏板');
+      hud.updateSpeed(
+        player.kmh,
+        player.isRiding,
+        player.bikeType === 'ninebot' ? '浅青白九号电动车' : player.bikeType === 'scooter' ? '橙色鬼火踏板' : '辽E 微型电车',
+        player.bikeType === 'car' ? 120 : 70
+      );
 
       postFx.render();
     };
@@ -456,6 +484,20 @@ async function boot() {
       } else if (name === 'stall_west_street') {
         // 第 2 轮：西街外摆 —— 煎饼果子早餐车 + 炭火烤串摊同框
         setLocalView(-3.6, 47.0, 2.1, -10.9, 54.0, 1.35, false, 15.6);
+      } else if (name === 'player_liao_e_car') {
+        // 第 3 轮：辽E 四轮微型电车 —— 停在峪溪街商业街路段，3/4 前侧特写
+        player.teleportLocal(143.0, 96.0, -Math.PI, false);
+        player.bikeType = 'scooter';
+        player.summonOrSwitchBike(); // scooter → car
+        const cp = player.bike?.group.position;
+        const cl = cp ? worldToLocal(cp.x, cp.z, parcel.frame) : { u: 140.2, v: 96.0 };
+        setLocalView(cl.u - 4.6, cl.v + 6.6, 2.0, cl.u, cl.v, 0.85, false, 15.4);
+      } else if (name === 'street_crowd') {
+        // 第 3/4 轮：峪溪街商业街 —— 人群 + 门头烟火气 + 遮阳棚/灯笼/护栏
+        setLocalView(148.6, 133.5, 3.3, 157.2, 112.0, 2.3, false, 15.6);
+      } else if (name === 'street_awning') {
+        // 第 4 轮：商业街店面近景 —— 条纹遮阳棚 + 红灯笼 + 橱窗暖光
+        setLocalView(153.0, 131.6, 2.5, 157.4, 125.6, 2.9, false, 15.6);
       } else if (name === 'overture_cloud_aerial') {
         // High panoramic shot looking across campus, Taizi River Cable Bridge & Pingshan Overture skyline!
         debugCamOverride = { pos: new THREE.Vector3(460, 260, -320), look: new THREE.Vector3(-420, 12, 320) };
@@ -507,6 +549,9 @@ async function boot() {
         'character_closeup',
         'player_ninebot',
         'stall_west_street',
+        'player_liao_e_car',
+        'street_crowd',
+        'street_awning',
       ],
       get vrmReady() { return player.isVrmLoaded(); },
       get overtureCount() { return overtureCity?.count || 0; },
@@ -560,7 +605,7 @@ async function boot() {
         };
       },
       setHudVisible: (visible: boolean) => {
-        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo'].forEach((id) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.opacity = visible ? '1' : '0';
         });

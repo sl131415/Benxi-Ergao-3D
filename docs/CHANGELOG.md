@@ -1,5 +1,20 @@
 # Changelog / 更新日志
 
+## v0.12.0 — 2026-12-30 「四轮上路 · 烟火人间」
+- **辽E 微型纯电小车（`player_liao_e_car.glb`，5 节点 / 212 KB）**：奶白 + 薄荷青双色车身（3.3×1.55×1.58m）、深色反光车窗、后视镜、门把手、前后蓝牌、圆形大灯、尾灯、左右转向灯；`car_body` + `wheel_fl/fr/rl/rr` 四轮独立节点（原点在轮心），材质名 `car_paint/car_accent/car_glass/car_tire/car_rim/car_headlight/car_taillight/car_turn_l/car_turn_r/car_plate/car_trim`。
+- **四轮驾驶物理（`controller.ts`）**：`BikeType` 扩为 `ninebot | scooter | car`，`Q` 三车循环；car 参数 maxSpeed 105 km/h、accel 7.5、brake 16、drag 0.9、倒车最低 -5 m/s；转向速率随速度 1.9 → 0.55 rad/s 衰减（比两轮钝），四角碰撞采样（半宽 0.72 / 半长 1.35）被挡则 `speed *= 0.2`；车身侧倾 ±0.06 + 悬挂起伏；四轮独立滚动 + 前轮转向；刹车尾灯 1.2→3.5、转向灯 2.2Hz 闪烁、头灯常亮；`F` 上车阈值 car 4.6m、`camDist` 8.8、第一人称眼高 1.35。
+- **修掉一个老 Bug**：骑行转向左右反向 —— 相机在车尾时世界 +X 落在屏幕左侧，原 `heading += steer` 导致按 D 往左拐；改为 `heading -= steer`（两轮/四轮同步修正，前轮/车把视觉偏转同向修正）。
+- **车辆音效（`vehicleAudio.ts` 新建）**：WebAudio 懒初始化，`setEngine(ratio, kind)` 引擎音（低频振荡 + 低通 + 增益随转速），`horn()` 双音 0.35s 喇叭（`H` 键），`blip()`；不可用时静默。
+- **加速 buff**：`PlayerController.setSpeedBoost(seconds, mult)` —— 步行/骑行最大速度同乘倍率，`update()` 递减，供「吃烤豆皮加速」等玩法调用。
+- **AI 车流换精模（`trafficSystem.ts`）**：异步加载 `traffic_sedan.glb` / `traffic_van.glb`（4.4×1.8×1.45m / 4.6×1.85×1.95m），按材质名 `traffic_body/glass/tire/light` 合并几何后按车型建 InstancedMesh（body 开 instanceColor 染车漆），每 4 辆 1 辆面包车；旧盒子车流退场；加载失败静默回退。
+- **商业街烟火气（`streetAndCommunityBuilder.ts`）**：8 块本溪味招牌（新增「本溪烤豆皮」「小市羊汤馆」「蜜雪奶茶 · 冰城」）；5 色条纹遮阳棚（伸出 1.26m + 前缘垂帘 0.2m + 棚下暖光灯带）；卷帘门/玻璃门 + 门内暖光背板 + 橱窗玻璃 + 台阶 + 墙垛 + 招牌描边；24 对红灯笼（球体压扁 + 金盖金穗，夜间提亮）；约 50 段路边护栏（避开斑马线/路口/小卖部门口）；27 片斑驳树影贴地面片（`polygonOffset` 防 z-fight）。全部 InstancedMesh / 纯视觉零碰撞。
+- **行人系统 2.0（`pedestrianSystem.ts` 新建）**：4 个原型（男/女校服学生、男/女居民）按关节拆 11 个合并部件，每原型每部件 1 个 InstancedMesh（44 draw call 撑 31 人），克隆骨架照常跑 `animateAnimeCharacter`，随机初始段/相位/±10% 步速防齐步走；人群 6 → 31 人（峪溪街两侧、南侧路、校门口、西街、北街、口袋公园、操场边、东社区）。
+- **GTA 风爆梗分支对话（`storySystem.ts` 新建）**：深蓝半透明对话卡片（z-index 60、打字机、`[1][2]` 选项、Esc 关闭）；5 个摊位消费（煎饼 6 元 / 烤串 15 元 / 烤豆皮 8 元 / 水果 5 元 / 文具 10 元 → 各给 20~30s 加速 buff，25s 冷却）；老张查校牌、小陈约球、王阿姨打饭不抖勺（地下 -2F 判定）、艺术中心弹钢琴（WebAudio 现场合成旋律）；零花钱 ¥20 标签。
+- **角色精修（`animeCharacter.ts`）**：512×512 动漫脸贴图（渐变虹膜/双高光/睫毛/腮红）、分层刘海 + 侧发 + 马尾/双马尾 + 发圈、本溪校服立领/拉链/紫色校徽/下摆白边、双肩包 + 肩带、白底运动鞋、Q 版头身比；6 个 NPC 专属外观（`npcsAndMemories.ts`）。
+- **新道具**：`street_stall_kaodoupi.glb`（3.45×1.51×2.37m，8,288 tris，385 KB）烤豆皮 · 烤冷面摊（不锈钢推车 + 铁板豆皮/冷面/香肠 + 玻璃展示柜 + 红白条纹棚 + 3D 文字招牌 + 暖光灯泡 + 热气 + 雪糕冰柜）摆西街 v=66；峪溪街人行道边成排停放 8 辆电动车（4 九号 + 4 踏板，manifest 挂载，纯视觉）。
+- **验收机位 20 → 23**：新增 `player_liao_e_car`（峪溪街四轮小车 3/4 特写）、`street_crowd`（商业街全景）、`street_awning`（条纹遮阳棚 + 红灯笼近景）；`setHudVisible(false)` 同时隐藏 toast。
+- **验收**：`npm run build` 通过；`verify_paths` 5/5 PASS；`capture_views` 23 机位 0 黑屏 / 0 consoleErrors / 0 pageErrors。
+
 ## v0.11.0 — 2026-12-30 「精模入库 · 烟火二高」（冲刺 v1.0 第 2 轮）
 - **Blender 4.2 精模产线开张**：新增无头批量建模脚本（`pipeline/_generated_bpy/build_round2_assets.py`，本地生成、不入库），统一「米制单位、原点在地面中心、正面朝 three.js +Z」；全部使用 Principled BSDF 4.2 合法输入（Base Color / Metallic / Roughness / IOR / Alpha / Emission Color / Emission Strength / Coat Weight），导出 glTF 2.0 Binary（+Y up、apply modifiers），7 件 `.glb` 共约 1.5 MB（单体 133–302 KB），并在 `web/public/models/generated/manifest.json` 登记（原子写：`.tmp` → rename）。
 - **玩家载具精模（`mount: player_*`）**：

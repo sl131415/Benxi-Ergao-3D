@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.11.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.11.0)
+[![Version](https://img.shields.io/badge/Version-v0.12.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.12.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -155,7 +155,7 @@ npm start
 - [x] **V0.8**：地下大两层扩建（B1 艺术中心 74m×66m / B2 食堂+体育中心 88m×64m）、双入口按实拍标注重定位、教学楼楼梯折返轴向修复、GitHub Actions CI 恢复绿灯
 - [x] **V0.9**：校园围墙 2.0 真墙整圈实装（墙裙 + 铁艺栅栏 + 红砖方柱，三豁口精确让位）、富虹·太子城西苑/北苑街区 + 西街北街市政路开建
 - [x] **V0.10**：红砖塔楼摩尔纹根治 + 操场侧竖排校名、地下篮球馆穿模漏影/篮圈悬空修复与精装修、晴朗蓝天 + 17:12 金色晚霞 + 环境反射
-- [x] **V0.11（当前版本）**：Blender 4.2 精模载具与摊位——浅青白九号电动踏板 / 橙色鬼火踏板 / 现代三厢家用轿车 / 煎饼果子早餐车 / 水果摊三轮车 / 二高文具·零食小摊 / 炭火烤串摊（7 件 `.glb` + manifest 自动挂载）；HUD 时间与默认天空同步 + 三档快捷时间胶囊；自动验收机位 18 → 20
+- [x] **V0.12（当前版本）**：四轮上路 · 烟火人间——辽E 微型电车（四轮驾驶 / 转向灯 / 刹车灯 / 喇叭 / 引擎声 / 加速 buff）、AI 车流换 sedan/van 精模、商业街 8 块招牌 + 条纹遮阳棚 + 卷帘门 + 红灯笼 + 护栏 + 树影、行人系统 2.0（31 人 / InstancedMesh）、GTA 风爆梗分支对话 + 5 摊位消费 buff + 零花钱、角色颜值精修、烤豆皮摊 glb、验收机位 23
 - [ ] **V1.0（规划中）**：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
 
 ---
@@ -163,6 +163,19 @@ npm start
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.12.0 · 2026-12-30 「四轮上路 · 烟火人间」
+<small>
+- 🚗 **辽E 微型电车真能开了**：`Q` 三车循环（九号 → 鬼火 → 辽E），四轮独立滚动 + 前轮转向、四角碰撞、侧倾 ±0.06 + 悬挂起伏；刹车尾灯加亮、打方向转向灯 2.2Hz 闪、`H` 按喇叭、引擎声随转速变化；吃摊位 buff 还能再快 25%~40%。
+- 🧭 **修掉转向左右反的老毛病**：以前骑两轮按 D 往左拐（相机在车尾时 +X 在屏幕左侧），两轮/四轮一起改正。
+- 🚐 **车流换真车**：`traffic_sedan.glb` / `traffic_van.glb` 按材质合并成 InstancedMesh，每 4 辆 1 辆面包车，车漆逐辆染色；红灯照停、跟车照跑。
+- 🏮 **商业街有烟火气了**：8 块本溪味招牌（新增「本溪烤豆皮」「小市羊汤馆」「蜜雪奶茶 · 冰城」）、5 色条纹遮阳棚 + 前缘垂帘 + 棚下暖光灯带、卷帘门/玻璃门 + 橱窗暖光、24 对红灯笼（夜里提亮）、约 50 段护栏、27 片斑驳树影。
+- 👥 **街上有人了**：行人 6 → 31 人，4 个原型 × 11 个合并部件走 InstancedMesh（44 draw call 撑起整条街），男女学生/居民混着走、速度 0.7~1.25、随机停顿不齐步。
+- 💬 **GTA 风爆梗对话**：5 个摊位消费（煎饼 6 元 / 烤串 15 元 / 烤豆皮 8 元 / 水果 5 元 / 文具 10 元 → 加速 buff + 25s 冷却）、老张查校牌、小陈约球、王阿姨打饭不抖勺、艺术中心弹钢琴；零花钱 ¥20 起步。
+- 🧑‍🎓 **主角和学生颜值精修**：512 动漫脸贴图、分层刘海/马尾、本溪校服立领 + 紫色校徽、双肩包、白底运动鞋。
+- 🥟 **新摊位**：西街「烤豆皮 · 烤冷面」推车 + 雪糕冰柜（3.45m 宽，8,288 tris）；商业街边成排停 8 辆电动车。
+- 📸 验收机位 20 → 23（新增 `player_liao_e_car` / `street_crowd` / `street_awning`）。
+</small>
 
 ### v0.11.0 · 2026-12-30 「精模入库 · 烟火二高」
 <small>

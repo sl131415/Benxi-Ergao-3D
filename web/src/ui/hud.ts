@@ -345,7 +345,7 @@ export class CampusHUD {
   }
 
   /** GTA-6 右下角大号实时 KM/H 速度表 + 刻度条（骑行时显示） */
-  public updateSpeed(kmh: number, riding: boolean, bikeLabel: string) {
+  public updateSpeed(kmh: number, riding: boolean, bikeLabel: string, maxKmh = 70) {
     this.speedoEl.style.display = riding ? 'flex' : 'none';
     if (!riding) return;
     this.speedoNum.textContent = String(kmh);
@@ -354,11 +354,12 @@ export class CampusHUD {
     const W = this.speedoTicks.width;
     const H = this.speedoTicks.height;
     c.clearRect(0, 0, W, H);
-    // 刻度条：0-70 km/h
-    const maxV = 70;
-    for (let v = 0; v <= maxV; v += 5) {
+    // 刻度条：两轮 0-70 km/h，四轮轿车 0-120 km/h
+    const maxV = maxKmh;
+    const step = maxV > 90 ? 10 : 5;
+    for (let v = 0; v <= maxV; v += step) {
       const x = 12 + (v / maxV) * (W - 24);
-      const major = v % 10 === 0;
+      const major = v % (step * 2) === 0;
       c.fillStyle = 'rgba(226,232,240,0.75)';
       c.fillRect(x, major ? 3 : 8, 1.5, major ? 20 : 12);
     }
@@ -507,7 +508,7 @@ export class CampusHUD {
   public setKeyBar(riding: boolean) {
     const k = (t: string) => `<span class="kbd">${t}</span>`;
     this.keysEl.innerHTML = riding
-      ? `${k('W')}油门 ${k('S')}刹车 ${k('A')}${k('D')}压弯转向 ${k('F')}下车 ${k('Q')}换车 ${k('V')}视角`
+      ? `${k('W')}油门 ${k('S')}刹车 ${k('A')}${k('D')}转向 ${k('F')}下车 ${k('Q')}换车 ${k('H')}喇叭 ${k('V')}视角`
       : `${k('W')}${k('A')}${k('S')}${k('D')}移动 ${k('Shift')}3倍速跑 ${k('Q')}召唤车 ${k('F')}上车 ${k('V')}视角 ${k('E')}互动`;
   }
 

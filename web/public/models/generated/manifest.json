@@ -15,6 +15,12 @@
       "note": "橙色鬼火踏板（大板车身/座桶/排气/后视镜）"
     },
     {
+      "id": "player_liao_e_car",
+      "glb": "player_liao_e_car.glb",
+      "mount": "player_liao_e_car",
+      "note": "辽E 微型纯电小车（四轮驾驶 / 转向灯 / 刹车灯）"
+    },
+    {
       "id": "benxi_city_car",
       "glb": "benxi_city_car.glb",
       "position": [
@@ -93,6 +99,150 @@
       ],
       "scale": 1,
       "note": "东门商业街 二高文具·零食小摊"
+    },
+    {
+      "id": "street_stall_kaodoupi",
+      "glb": "street_stall_kaodoupi.glb",
+      "position": [
+        -58.207,
+        0.15,
+        45.692
+      ],
+      "rotation": [
+        0,
+        2.2943,
+        0
+      ],
+      "scale": 1,
+      "note": "西街外摆 烤豆皮·烤冷面摊 + 雪糕冰柜（可互动：按 E 来一份）"
+    },
+    {
+      "id": "parked_ninebot_1",
+      "glb": "player_ninebot.glb",
+      "position": [
+        76.009,
+        0.16,
+        -48.575
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_scooter_1",
+      "glb": "player_scooter.glb",
+      "position": [
+        76.539,
+        0.16,
+        -47.975
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_ninebot_2",
+      "glb": "player_ninebot.glb",
+      "position": [
+        77.069,
+        0.16,
+        -47.375
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_scooter_2",
+      "glb": "player_scooter.glb",
+      "position": [
+        77.598,
+        0.16,
+        -46.776
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_ninebot_3",
+      "glb": "player_ninebot.glb",
+      "position": [
+        78.128,
+        0.16,
+        -46.176
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_scooter_3",
+      "glb": "player_scooter.glb",
+      "position": [
+        78.657,
+        0.16,
+        -45.577
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_ninebot_4",
+      "glb": "player_ninebot.glb",
+      "position": [
+        79.187,
+        0.16,
+        -44.977
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
+    },
+    {
+      "id": "parked_scooter_4",
+      "glb": "player_scooter.glb",
+      "position": [
+        79.717,
+        0.16,
+        -44.378
+      ],
+      "rotation": [
+        0,
+        -0.6673,
+        0
+      ],
+      "scale": 1,
+      "note": "商业街人行道边成排停放电动车（纯视觉）"
     }
   ]
 }
