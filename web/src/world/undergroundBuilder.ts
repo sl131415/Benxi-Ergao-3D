@@ -470,6 +470,74 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     beam.position.set(37, B2_Y + WALL_H - 0.1, bz); g.add(beam);
   });
 
+  // === 5b. B2 食堂远端打饭窗口实体 + 暖色吊灯 + 天花板灯板（氛围补强层） ===
+  const svcBaseY = B2_Y;
+  const svcCeilY = B2_Y + WALL_H;
+  const svcZ = 111.2; // 南侧远端墙内侧 0.6m，面向就餐区（-z）
+  const svcSteelMat = new THREE.MeshStandardMaterial({ color: 0xb9c2c8, metalness: 0.65, roughness: 0.32 });
+  const svcStripMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffc978, emissiveIntensity: 1.4 });
+  const svcGlassMat = new THREE.MeshStandardMaterial({ color: 0xd2e8f4, transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0.1 });
+  const svcBoardMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ec, emissive: 0xfff0d0, emissiveIntensity: 0.35 });
+  const svcTrayMats = [0xd98b3a, 0xc85a3a, 0x7fae4a, 0xe8d9a8].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05 })
+  );
+  const svcShadeMat = new THREE.MeshStandardMaterial({ color: 0xfff6e2, emissive: 0xffd08a, emissiveIntensity: 1.6 });
+  const svcRodMat = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.5, metalness: 0.4 });
+  const svcPanelMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dd, emissiveIntensity: 1.1 });
+
+  // 6 个打饭窗口：不锈钢台面 + 前沿暖色灯带 + 玻璃防溅挡板 + 4 个菜品托盘 + 白色价目牌
+  for (let i = 0; i < 6; i++) {
+    const sx = 28.0 + i * 3.2;
+    const svcCounter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.7), svcSteelMat);
+    svcCounter.position.set(sx, svcBaseY + 0.45, svcZ);
+    svcCounter.castShadow = true;
+    svcCounter.receiveShadow = true;
+    g.add(svcCounter);
+
+    const svcStrip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.06), svcStripMat);
+    svcStrip.position.set(sx, svcBaseY + 0.92, svcZ - 0.36);
+    g.add(svcStrip);
+
+    const svcGlass = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 0.04), svcGlassMat);
+    svcGlass.position.set(sx, svcBaseY + 1.18, svcZ - 0.18);
+    g.add(svcGlass);
+
+    for (let t = 0; t < 4; t++) {
+      const svcTray = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.42), svcTrayMats[t % svcTrayMats.length]);
+      svcTray.position.set(sx - 0.9 + t * 0.6, svcBaseY + 0.94, svcZ);
+      svcTray.castShadow = true;
+      g.add(svcTray);
+    }
+
+    const svcBoard = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.34, 0.05), svcBoardMat);
+    svcBoard.position.set(sx, svcBaseY + 1.62, svcZ - 0.18);
+    g.add(svcBoard);
+  }
+
+  // 6 盏暖色吊灯（与窗口一一对应，悬于食堂中部偏前）+ 3 个暖光点光源
+  const svcLampZ = svcZ - 3.5;
+  for (let i = 0; i < 6; i++) {
+    const lx = 28.0 + i * 3.2;
+    const svcShade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.28, 12), svcShadeMat);
+    svcShade.position.set(lx, svcCeilY - 0.9, svcLampZ);
+    g.add(svcShade);
+    const svcRod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), svcRodMat);
+    svcRod.position.set(lx, svcCeilY - 0.45, svcLampZ);
+    g.add(svcRod);
+  }
+  [-6, 0, 6].forEach((ox) => {
+    const svcLight = new THREE.PointLight(0xffd9a0, 0.55, 16, 2);
+    svcLight.position.set(37.0 + ox, svcCeilY - 1.2, svcLampZ);
+    g.add(svcLight);
+  });
+
+  // 天花板 8 块发光灯板（打破灰白平面）
+  for (let i = 0; i < 8; i++) {
+    const svcPanel = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.6), svcPanelMat);
+    svcPanel.position.set(26.5 + i * 3.0, svcCeilY - 0.16, 91);
+    g.add(svcPanel);
+  }
+
   campusGroup.add(g);
   return {
     group: g,
