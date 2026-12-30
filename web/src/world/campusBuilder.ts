@@ -63,10 +63,12 @@ function createDeepBrickTexture(widthMeters: number, heightMeters: number): THRE
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#C9BFAE';
+  // 灰缝底色：柔和深褐，1.5px 细缝（避免高对比细缝在远景形成斜波纹摩尔纹）
+  ctx.fillStyle = '#4a251d';
   ctx.fillRect(0, 0, size, size);
-  const rowH = 16;
-  const brickW = 64;
+  // 砖块尺寸放大一倍：低重复密度 + 高纹理频率裕量，根除高频 repeat 摩尔纹
+  const rowH = 32;
+  const brickW = 128;
   const palette = ['#7A3327', '#6E2C22', '#5E241C'];
   for (let row = 0; row * rowH < size; row++) {
     const y = row * rowH;
@@ -74,23 +76,28 @@ function createDeepBrickTexture(widthMeters: number, heightMeters: number): THRE
     for (let i = -1; i * brickW < size + brickW; i++) {
       const bx = i * brickW + offset;
       const col = new THREE.Color(palette[(row + i + palette.length * 4) % palette.length]);
-      col.multiplyScalar(0.94 + Math.random() * 0.12);
+      col.multiplyScalar(0.92 + Math.random() * 0.16);
       ctx.fillStyle = `#${col.getHexString()}`;
-      ctx.fillRect(bx + 0.5, y + 0.5, brickW - 1, rowH - 1);
+      ctx.fillRect(bx + 0.75, y + 0.75, brickW - 1.5, rowH - 1.5);
     }
   }
-  ctx.globalAlpha = 0.05;
-  for (let i = 0; i < 24; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#000000' : '#ffffff';
-    ctx.fillRect(Math.random() * size, 0, 6 + Math.random() * 18, size);
+  // 砖面轻微随机明暗噪点（模拟烧结色差，不引入高频条纹）
+  ctx.globalAlpha = 0.07;
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#2a1208';
+    ctx.fillRect(Math.random() * size, Math.random() * size, 5 + Math.random() * 9, 5 + Math.random() * 9);
   }
   ctx.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(Math.max(1, widthMeters / 2.5), Math.max(1, heightMeters / 2.5));
-  tex.minFilter = THREE.LinearFilter;
+  // 每 3.8m 平铺一次：配合三线性 Mipmap 与 8x 各向异性，远景柔和无波纹
+  tex.repeat.set(Math.max(1, widthMeters / 3.8), Math.max(1, heightMeters / 3.8));
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
 }
@@ -185,6 +192,7 @@ function createOpenStairTowerShell(
     opacity: 0.55,
     roughness: 0.12,
     metalness: 0.25,
+    envMapIntensity: 1.3,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -340,14 +348,34 @@ function createNameTower(
   beamE.position.x = w / 2 - 0.28;
   g.add(beamE);
 
-  // 竖排白字「本溪市第二高级中学」（正立面朝南 · 面向校门）
+  // 竖排白字「本溪市第二高级中学」：南面（朝校门）+ 西面（朝操场，photo_day 主视角可见）
   const textTex = createVerticalNameTexture('本溪市第二高级中学');
-  const textPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.4, 15.4),
-    new THREE.MeshBasicMaterial({ map: textTex, transparent: true, side: THREE.DoubleSide })
-  );
+  const textMat = new THREE.MeshBasicMaterial({ map: textTex, transparent: true, side: THREE.DoubleSide });
+  const textPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 15.4), textMat);
   textPlane.position.set(0, 9.8, d / 2 + 0.06);
   g.add(textPlane);
+  const textPlaneWest = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 15.4), textMat);
+  textPlaneWest.position.set(-(w / 2 + 0.08), 9.8, 0);
+  textPlaneWest.rotation.y = -Math.PI / 2;
+  g.add(textPlaneWest);
+  // 夜间校名保持清晰可读：微弱暖白（Basic 材质不受光照，直接改色相）
+  nightCallbacks.push((isNight) => {
+    textMat.color.set(isNight ? '#ffe9c4' : '#ffffff');
+  });
+
+  // 抖音实拍细节：6 层塔身南/西立面两侧短白色水平嵌条
+  const inlayMat = toonMat('#F4F2EC');
+  for (let f = 2; f <= 5; f++) {
+    const y = f * floorHeight - 1.15;
+    [-1, 1].forEach((s) => {
+      const stripS = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 0.07), inlayMat);
+      stripS.position.set(s * (w / 2 - 0.55), y, d / 2 + 0.05);
+      g.add(stripS);
+      const stripW = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 1.7), inlayMat);
+      stripW.position.set(-(w / 2 + 0.05), y, s * (d / 2 - 0.55));
+      g.add(stripW);
+    });
+  }
 
   return g;
 }
@@ -374,7 +402,7 @@ function createVerticalNameTexture(text: string): THREE.CanvasTexture {
   });
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 

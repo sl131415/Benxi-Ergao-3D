@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.9.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.9.0)
+[![Version](https://img.shields.io/badge/Version-v0.10.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.10.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -153,7 +153,8 @@ npm start
 - [x] **V0.6**：Overture Maps `5,126` 栋真实建筑、真 VRoid `.vrm` 双主角 + 无缝回退、Blender 4.2 三座地标 `.glb`、`AnimeOutlinePass` 描边 + 3 层立体云海
 - [x] **V0.7**：本溪二高 1:1 紫色校服、双车型骑行、三视角 + 无限体力 3 倍速、GTA 风格 HUD + 主线导航 + 圆形小地图、AI 车流红绿灯行人、实景教学楼精修、5,126 栋夜灯、豆包 Blender `.glb` manifest 接入
 - [x] **V0.8**：地下大两层扩建（B1 艺术中心 74m×66m / B2 食堂+体育中心 88m×64m）、双入口按实拍标注重定位、教学楼楼梯折返轴向修复、GitHub Actions CI 恢复绿灯
-- [x] **V0.9（当前版本）**：校园围墙 2.0 真墙整圈实装（墙裙 + 铁艺栅栏 + 红砖方柱，三豁口精确让位）、富虹·太子城西苑/北苑街区 + 西街北街市政路开建
+- [x] **V0.9**：校园围墙 2.0 真墙整圈实装（墙裙 + 铁艺栅栏 + 红砖方柱，三豁口精确让位）、富虹·太子城西苑/北苑街区 + 西街北街市政路开建
+- [x] **V0.10（当前版本）**：红砖塔楼摩尔纹根治 + 操场侧竖排校名、地下篮球馆穿模漏影/篮圈悬空修复与精装修、晴朗蓝天 + 17:12 金色晚霞 + 环境反射
 - [ ] **V1.0（规划中）**：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
 
 ---
@@ -161,6 +162,14 @@ npm start
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.10.0 · 2026-12-30 「旗舰画质 · 光影跃迁」
+<small>
+- 🧱 **红砖校名塔摩尔纹根治**：砖块纹理放大一倍、灰缝改柔和深褐（1.5px）、砖面加随机明暗噪点；恢复三线性 Mipmap + 8× 各向异性并降低重复密度——远景斜波纹彻底消失，砖墙更耐看。
+- 🏷️ **操场侧竖排校名**：6F 塔楼西立面（朝操场）新增同款清晰竖排白字「本溪市第二高级中学」，photo_day 主视角抬头可见；校名夜间转微弱暖白保持可读；塔身南/西立面补抖音实拍同款短白色水平嵌条。
+- 🏀 **地下篮球馆大修**：修复篮圈悬空飘离篮板 1.25m 硬 Bug（篮板前移贴臂、橙圈紧贴篮板、加白色网格篮网）；地上太阳影子不再穿透地面印进地下室（地下墙面/地板关闭受影，仅露天步梯保留）；体育馆精装修——防撞墙裙+原木踢脚线、篮架后方深蓝软包护垫、东西悬挂横幅、北墙 LED 记分牌、南侧两排阶梯木看台、4 道钢桁架 + 5×5 工矿吊灯。
+- ☀️ **全局光影跃迁**：默认时间改为晴朗午后 14:30（通透湛蓝晴空、强阳光、白天脏灰霾蒙版归零）；16:00–18:36 全新金色晚霞（17:12 峰值：天顶靛蓝→中段紫蓝→地平线暖橙金）；雨夜实景原样保留；新增真实环境反射贴图——玻璃幕墙/水面/载具车窗呈现高级反光（白天 0.48 / 晚霞 0.38 / 雨夜 0.28 动态强度）。
+</small>
 
 ### v0.9.0 · 2026-12-30 「围墙 2.0 · 富虹太子城」
 <small>

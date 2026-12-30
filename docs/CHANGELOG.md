@@ -1,5 +1,18 @@
 # Changelog / 更新日志
 
+## v0.10.0 — 2026-12-30 「旗舰画质 · 光影跃迁」
+- **红砖校名塔「斜波纹摩尔纹」根治**（`campusBuilder.ts` `createDeepBrickTexture`）：原 16px 细砖缝 + 关闭 Mipmap + 每 2.5m 高频 repeat 导致 21.6m 塔楼远景严重斜波纹。改为砖块放大一倍（`rowH=32`/`brickW=128`）、灰缝柔和深褐 `#4a251d` 1.5px、砖面随机明暗噪点；纹理过滤改三线性 Mipmap（`LinearMipmapLinearFilter` + `generateMipmaps` + `anisotropy=8` + `SRGBColorSpace`），重复密度降为每 3.8m 一次——波纹消除、砖色更实。
+- **操场侧竖排校名补齐**（`createNameTower`）：西立面 `x=-(w/2+0.08)`、`rotation.y=-π/2` 新增同款 2.4×15.4 竖排白字（与南面共用材质，photo_day 主视角可见）；`createVerticalNameTexture` 各向异性 4→8；夜间校名转微弱暖白 `#ffe9c4`（MeshBasic 不受光照，保持清晰）；塔身南/西立面 2–5F 两侧补 1.7m 短白色水平嵌条（抖音实拍细节）。
+- **地下篮球馆 Bug 修复 + 精装修**（`undergroundBuilder.ts`）：
+  - **穿模漏影根治**：`addWall`/`artFloor`/`canFloor`/`court`/`svcCounter`/`art_carpet` 全部 `receiveShadow=false`（露天步梯井口 `buildVisualSteps`/`buildEntranceWell` 保留受影）——地上教学楼与篮架的巨型黑影不再穿透地面印在地下白墙与木地板上；立体感改由踢脚线/墙裙层次与室内点光表达。
+  - **篮圈悬空硬 Bug**：原 `rim` 在 `hx-dir*1.85, y+3.05`（飘离篮板 1.25m 且高于板心）→ 篮板前移贴臂 `hx-dir*1.05, y+3.05`（PlaneGeometry 白玻 + 红框线贴图），橙圈紧贴板前 `hx-dir*1.52, y+2.75`，下方加半透明白色网格篮网锥体；两篮架（82,1 / 50,-1）严格对齐端线。
+  - **精装修（全视觉零碰撞）**：东实墙/南实墙 1.4m 深蓝灰防撞墙裙 + 0.15m 浅原木踢脚线；两篮架正后方深蓝软包护垫（东贴实墙、西为移动式软包墙带立柱——西侧实为开放空间无实墙）；东/西红底金字与深蓝白字横幅天棚吊杆悬挂；北侧高处 LED 记分牌「高三(13)班 68 : 66 高三(5)班」（深色边框+吊杆）；球场南侧两排阶梯原木看台；天花板 4 道浅灰钢桁架（上弦/下弦/腹杆 InstancedMesh）+ 5×5 工业风工矿吊灯阵列（外壳/亮面板/吊线三 InstancedMesh）。
+- **全局光影跃迁**（`skySystem.ts` + `main.ts`）：
+  - 默认时间 16.5→**14.5（晴朗午后）**；晴朗白天（8.5–15.8）改为通透湛蓝：天顶 `#1d4ed8`、中段 `#60a5fa`、地平线 `#dbeafe`、雾 `#cfe6f9`、阳光 `#fff7e6`×2.25、半球 `#93c5fd`/`#7c6f64`×0.95、环境光 0.36；shader 新增 `uWarmGlow` 门控——白天 duskBand/haze 降到 4%/12%（去脏灰蒙版），傍晚 16.2–18.5 渐强。
+  - **金色晚霞**（15.8–18.6，峰值 17.2=17:12）：天顶柔和靛蓝 `#2e5090`→中段柔紫蓝 `#7b8cde`→地平线暖橙金 `#ff9e5e`/`#ffd28a`，阳光 `#ffcf87`×2.0，拉长阴影氛围；雨夜实景（`isRainy`）原样保留。
+  - **真实环境反射**：`RoomEnvironment` + `PMREMGenerator` 生成 `scene.environment`（初始 0.45）；`applyState` 按模式动态调强度（白天 0.48/晚霞 0.38/雨夜 0.28/夜景 0.32）；楼梯塔青黑玻璃幕墙 `roughness 0.12`/`metalness 0.25`/`envMapIntensity 1.3`——玻璃、水面与后续载具车窗呈现高级反光。
+- **验收**：`npm run build` 通过；`verify_paths` 5/5 PASS（物理碰撞零改动）；`capture_views` 18 机位 0 黑屏 0 console/page 报错。
+
 ## v0.9.0 — 2026-12-30 「围墙 2.0 · 富虹太子城」
 - **校园围墙真墙实装（视觉 2.0）**：按真实校界 6 点坐标整圈重建，替代旧 0.9m 底座 + 1.35m 黑栏杆的“细栏杆”观感。新围墙为蘑菇石墙裙（0.4m）+ 米白墙身（0.95m）+ 混凝土压顶 + 顶部黑横梁，上沿 1.36m 镂空矛尖铁艺栅栏（canvas 贴图 alphaTest 剪裁，UV 按 1.2m 平铺），每 4.8m 一根红砖方柱带压顶帽，转角/墙端对齐去重；合并 BufferGeometry 批量出图。
 - **三豁口精确让位**：南门（u84，16m 宽）、东门（u125.8，12m 宽）、西南凹墙段（u0.4..8.6）全部按门宽 + 余量切段；地下食堂南口（v126 井口）与艺术中心北口（v30..42）围墙同步让位，贴墙行走不穿模、双校门通行无阻。

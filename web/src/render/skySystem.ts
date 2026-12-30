@@ -43,7 +43,7 @@ export class SkySystem {
   public hemiLight: THREE.HemisphereLight;
   public ambientLight: THREE.AmbientLight;
   public isRainy = false;
-  public currentHour = 16.5;
+  public currentHour = 14.5;
 
   private rainPoints: THREE.Points;
   private rainVel: Float32Array;
@@ -57,6 +57,7 @@ export class SkySystem {
     uSunDir: { value: THREE.Vector3 };
     uNightFactor: { value: number };
     uRainy: { value: number };
+    uWarmGlow: { value: number };
   };
   private scene: THREE.Scene;
   private modeCallbacks: Array<(isNight: boolean, isRainy: boolean) => void> = [];
@@ -72,6 +73,7 @@ export class SkySystem {
       uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
       uNightFactor: { value: 0 },
       uRainy: { value: 0 },
+      uWarmGlow: { value: 0 },
     };
 
     const skyGeo = new THREE.SphereGeometry(2600, 32, 20);
@@ -95,6 +97,7 @@ export class SkySystem {
         uniform vec3 uSunDir;
         uniform float uNightFactor;
         uniform float uRainy;
+        uniform float uWarmGlow;
         varying vec3 vWorldDir;
 
         float hash(vec3 p) {
@@ -115,8 +118,8 @@ export class SkySystem {
             col = mix(uHorizonColor, uBottomColor, clamp(-hRaw * 3.0, 0.0, 1.0));
           }
 
-          // 地平线暖光带：0.10~0.14 高度区间，alpha 0.55 平滑衰减到 0
-          float duskBand = smoothstep(0.14, 0.0, h) * 0.55 * (1.0 - uNightFactor * 0.75);
+          // 地平线暖光带：0.10~0.14 高度区间；白天 uWarmGlow≈0 彻底消除脏灰暖带，仅傍晚渐强
+          float duskBand = smoothstep(0.14, 0.0, h) * 0.55 * (0.1 + 0.9 * uWarmGlow) * (1.0 - uNightFactor * 0.75);
           col = mix(col, uWarmColor, duskBand);
 
           // 低频云霾斑驳：±6% 亮度扰动，随高度衰减，避免条纹与闪烁
@@ -126,8 +129,8 @@ export class SkySystem {
           float mottle = (n - 0.5) * 0.12 * (1.0 - smoothstep(0.0, 0.85, h));
           col *= 1.0 + mottle;
 
-          // 地平线柔和霾带（夜间自动减弱，避免夜景被提亮）
-          float haze = smoothstep(0.18, 0.0, h) * 0.22 * (1.0 - uNightFactor * 0.7);
+          // 地平线柔和霾带：白天降到极低（去脏灰蒙版），傍晚随 uWarmGlow 渐强
+          float haze = smoothstep(0.18, 0.0, h) * 0.22 * (0.12 + 0.88 * uWarmGlow) * (1.0 - uNightFactor * 0.7);
           col = mix(col, vec3(0.788, 0.639, 0.478), haze);
 
           // 雨天最底部 0.08 高度内混入暖灰霾
@@ -240,7 +243,7 @@ export class SkySystem {
   setRainyNight(enabled: boolean): SkyState {
     this.isRainy = enabled;
     if (enabled) this.currentHour = 20.5;
-    else if (this.currentHour >= 19.5 || this.currentHour < 5) this.currentHour = 16.5;
+    else if (this.currentHour >= 19.5 || this.currentHour < 5) this.currentHour = 14.5;
     this.rainPoints.visible = enabled;
     return this.applyState();
   }
@@ -285,7 +288,11 @@ export class SkySystem {
     let hemiInt = 0.81;
     let ambInt = 0.32;
     let nightFactor = 0;
-    let label = '午后晴空';
+    let warmGlow = 0;
+    let warmColor = new THREE.Color('#f8e3c8');
+    let hemiSkyCol = new THREE.Color('#93c5fd');
+    let hemiGroundCol = new THREE.Color('#7c6f64');
+    let label = '晴朗蓝天';
 
     if (this.isRainy) {
       // Matches IMG_6183/6185/6188 overcast misty rainy night mood!
@@ -298,62 +305,84 @@ export class SkySystem {
       hemiInt = 0.62;
       ambInt = 0.44;
       nightFactor = 0.85;
+      warmGlow = 0.25;
+      warmColor.set('#ffb066');
+      hemiSkyCol.set('#5b6675');
+      hemiGroundCol.set('#4a4640');
       label = '雨夜实景';
     } else if (h >= 5 && h < 8.5) {
       const t = (h - 5) / 3.5;
-      top.lerpColors(new THREE.Color('#232b36'), new THREE.Color('#3a4657'), t);
-      hor.lerpColors(new THREE.Color('#a08d78'), new THREE.Color('#9a8d80'), t);
-      bot.lerpColors(new THREE.Color('#3f4855'), new THREE.Color('#5a6474'), t);
-      sunCol.lerpColors(new THREE.Color('#e8c9a0'), new THREE.Color('#ffd9b0'), t);
+      top.lerpColors(new THREE.Color('#232b36'), new THREE.Color('#1d4ed8'), t);
+      hor.lerpColors(new THREE.Color('#a08d78'), new THREE.Color('#dbeafe'), t);
+      bot.lerpColors(new THREE.Color('#3f4855'), new THREE.Color('#60a5fa'), t);
+      sunCol.lerpColors(new THREE.Color('#e8c9a0'), new THREE.Color('#fff7e6'), t);
       fogCol.copy(hor);
-      sunInt = 0.85 + t * 0.95;
-      hemiInt = 0.45 + t * 0.36;
+      sunInt = 0.85 + t * 1.4;
+      hemiInt = 0.45 + t * 0.5;
+      ambInt = 0.36;
       nightFactor = Math.max(0, 1 - t * 2);
+      warmGlow = 0.3;
+      warmColor.set('#f2c9a0');
+      hemiSkyCol.set('#8aa6d0');
+      hemiGroundCol.set('#6f635c');
       label = '清晨朝霞';
-    } else if (h >= 8.5 && h < 15.5) {
-      top.set('#3a4657');
-      hor.set('#9a8d80');
-      bot.set('#5a6474');
-      fogCol.set(FOG_COLOR);
-      sunCol.set('#ffe3c0');
-      sunInt = 1.85;
-      hemiInt = 0.85;
+    } else if (h >= 8.5 && h < 15.8) {
+      // 晴朗蓝天：通透高饱和湛蓝晴空，无灰霾蒙版
+      top.set('#1d4ed8');
+      hor.set('#dbeafe');
+      bot.set('#60a5fa');
+      fogCol.set('#cfe6f9');
+      sunCol.set('#fff7e6');
+      sunInt = 2.25;
+      hemiInt = 0.95;
+      ambInt = 0.36;
       nightFactor = 0;
-      label = '晴朗午间';
-    } else if (h >= 15.5 && h < 19.2) {
-      // 17:12 晚霞色温调优：午后天光 → 17.2h 暖橙紫晚霞峰值 → 18.6h 深紫红暮色 → 入夜
-      const t = (h - 15.5) / 3.7;
+      warmGlow = 0.04;
+      warmColor.set('#f8e3c8');
+      label = '晴朗蓝天';
+    } else if (h >= 15.8 && h < 18.6) {
+      // 金色晚霞：天顶靛蓝 → 中段柔紫蓝 → 地平线暖橙金，峰值 17.2（17:12）
+      const t = (h - 15.8) / 2.8;
       const c = (from: string, to: string, f: number) => new THREE.Color(from).lerp(new THREE.Color(to), Math.max(0, Math.min(1, f)));
-      if (t < 0.45) {
-        const k = t / 0.45;
-        top.copy(c('#3a4657', '#4c3a66', k));
-        hor.copy(c('#9a8d80', '#ff9d5c', k));
-        bot.copy(c('#5a6474', '#6b4a4a', k));
-        sunCol.copy(c('#ffd9b0', '#ffb066', k));
-        fogCol.copy(c(FOG_COLOR, '#b98a72', k));
-        sunInt = 1.7 - k * 0.45;
-        hemiInt = 0.8 - k * 0.18;
-      } else if (t < 0.8) {
-        const k = (t - 0.45) / 0.35;
-        top.copy(c('#4c3a66', '#241f3d', k));
-        hor.copy(c('#ff9d5c', '#a8573a', k));
-        bot.copy(c('#6b4a4a', '#332a3d', k));
-        sunCol.copy(c('#ffb066', '#d98a5a', k));
-        fogCol.copy(c('#b98a72', '#6a5a6e', k));
-        sunInt = 1.25 - k * 0.55;
-        hemiInt = 0.62 - k * 0.2;
+      warmGlow = Math.min(1, Math.max(0, (t - 0.05) / 0.4));
+      warmColor.set('#ff9e5e');
+      if (t < 0.4) {
+        const k = t / 0.4;
+        top.copy(c('#1d4ed8', '#2e5090', k));
+        hor.copy(c('#dbeafe', '#ffd28a', k));
+        bot.copy(c('#60a5fa', '#7b8cde', k));
+        sunCol.copy(c('#fff7e6', '#ffcf87', k));
+        fogCol.copy(c('#cfe6f9', '#ffd9b0', k));
+        sunInt = 2.25 - k * 0.25;
+        hemiInt = 0.95 - k * 0.13;
+        hemiSkyCol.copy(c('#93c5fd', '#9db4e8', k));
+        hemiGroundCol.copy(c('#7c6f64', '#6d5a52', k));
+      } else if (t < 0.75) {
+        const k = (t - 0.4) / 0.35;
+        top.copy(c('#2e5090', '#2a4178', k));
+        hor.copy(c('#ffd28a', '#ff9e5e', k));
+        bot.copy(c('#7b8cde', '#6b6fae', k));
+        sunCol.copy(c('#ffcf87', '#ffb066', k));
+        fogCol.copy(c('#ffd9b0', '#d99a72', k));
+        sunInt = 2.0 - k * 0.35;
+        hemiInt = 0.82 - k * 0.16;
+        hemiSkyCol.copy(c('#9db4e8', '#7d86c8', k));
+        hemiGroundCol.copy(c('#6d5a52', '#584844', k));
       } else {
-        const k = (t - 0.8) / 0.2;
-        top.copy(c('#241f3d', '#0b1120', k));
-        hor.copy(c('#a8573a', '#1f2937', k));
-        bot.copy(c('#332a3d', '#0f172a', k));
-        sunCol.copy(c('#d98a5a', '#93c5fd', k));
-        fogCol.copy(c('#6a5a6e', '#172033', k));
-        sunInt = 0.7 - k * 0.15;
-        hemiInt = 0.42;
+        const k = (t - 0.75) / 0.25;
+        top.copy(c('#2a4178', '#0b1120', k));
+        hor.copy(c('#ff9e5e', '#1f2937', k));
+        bot.copy(c('#6b6fae', '#0f172a', k));
+        sunCol.copy(c('#ffb066', '#93c5fd', k));
+        fogCol.copy(c('#d99a72', '#172033', k));
+        sunInt = 1.65 - k * 1.0;
+        hemiInt = 0.66 - k * 0.26;
+        hemiSkyCol.copy(c('#7d86c8', '#3b4a63', k));
+        hemiGroundCol.copy(c('#584844', '#2a2a30', k));
       }
-      nightFactor = Math.max(0, (t - 0.55) / 0.45) * 0.55;
-      label = '本溪晚霞';
+      ambInt = 0.36;
+      nightFactor = Math.max(0, (t - 0.68) / 0.32) * 0.62;
+      label = '金色晚霞';
     } else {
       top.set('#0b1120');
       hor.set('#1f2937');
@@ -364,6 +393,10 @@ export class SkySystem {
       hemiInt = 0.4;
       ambInt = 0.34;
       nightFactor = 1;
+      warmGlow = 0.15;
+      warmColor.set('#ffb066');
+      hemiSkyCol.set('#3b4a63');
+      hemiGroundCol.set('#2a2a30');
       label = '校园夜景';
     }
 
@@ -372,15 +405,22 @@ export class SkySystem {
     this.uniforms.uBottomColor.value.copy(bot);
     this.uniforms.uNightFactor.value = nightFactor;
     this.uniforms.uRainy.value = this.isRainy ? 1.0 : 0.0;
+    this.uniforms.uWarmGlow.value = warmGlow;
+    this.uniforms.uWarmColor.value.copy(warmColor);
 
     const lightPos = nightFactor > 0.7 ? new THREE.Vector3(-45, 130, -55) : sunDir.clone().multiplyScalar(190);
     this.sunLight.position.copy(lightPos);
     this.sunLight.color.copy(sunCol);
     this.sunLight.intensity = sunInt;
-    this.hemiLight.color.set(this.isRainy ? '#5b6675' : nightFactor > 0.7 ? '#3b4a63' : HEMI_SKY);
-    this.hemiLight.groundColor.set(this.isRainy ? '#4a4640' : nightFactor > 0.7 ? '#2a2a30' : HEMI_GROUND);
+    this.hemiLight.color.copy(hemiSkyCol);
+    this.hemiLight.groundColor.copy(hemiGroundCol);
     this.hemiLight.intensity = hemiInt;
     this.ambientLight.intensity = ambInt;
+
+    // 环境反射贴图强度：白天 0.48 / 晚霞 0.38 / 雨夜 0.28 / 夜景 0.32
+    if (this.scene.environment) {
+      this.scene.environmentIntensity = this.isRainy ? 0.28 : nightFactor > 0.7 ? 0.32 : h >= 15.8 && h < 18.6 ? 0.38 : 0.48;
+    }
 
     // 暮光太阳光晕：贴近地平线、跟随太阳方位，为下一轮 bloom 预留高亮源
     const glowDir = new THREE.Vector3(sunDir.x, 0, sunDir.z).normalize();

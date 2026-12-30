@@ -20,13 +20,14 @@ import { PlayerController } from './player/controller';
 import { buildNpcsAndMemories } from './interaction/npcsAndMemories';
 import { BasketballGame } from './interaction/basketballGame';
 import { CampusHUD } from './ui/hud';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 function createLoadingOverlay() {
   const div = document.createElement('div');
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.9.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.10.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -58,7 +59,7 @@ async function boot() {
       fetch('/api/gis/details').catch(() => null),
       fetch('/api/gis/overture').catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.9.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.10.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -93,6 +94,13 @@ async function boot() {
     renderer.toneMappingExposure = 1.04;
     renderer.domElement.className = 'webgl';
     app.appendChild(renderer.domElement);
+
+    // 真实环境反射贴图：玻璃幕墙 / 水面 / 载具车窗呈现高级反光质感
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.45;
+    pmrem.dispose();
 
     const postFx = new PostFxPipeline(renderer, scene, camera);
     const proj = new GeoProjection(chunk.origin);
@@ -393,7 +401,7 @@ async function boot() {
     };
 
     const setPreset = (name: string) => {
-      if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 16.3);
+      if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 14.5);
       else if (name === 'photo_rain') setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
       else if (name === 'class12_front' || name === 'class13_front') setLocalView(88.8, 68.0, 1.85, 78.6, 68.0, 1.75, false, 15.0);
       else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);

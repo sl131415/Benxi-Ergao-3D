@@ -91,6 +91,48 @@ function createTileFloorTexture(base: string, line: string, tiles = 8): THREE.Ca
   return tex;
 }
 
+/** 钢化玻璃篮板贴图：半透明白玻 + 红色框线与中心小方框 */
+function createBackboardTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 256);
+  ctx.fillStyle = 'rgba(248,250,252,0.88)';
+  ctx.fillRect(0, 0, 128, 256);
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 9;
+  ctx.strokeRect(8, 22, 112, 168);
+  ctx.lineWidth = 5;
+  ctx.strokeRect(42, 96, 44, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** LED 电子记分牌贴图：深底 + 红黄发光数字 */
+function createScoreboardTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#0b0f19';
+  ctx.fillRect(0, 0, 1024, 256);
+  ctx.fillStyle = '#450a0a';
+  ctx.fillRect(10, 10, 1004, 236);
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(14, 14, 996, 228);
+  const text = '高三(13)班  68 : 66  高三(5)班';
+  ctx.font = 'bold 72px "Consolas", "Microsoft YaHei", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#fbbf24';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = '#fde047';
+  ctx.fillText(text, 512, 132);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function addWall(
   g: THREE.Group,
   physics: WalkPhysics,
@@ -105,7 +147,8 @@ function addWall(
 ) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(cx, cy, cz);
-  m.receiveShadow = true;
+  // 地下封闭空间墙面不接收太阳阴影（杜绝地上教学楼巨型黑影穿透地面印在地下墙上）
+  m.receiveShadow = false;
   g.add(m);
   if (solid) {
     physics.addBoxCollider(cx, cz, w, d, cy - h / 2, cy + h / 2);
@@ -241,7 +284,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   // === 3. B1 艺术中心（u0..74 × v0..66, y=-4m）===
   const artFloor = new THREE.Mesh(new THREE.BoxGeometry(74, 0.25, 66), artFloorMat);
   artFloor.position.set(37, B1_Y - 0.12, 33);
-  artFloor.receiveShadow = true;
+  artFloor.receiveShadow = false;
   g.add(artFloor);
   physics.addFlatSurface(0, 74, 0, 66, B1_Y);
 
@@ -414,7 +457,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   // === 5. B2 食堂+体育中心（u0..88 × v70..134, y=-8m, 层高 8m）===
   const canFloor = new THREE.Mesh(new THREE.BoxGeometry(88, 0.25, 64), canteenFloorMat);
   canFloor.position.set(44, B2_Y - 0.12, 102);
-  canFloor.receiveShadow = true;
+  canFloor.receiveShadow = false;
   g.add(canFloor);
   physics.addFlatSurface(0, 88, 70, 134, B2_Y);
 
@@ -537,7 +580,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     const svcCounter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.7), svcSteelMat);
     svcCounter.position.set(sx, svcBaseY + 0.45, svcZ);
     svcCounter.castShadow = true;
-    svcCounter.receiveShadow = true;
+    svcCounter.receiveShadow = false;
     g.add(svcCounter);
 
     const svcStrip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.06), svcStripMat);
@@ -568,26 +611,141 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   const court = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), gymFloorMat);
   court.rotation.x = -Math.PI / 2;
   court.position.set(66, B2_Y + 0.03, 102);
-  court.receiveShadow = true;
+  court.receiveShadow = false;
   g.add(court);
 
+  const backboardTex = createBackboardTexture();
   const createHoop = (hx: number, dir: number) => {
+    // 立柱 → 伸臂贴合 → 钢化玻璃篮板（红框线贴图）→ 橙圈紧贴篮板前方 + 白色网格篮网
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.6, 10), toonMat('#e2e8f0'));
     pole.position.set(hx, B2_Y + 1.8, 102);
     g.add(pole);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), toonMat('#cbd5e1'));
     arm.position.set(hx - dir * 0.55, B2_Y + 3.5, 102);
     g.add(arm);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 1.8), toonMat('#f8fafc'));
-    board.position.set(hx - dir * 0.6, B2_Y + 2.9, 102);
+    const board = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.05, 1.8),
+      new THREE.MeshBasicMaterial({ map: backboardTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+    );
+    board.position.set(hx - dir * 1.05, B2_Y + 3.05, 102);
+    board.rotation.y = -dir * Math.PI / 2;
     g.add(board);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 8, 20), toonMat('#ef4444'));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 8, 20), toonMat('#ea580c'));
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(hx - dir * 1.85, B2_Y + 3.05, 102);
+    rim.position.set(hx - dir * 1.52, B2_Y + 2.75, 102);
     g.add(rim);
+    const net = new THREE.Mesh(
+      new THREE.ConeGeometry(0.42, 0.55, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.45, wireframe: true })
+    );
+    net.position.set(hx - dir * 1.52, B2_Y + 2.42, 102);
+    g.add(net);
   };
   createHoop(82.0, 1);
   createHoop(50.0, -1);
+
+  // —— 5c+. 篮球馆精装修（全视觉件零碰撞：墙裙踢脚 / 软包护垫 / 横幅 / 记分牌 / 观众席）——
+  const gymSkirtMat = toonMat('#3b4a63');
+  const gymBaseMat = toonMat('#c9a06b');
+  // 东侧实墙（u=88）1.4m 深蓝灰防撞墙裙 + 0.15m 浅原木踢脚线
+  {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.4, 34), gymSkirtMat);
+    skirt.position.set(87.75, B2_Y + 0.7, 103);
+    g.add(skirt);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.15, 34), gymBaseMat);
+    base.position.set(87.75, B2_Y + 0.075, 103);
+    g.add(base);
+  }
+  // 南侧实墙（v=134）墙裙 + 踢脚线
+  {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(44, 1.4, 0.09), gymSkirtMat);
+    skirt.position.set(66, B2_Y + 0.7, 133.9);
+    g.add(skirt);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(44, 0.15, 0.1), gymBaseMat);
+    base.position.set(66, B2_Y + 0.075, 133.9);
+    g.add(base);
+  }
+  // 篮架正后方深蓝色防撞软包护垫（东侧贴实墙 / 西侧移动式软包墙带立柱，西侧无实墙为开放式空间）
+  const padMat = toonMat('#1e3a8a');
+  const padTrimMat = toonMat('#152a63');
+  const makePad = (px: number, faceDir: number, freestanding: boolean) => {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.0, 7.0), padMat);
+    pad.position.set(px, B2_Y + 2.4, 102);
+    g.add(pad);
+    for (let i = -2; i <= 2; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.02, 2.8, 0.4), padTrimMat);
+      stripe.position.set(px - faceDir * 0.07, B2_Y + 2.4, 102 + i * 1.2);
+      g.add(stripe);
+    }
+    if (freestanding) {
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 0.14), toonMat('#64748b'));
+        post.position.set(px - 0.3, B2_Y + 1.6, 102 + s * 3.0);
+        g.add(post);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.75), toonMat('#475569'));
+        foot.position.set(px - 0.36, B2_Y + 0.06, 102 + s * 3.0);
+        g.add(foot);
+      }
+    }
+  };
+  makePad(87.72, 1, false);
+  makePad(44.28, -1, true);
+
+  // 东/西高墙横幅：红底金字「崇德尚美 · 开智养正」/ 深蓝白字「挥洒汗水 · 青春二高」（天棚吊杆悬挂）
+  const bannerW = new THREE.Mesh(
+    new THREE.PlaneGeometry(10.5, 2.3),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('崇德尚美 · 开智养正', '崇德 · 尚美 · 开智 · 养正', '#991b1b', '#fde047', '#f59e0b') })
+  );
+  bannerW.position.set(44.55, B2_Y + 4.9, 101);
+  bannerW.rotation.y = Math.PI / 2;
+  g.add(bannerW);
+  const bannerE = new THREE.Mesh(
+    new THREE.PlaneGeometry(10.5, 2.3),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('挥洒汗水 · 青春二高', '友谊第一 · 比赛第二', '#1e3a8a', '#f8fafc', '#38bdf8') })
+  );
+  bannerE.position.set(87.45, B2_Y + 4.9, 101);
+  bannerE.rotation.y = -Math.PI / 2;
+  g.add(bannerE);
+  for (const bx of [44.55, 87.45]) {
+    for (const s of [-4.2, 4.2]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6), toonMat('#64748b'));
+      rod.position.set(bx, B2_Y + 7.2, 101 + s);
+      g.add(rod);
+    }
+  }
+
+  // 北墙高处 LED 电子记分牌（深色边框 + 吊杆，微发光红黄数字）
+  const scoreFrame = new THREE.Mesh(new THREE.BoxGeometry(8.9, 2.4, 0.18), toonMat('#111827'));
+  scoreFrame.position.set(66, B2_Y + 5.4, 86.16);
+  g.add(scoreFrame);
+  const scorePanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.4, 2.1),
+    new THREE.MeshBasicMaterial({ map: createScoreboardTexture() })
+  );
+  scorePanel.position.set(66, B2_Y + 5.4, 86.27);
+  g.add(scorePanel);
+  for (const sx2 of [62, 70]) {
+    const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), toonMat('#64748b'));
+    hanger.position.set(sx2, B2_Y + 7.15, 86.16);
+    g.add(hanger);
+  }
+
+  // 球场南侧两排阶梯式原木观众长椅（自由站立看台，不占球场与通道）
+  const benchWoodMat = toonMat('#b07d4f');
+  const benchFrameMat = toonMat('#334155');
+  [[112.8, 0.32], [115.3, 0.72]].forEach(([bz2, topY]) => {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 0.6), benchWoodMat);
+    seat.position.set(65, B2_Y + topY + 0.06, bz2);
+    g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(22, 0.5, 0.1), benchWoodMat);
+    back.position.set(65, B2_Y + topY + 0.45, bz2 + 0.3);
+    g.add(back);
+    for (let f = -1; f <= 1; f++) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.14, topY + 0.12, 0.7), benchFrameMat);
+      frame.position.set(65 + f * 9.5, B2_Y + (topY + 0.12) / 2, bz2);
+      g.add(frame);
+    }
+  });
 
   // 乒乓区：4 张球台
   const tableTopMat = toonMat('#1d4ed8');
@@ -630,16 +788,64 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   roomLight.position.set(82, B2_Y + 6.6, 75);
   g.add(roomLight);
 
-  // 体育馆高区吊灯 + 天棚横梁
+  // 体育馆高区吊灯
   [[58, 96], [74, 96], [58, 114], [74, 114]].forEach(([lx, lz]) => {
     const pl = new THREE.PointLight('#fff3db', 6.5, 30, 1.4);
     pl.position.set(lx, B2_Y + 6.8, lz);
     g.add(pl);
   });
-  [86, 102, 118].forEach((bz) => {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(88, 0.12, 0.24), toonMat('#94a3b8'));
-    beam.position.set(44, B2_Y + B2_WALL_H - 0.1, bz); g.add(beam);
+
+  // 篮球馆天花板：东西向 4 道浅灰钢桁架（上弦/下弦/腹杆）+ 食堂保留 2 道平梁
+  const trussChordMat = toonMat('#b8c0cc');
+  const trussWebMat = toonMat('#94a3b8');
+  const webInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.46, 0.12), trussWebMat, 56);
+  const trussDummy = new THREE.Object3D();
+  let wi = 0;
+  [90, 98, 106, 114].forEach((tz) => {
+    const topChord = new THREE.Mesh(new THREE.BoxGeometry(44, 0.16, 0.22), trussChordMat);
+    topChord.position.set(66, B2_Y + 7.68, tz); g.add(topChord);
+    const botChord = new THREE.Mesh(new THREE.BoxGeometry(44, 0.14, 0.18), trussChordMat);
+    botChord.position.set(66, B2_Y + 7.16, tz); g.add(botChord);
+    for (let k = 0; k < 7; k++) {
+      const x = 46 + k * 6.6667;
+      trussDummy.position.set(x, B2_Y + 7.42, tz);
+      trussDummy.rotation.set(0, 0, 0); trussDummy.updateMatrix();
+      webInst.setMatrixAt(wi++, trussDummy.matrix);
+      trussDummy.position.set(x + 3.333, B2_Y + 7.42, tz);
+      trussDummy.rotation.z = 0.72; trussDummy.updateMatrix();
+      webInst.setMatrixAt(wi++, trussDummy.matrix);
+    }
   });
+  webInst.instanceMatrix.needsUpdate = true;
+  g.add(webInst);
+  [86, 102].forEach((bz) => {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(44, 0.12, 0.24), toonMat('#94a3b8'));
+    beam.position.set(22, B2_Y + B2_WALL_H - 0.1, bz); g.add(beam);
+  });
+
+  // 工业风 LED 工矿吊灯外壳 5×5 阵列（InstancedMesh 三合一，亮面板 + 双吊线）
+  const housingInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.22, 0.55), toonMat('#1e293b'), 25);
+  const panelInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.4, 0.4), new THREE.MeshBasicMaterial({ color: '#fff8e0' }), 25);
+  panelInst.rotation.x = -Math.PI / 2;
+  const wireInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 5), toonMat('#64748b'), 50);
+  const lampDummy = new THREE.Object3D();
+  let hi = 0; let pi = 0; let wii = 0;
+  for (const lx of [50, 58, 66, 74, 82]) {
+    for (const lz of [91, 97, 103, 109, 115]) {
+      lampDummy.position.set(lx, B2_Y + 7.42, lz); lampDummy.rotation.set(0, 0, 0); lampDummy.updateMatrix();
+      housingInst.setMatrixAt(hi++, lampDummy.matrix);
+      lampDummy.position.set(lx, B2_Y + 7.3, lz); lampDummy.updateMatrix();
+      panelInst.setMatrixAt(pi++, lampDummy.matrix);
+      for (const s of [-0.6, 0.6]) {
+        lampDummy.position.set(lx + s, B2_Y + 7.68, lz); lampDummy.updateMatrix();
+        wireInst.setMatrixAt(wii++, lampDummy.matrix);
+      }
+    }
+  }
+  housingInst.instanceMatrix.needsUpdate = true;
+  panelInst.instanceMatrix.needsUpdate = true;
+  wireInst.instanceMatrix.needsUpdate = true;
+  g.add(housingInst, panelInst, wireInst);
 
   // 分区名牌
   const gymTag = createNameTagSprite('室内篮球馆', '标准全场 · 两侧篮架', '#f97316');
@@ -984,7 +1190,7 @@ function decorateArtCenter(g: THREE.Group, B1_Y: number, WALL_H: number) {
   const art_carpetMat = new THREE.MeshStandardMaterial({ color: 0x8A6A4A, roughness: 0.9, metalness: 0.0 });
   const art_carpet = new THREE.Mesh(new THREE.BoxGeometry(64, 0.01, 3.2), art_carpetMat);
   art_carpet.position.set(37, B1_Y + 0.005, 26.5);
-  art_carpet.receiveShadow = true;
+  art_carpet.receiveShadow = false;
   g.add(art_carpet);
 
   // 素描区：2 张素描凳
