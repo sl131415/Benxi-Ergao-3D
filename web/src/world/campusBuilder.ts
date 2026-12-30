@@ -5,7 +5,6 @@ import {
   createCurvedSloganTexture,
   createErgaoBrickFacadeTexture,
   createSignTexture,
-  createStairTowerGlassTexture,
   createTrackSixCourtsTexture,
   toonMat,
 } from '../render/toonMaterials';
@@ -58,6 +57,67 @@ export interface CampusBuildResult {
   canteenSpawn: { u: number; v: number; y: number };
 }
 
+function createDeepBrickTexture(widthMeters: number, heightMeters: number): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#C9BFAE';
+  ctx.fillRect(0, 0, size, size);
+  const rowH = 16;
+  const brickW = 64;
+  const palette = ['#7A3327', '#6E2C22', '#5E241C'];
+  for (let row = 0; row * rowH < size; row++) {
+    const y = row * rowH;
+    const offset = row % 2 === 0 ? 0 : brickW / 2;
+    for (let i = -1; i * brickW < size + brickW; i++) {
+      const bx = i * brickW + offset;
+      const col = new THREE.Color(palette[(row + i + palette.length * 4) % palette.length]);
+      col.multiplyScalar(0.94 + Math.random() * 0.12);
+      ctx.fillStyle = `#${col.getHexString()}`;
+      ctx.fillRect(bx + 0.5, y + 0.5, brickW - 1, rowH - 1);
+    }
+  }
+  ctx.globalAlpha = 0.05;
+  for (let i = 0; i < 24; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#000000' : '#ffffff';
+    ctx.fillRect(Math.random() * size, 0, 6 + Math.random() * 18, size);
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(Math.max(1, widthMeters / 2.5), Math.max(1, heightMeters / 2.5));
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function addFacadeBeltLines(
+  parent: THREE.Object3D,
+  u: number,
+  v: number,
+  w: number,
+  d: number,
+  floors: number,
+  floorHeight: number
+): void {
+  const beltMat = new THREE.MeshStandardMaterial({ color: '#E6E0D0', roughness: 0.7, metalness: 0.0 });
+  const capMat = new THREE.MeshStandardMaterial({ color: '#EDE7D6', roughness: 0.7, metalness: 0.0 });
+  for (let f = 1; f < floors; f++) {
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.2, d + 0.12), beltMat);
+    belt.position.set(u, f * floorHeight, v);
+    belt.castShadow = true;
+    parent.add(belt);
+  }
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.35, d + 0.16), capMat);
+  cap.position.set(u, floors * floorHeight + 0.175, v);
+  cap.castShadow = true;
+  parent.add(cap);
+}
+
 function makeBrickBox(
   w: number,
   h: number,
@@ -70,22 +130,21 @@ function makeBrickBox(
   roofColor: string,
   nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void>
 ): THREE.Mesh {
-  const dayLong = createErgaoBrickFacadeTexture(floors, baysLong, false, brickColor, topWhite);
+  const dayLong = createDeepBrickTexture(w, h);
+  const dayShort = createDeepBrickTexture(d, h);
   const nightLong = createErgaoBrickFacadeTexture(floors, baysLong, true, brickColor, topWhite);
-  const dayShort = createErgaoBrickFacadeTexture(floors, baysShort, false, brickColor, topWhite);
   const nightShort = createErgaoBrickFacadeTexture(floors, baysShort, true, brickColor, topWhite);
-  const matLong = toonMat('#ffffff', { map: dayLong });
-  const matShort = toonMat('#ffffff', { map: dayShort });
-  const matRoof = toonMat(roofColor);
+  const matLong = new THREE.MeshStandardMaterial({ map: dayLong, roughness: 0.85, metalness: 0.0 });
+  const matShort = new THREE.MeshStandardMaterial({ map: dayShort, roughness: 0.85, metalness: 0.0 });
+  void roofColor; // 屋面统一深炭灰，保留参数以兼容既有调用签名
+  const matRoof = new THREE.MeshStandardMaterial({ color: '#2A2C2E', roughness: 0.9, metalness: 0.0 });
 
   nightCallbacks.push((isNight) => {
-    matLong.map = isNight ? nightLong : dayLong;
     matLong.emissive.set(isNight ? '#fde68a' : '#000000');
     matLong.emissiveIntensity = isNight ? 0.34 : 0;
     matLong.emissiveMap = isNight ? nightLong : null;
     matLong.needsUpdate = true;
 
-    matShort.map = isNight ? nightShort : dayShort;
     matShort.emissive.set(isNight ? '#fde68a' : '#000000');
     matShort.emissiveIntensity = isNight ? 0.34 : 0;
     matShort.emissiveMap = isNight ? nightShort : null;
@@ -116,22 +175,35 @@ function createOpenStairTowerShell(
   const h = baseH + extraH;
   g.position.set(u, 0, v);
 
-  const dayGlass = createStairTowerGlassTexture(false);
-  const nightGlass = createStairTowerGlassTexture(true);
-  const glassMat = toonMat('#ffffff', {
-    map: dayGlass,
+  const floorCount = Math.max(1, Math.round(baseH / 3.6));
+  const floorH = baseH / floorCount;
+
+  // 深墨绿玻璃幕墙本体（透出内侧绿色发光条，不再使用随机绿斑贴图）
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0e1a14,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.55,
+    roughness: 0.15,
+    metalness: 0.2,
+    depthWrite: false,
     side: THREE.DoubleSide,
   });
   const brickMat = toonMat(brickColor);
   const trimMat = toonMat('#e5e3dd');
+  const mullionMat = new THREE.MeshStandardMaterial({ color: '#1A1D1A', metalness: 0.6, roughness: 0.4 });
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: 0x1e7a3a,
+    emissive: 0x2fa84f,
+    emissiveIntensity: 1.3,
+    transparent: true,
+    opacity: 0.95,
+  });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x7be08a, emissive: 0x7be08a, emissiveIntensity: 1.6 });
 
   nightCallbacks.push((isNight) => {
-    glassMat.map = isNight ? nightGlass : dayGlass;
-    glassMat.emissive.set(isNight ? '#4ade80' : '#000000');
-    glassMat.emissiveIntensity = isNight ? 0.28 : 0;
-    glassMat.emissiveMap = isNight ? nightGlass : null;
+    glowMat.emissiveIntensity = isNight ? 1.9 : 1.3;
+    bandMat.emissiveIntensity = isNight ? 2.2 : 1.6;
+    glassMat.opacity = isNight ? 0.42 : 0.55;
     glassMat.needsUpdate = true;
   });
 
@@ -139,6 +211,52 @@ function createOpenStairTowerShell(
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassMat);
   shaft.position.y = h / 2;
   g.add(shaft);
+
+  // 四个立面（内缩 0.15m）：[x, z, 朝向, 面宽]
+  const inset = 0.15;
+  const faces: Array<[number, number, number, number]> = [
+    [-(w / 2 - inset), 0, Math.PI / 2, d],
+    [w / 2 - inset, 0, Math.PI / 2, d],
+    [0, -(d / 2 - inset), 0, w],
+    [0, d / 2 - inset, 0, w],
+  ];
+
+  // 通高竖向绿色发光条（每层一段）+ 每层平台水平亮绿光带
+  const stripH = Math.max(0.6, floorH - 0.4);
+  for (let f = 0; f < floorCount; f++) {
+    const yMid = f * floorH + floorH / 2;
+    const yBand = f * floorH + 0.06;
+    for (const [fx, fz, ry, span] of faces) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.9, stripH, 0.06), glowMat);
+      strip.position.set(fx, yMid, fz);
+      strip.rotation.y = ry;
+      g.add(strip);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(span - 0.3, 0.12, 0.08), bandMat);
+      band.position.set(fx, yBand, fz);
+      band.rotation.y = ry;
+      g.add(band);
+    }
+  }
+
+  // 竖向金属竖梃（每 1.2m 一根，通高）+ 每层一道横向框料
+  for (const [fx, fz, ry, span] of faces) {
+    for (let s = -span / 2 + 0.6; s < span / 2 - 0.1; s += 1.2) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.12), mullionMat);
+      m.position.set(fx, h / 2, fz);
+      m.rotation.y = ry;
+      m.translateX(s);
+      g.add(m);
+    }
+  }
+  for (let f = 1; f <= floorCount; f++) {
+    const y = Math.min(f * floorH, h - 0.1);
+    for (const [fx, fz, ry, span] of faces) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(span + 0.04, 0.1, 0.12), mullionMat);
+      bar.position.set(fx, y, fz);
+      bar.rotation.y = ry;
+      g.add(bar);
+    }
+  }
 
   // Corner brick structural piers
   [-1, 1].forEach((sx) => {
@@ -320,6 +438,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
       tw.u, tw.v, tw.width, tw.depth, w.floors * w.floorHeight, tw.extraHeight, ec.wallBrickColor, nightCallbacks
     );
     campusGroup.add(shell);
+    addFacadeBeltLines(campusGroup, w.u, w.v, w.width, w.depth, w.floors, w.floorHeight);
   }
 
   // 4. Connected Underground World: B1 Art Center (-4.0m) <-> B2 Student Canteen (-8.0m)
@@ -334,6 +453,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   );
   cwBox.position.set(cw.u, cwH / 2, cw.v);
   campusGroup.add(cwBox);
+  addFacadeBeltLines(campusGroup, cw.u, cw.v, cw.width, cw.depth, cw.floors, cw.floorHeight);
   physics.addBoxCollider(cw.u, cw.v, cw.width, cw.depth, 0, cwH, cw.name);
 
   const rotundaDay = createCurvedSloganTexture(cw.slogans, false);
@@ -348,7 +468,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
 
   const rotunda = new THREE.Mesh(
     new THREE.CylinderGeometry(cw.rotundaRadius, cw.rotundaRadius, cwH + 0.4, 24),
-    [rotundaMat, toonMat(ec.roofColor), toonMat(ec.roofColor)]
+    [rotundaMat, toonMat('#2A2C2E'), toonMat('#2A2C2E')]
   );
   rotunda.position.set(cw.rotundaU, (cwH + 0.4) / 2, cw.rotundaV);
   rotunda.rotation.y = Math.PI * 0.55;
@@ -358,7 +478,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
 
   const rotundaCap = new THREE.Mesh(
     new THREE.CylinderGeometry(cw.rotundaRadius + 0.5, cw.rotundaRadius + 0.5, 0.7, 24),
-    toonMat(ec.beltWhiteColor)
+    toonMat('#EDE7D6')
   );
   rotundaCap.position.set(cw.rotundaU, cwH + 0.7, cw.rotundaV);
   campusGroup.add(rotundaCap);

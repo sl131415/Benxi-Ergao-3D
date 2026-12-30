@@ -161,6 +161,16 @@ async function waitUntilAllowed(workerId) {
 
 const BLENDER_ASSETS = [
   {
+    id: 'ergao_ninebot_ebike',
+    title: '浅青白九号风格电动踏板车（GTA-6 级主角载具）',
+    desc: '对标都市开放世界主力骑行载具：流线型浅青白+深灰双色车身壳体、圆形LED透镜前大灯与日行灯环、双后视镜、平踏板与防滑纹理、前后碟刹厚胎轮毂、单人加厚坐垫与后扶手尾箱、侧边撑架与绿色后牌照框，米制真实尺寸（长约1.75m），原点贴地 z=0，面朝 +Y。',
+  },
+  {
+    id: 'benxi_street_traffic_car_sign',
+    title: '风格化城市家用轿车与蓝底白字龙门路牌',
+    desc: '本溪主干道活车流与真实街景模块：一辆低多边形风格化现代三厢轿车（流线车身、分块深色车窗、LED前后灯带、四只带轮毂车轮，贴地 z=0）以及一座独立放置的中国城市道路悬臂式蓝底白字指示牌立柱与红绿灯杆组，比例真实，原点贴地 z=0。',
+  },
+  {
     id: 'ergao_arch_window_motto_stone',
     title: '二高红砖拱窗立面模块与校训花岗岩刻石',
     desc: '本溪市第二高级中学（太子城校区）教学楼红砖拱形双层窗（含白色欧式窗套、拱顶楔石、窗台滴水线、深灰玻璃反射、铝合金分格）及一旁的花岗岩卧式校训刻石（基座台阶级、微倾石碑、倒角抛光边、金色校训条带装饰），米制真实尺寸，原点贴地 z=0。',
@@ -264,6 +274,16 @@ const DESIGN_TOPICS = [
 ];
 
 const CODE_MODULES = [
+  {
+    id: 'gta_vehicle_and_minimap',
+    file: 'gtaVehicleAndMinimap.ts',
+    desc: 'GTA-6 级电动踏板车骑行物理（Q召唤/切换九号电驴与鬼火踏板、F丝滑上下车、W/S油门刹车惯性滑行、A/D速度相关车身压弯转向、KM/H实时速度与刻度条数据）+ Canvas2D 圆形旋转小地图与 N 指北针/蓝黄导航路径/动态路名渲染器。',
+  },
+  {
+    id: 'city_traffic_manager',
+    file: 'cityTrafficManager.ts',
+    desc: '本溪主干道活城市 AI 车流与行人管理器：基于路网折线路径点的 InstancedMesh 移动家用汽车/电动车车流（沿双向车道循环、遇红灯减速停车）+ 人行道走动 NPC 队列，保持单/低 DrawCall 稳跑 60FPS。',
+  },
   {
     id: 'overture_night_windows_shader',
     file: 'overtureNightWindowsShader.ts',
