@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,126 栋本溪真实建筑 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.13.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.13.0)
+[![Version](https://img.shields.io/badge/Version-v0.14.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.14.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -156,8 +156,9 @@ npm start
 - [x] **V0.9**：校园围墙 2.0 真墙整圈实装（墙裙 + 铁艺栅栏 + 红砖方柱，三豁口精确让位）、富虹·太子城西苑/北苑街区 + 西街北街市政路开建
 - [x] **V0.10**：红砖塔楼摩尔纹根治 + 操场侧竖排校名、地下篮球馆穿模漏影/篮圈悬空修复与精装修、晴朗蓝天 + 17:12 金色晚霞 + 环境反射
 - [x] **V0.12**：四轮上路 · 烟火人间——辽E 微型电车（四轮驾驶 / 转向灯 / 刹车灯 / 喇叭 / 引擎声 / 加速 buff）、AI 车流换 sedan/van 精模、商业街 8 块招牌 + 条纹遮阳棚 + 卷帘门 + 红灯笼 + 护栏 + 树影、行人系统 2.0（33 人 / InstancedMesh）、GTA 风爆梗分支对话 + 5 摊位消费 buff + 零花钱、角色颜值精修、烤豆皮摊 glb、验收机位 23
-- [x] **V0.13（当前版本）**：太子城 · 大峪 · 连线——枫叶广场 + 富虹国际饭店落地、翠溪路 / 滨河步道、大峪一中整片（地形补片 + 校园 + 4 条路 + 居民楼）、二高→峪溪桥→大峪 2692m 连线道路、任务链 2.0（9 阶段 / 失败重来 / 存档 / ?story=N）、公网静态化（相对路径 + static-data）、验收机位 33
-- [ ] **V1.0（规划中）**：触屏操作与手机适配、更多地图与任务：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
+- [x] **V0.13**：太子城 · 大峪 · 连线——枫叶广场 + 富虹国际饭店落地、翠溪路 / 滨河步道、大峪一中整片（地形补片 + 校园 + 4 条路 + 居民楼）、二高→峪溪桥→大峪 2692m 连线道路、任务链 2.0（9 阶段 / 失败重来 / 存档 / ?story=N）、公网静态化（相对路径 + static-data）、验收机位 33
+- [x] **V0.14（当前版本）**：真实地形——AWS 开放 DEM（256×256）替换 15×15 粗高程、太子河定水位水面、大峪台地/连线道路/地标高度按真 DEM 重新对齐（`pipeline/fetch_open_geo.py` 可复抓 DEM + OSM + 卫星）
+- [ ] **V1.0（规划中）**：OSM 真建筑/真路网接入大峪、卫星正射底图、手机触屏、公网发布：触屏操作与手机适配、更多地图与任务：更多校园实景机位与室内精模、夜航战报面板扩展、多平台在线部署
 
 ---
 

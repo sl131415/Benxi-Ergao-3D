@@ -16,9 +16,9 @@ export interface RiversideResult {
  * 地面高度由 createElevationSampler(chunk) 采样：枫叶广场中心 -15.298、富虹酒店中心 -3.713、富虹广场中心 -9.731。
  */
 export const RIVERSIDE_ANCHORS = {
-  maplePlaza: { x: -430, y: -15.25, z: 390, halfW: 30, halfD: 22.5 },
-  fuhongHotel: { x: -160, y: -4.4, z: 270, halfW: 20.46, halfD: 21.0 },
-  fuhongPlaza: { x: -291, z: 210, w: 69, d: 83.4, groundY: -10.2, topY: 1.3, bottomY: -17.0 },
+  maplePlaza: { x: -430, y: -8.0, z: 390, halfW: 30, halfD: 22.5 },
+  fuhongHotel: { x: -160, y: -2.0, z: 270, halfW: 20.46, halfD: 21.0 },
+  fuhongPlaza: { x: -291, z: 210, w: 69, d: 83.4, groundY: -4.56, topY: 6.94, bottomY: -11.36 },
   riverwalkZ: 475,
 } as const;
 

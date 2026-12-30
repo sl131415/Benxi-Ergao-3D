@@ -243,8 +243,11 @@ export function buildTerrainAndCity(
     addRibbon(roadGroup, rw.points, 1.5, 0.30, railMat, getHeight);
   }
   const waterMat = toonMat('#38bdf8', { side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+  // 真实 DEM 下的太子河：水面是平的（相对 baseElevationM 的 -14.6m ≈ 海拔 108.4m），只在地形低于水面的河道里露出来
+  const RIVER_LEVEL = -14.6;
+  const riverSampler = () => RIVER_LEVEL;
   for (const wt of chunk.waterways) {
-    addRibbon(roadGroup, wt.points, 22, 0.08, waterMat, getHeight);
+    addRibbon(roadGroup, wt.points, 96, 0, waterMat, riverSampler as unknown as (x: number, z: number) => number);
   }
   roadGroup.visible = !satMeta;
   group.add(roadGroup);
@@ -368,7 +371,7 @@ export function buildTerrainAndCity(
       if (r.points?.length >= 2) addRibbon(group, r.points, 12, 0.12, farRoadMat, () => 0, 3200);
     }
     for (const w of macroData.waterways || []) {
-      if (w.points?.length >= 2) addRibbon(group, w.points, 65, 0.04, farWaterMat, () => -0.6, 3400);
+      if (w.points?.length >= 2) addRibbon(group, w.points, 104, 0, farWaterMat, () => -11.85, 3400); // 真实 DEM 河道水面：海拔 111.15m（相对 -11.85），漫过河滩形成连续水面
     }
     const farBldgMat = toonMat('#94a3b8');
     for (const b of macroData.buildings || []) {

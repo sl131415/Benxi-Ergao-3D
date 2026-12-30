@@ -81,7 +81,7 @@ const STEP = 3; // 中心线采样步长 m
 const CORNER_R = 10; // 折点圆角半径 m
 const BRIDGE_DECK_Y = -2.2; // 峪溪桥桥面 y
 const BRIDGE_APPROACH_Y = -2.6; // 桥头两侧引道 y（桥面高 0.4m）
-const DAYU_GROUND_Y = 17.0; // 大峪片区地面高（与 dayuDistrict 约定）
+const DAYU_GROUND_Y = 30.7; // 大峪片区台地高（真实 DEM，与 dayuDistrict 约定）
 const CLIMB_START_S = 1720; // 爬坡起点弧长
 const CLIMB_END_S = 2296; // 爬坡终点弧长（≈ 大峪台地 z=1150 边缘）
 const LAMP_SPACING = 45;

@@ -18,7 +18,7 @@ import { buildDayuCampus } from './dayuCampus';
  */
 
 export const DAYU_FRAME: CampusFrame = { originX: 1175, originZ: 1405, rotationY: 0 };
-export const DAYU_GROUND_Y = 17.0;
+export const DAYU_GROUND_Y = 30.7; // 真实 DEM（Terrarium z=14）在大峪校区中心的高程（相对 baseElevationM=123）
 export const DAYU_PATCH = { minX: 900, maxX: 1760, minZ: 1150, maxZ: 1950 } as const;
 
 const DAYU_EDGE_Y = 0.8;
@@ -41,13 +41,17 @@ export function isInDayuPatch(x: number, z: number): boolean {
   return x >= DAYU_PATCH.minX && x <= DAYU_PATCH.maxX && z >= DAYU_PATCH.minZ && z <= DAYU_PATCH.maxZ;
 }
 
-/** 大峪片区地面高度（世界 y）：核心台地 17m，向外 100m 缓降到 0.8m */
+/** 基础地形采样器（由 createDayuHeightSampler 注入）：台地外围用真实 DEM 融合，不再硬编码 0.8m */
+let dayuBase: ((x: number, z: number) => number) | null = null;
+
+/** 大峪片区地面高度（世界 y）：核心台地 DAYU_GROUND_Y，向外 100m 平滑过渡到真实地形 */
 export function dayuGroundHeight(x: number, z: number): number {
   const dx = Math.max(DAYU_CORE.minX - x, 0, x - DAYU_CORE.maxX);
   const dz = Math.max(DAYU_CORE.minZ - z, 0, z - DAYU_CORE.maxZ);
   const d = Math.hypot(dx, dz);
   const t = smooth01(1 - d / DAYU_FALL);
-  return DAYU_EDGE_Y + (DAYU_GROUND_Y - DAYU_EDGE_Y) * t;
+  const baseY = dayuBase ? dayuBase(x, z) : DAYU_EDGE_Y;
+  return baseY * (1 - t) + DAYU_GROUND_Y * t;
 }
 
 /**
@@ -58,6 +62,7 @@ export function dayuGroundHeight(x: number, z: number): number {
 export function createDayuHeightSampler(
   base: (x: number, z: number) => number
 ): (x: number, z: number) => number {
+  dayuBase = base;
   return (x, z) => (isInDayuPatch(x, z) ? dayuGroundHeight(x, z) : base(x, z));
 }
 
