@@ -34,11 +34,59 @@ canvas.webgl {
   z-index: 20;
 }
 
-#hud-top-left {
+/* ===== GTA-6 左上角半透明任务卡 ===== */
+#hud-top-left.quest-card {
   top: 14px;
   left: 14px;
-  padding: 11px 14px;
-  max-width: 340px;
+  padding: 10px 14px;
+  max-width: 330px;
+  position: fixed;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(186, 230, 253, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 14px;
+  color: #f8fafc;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+}
+.quest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quest-main {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #7dd3fc;
+}
+.quest-progress {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.quest-stage {
+  margin-top: 5px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.quest-target {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.quest-hint {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fde047;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .hud-title {
@@ -120,32 +168,88 @@ canvas.webgl {
   top: 14px;
   right: 14px;
   padding: 10px;
-  width: 214px;
+  width: 224px;
 }
 
+/* ===== 左下角圆形旋转小地图 ===== */
+#hud-bottom-left.minimap-wrap {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 20;
+}
 #minimap {
-  width: 192px;
-  height: 192px;
+  width: 196px;
+  height: 196px;
   display: block;
-  border-radius: 10px;
-  background: #0f172a;
-  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 50%;
+  background: #0b1526;
+  border: 2px solid rgba(125, 211, 252, 0.85);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 22px rgba(56, 189, 248, 0.14);
+}
+.map-zone {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.66);
+  border: 1px solid rgba(186, 230, 253, 0.28);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.map-road {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  border-radius: 999px;
+  padding: 1px 9px;
 }
 
-.tp-grid {
+/* ===== 底部居中键位胶囊栏 ===== */
+#hud-keys.hud-keys {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 72vw;
+  padding: 6px 14px;
+  font-size: 11px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(186, 230, 253, 0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 999px;
+  z-index: 20;
+}
+
+/* 传送点折叠 */
+.tp-collapse {
+  margin-top: 8px;
+}
+.tp-collapse summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.tp-collapse summary::-webkit-details-marker {
+  display: none;
+}
+.tp-collapse .tp-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
-  margin-top: 8px;
-}
-
-#hud-bottom-left {
-  bottom: 14px;
-  left: 14px;
-  padding: 8px 12px;
-  font-size: 11px;
-  color: #cbd5e1;
-  line-height: 1.5;
+  margin-top: 6px;
 }
 
 .kbd {

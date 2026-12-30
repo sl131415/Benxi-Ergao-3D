@@ -137,10 +137,12 @@ async function boot() {
       chunk,
       (isAerial) => hud?.setModeLabel(isAerial),
       (mode) => {
+        hud?.setViewModeLabel(mode);
         const labels: Record<string, string> = { tpp: '第三人称', fpp: '第一人称', orbit: '环视镜头' };
         hud?.showToast(`视角切换 → ${labels[mode]}`);
       },
       (riding, type) => {
+        hud?.setKeyBar(riding);
         if (riding) hud?.showToast(type === 'ninebot' ? '骑上浅青白九号电动车 🛴' : '骑上橙色鬼火踏板 🏍️');
       }
     );
@@ -195,10 +197,13 @@ async function boot() {
         hud.showToast(`已空降至 ${lat.toFixed(5)}°N, ${lon.toFixed(5)}°E`);
       },
       onToggleMode: () => player.setAerial(!player.isAerial),
+      onCycleView: () => player.cycleViewMode(),
       onMemoryAdded: (mem) => interactables.addMemoryMesh(mem),
       getPlayerPos: () => ({ x: player.position.x, z: player.position.z }),
       getGpsPinCount: () => gpsPins.length,
     });
+
+    hud.setKeyBar(false);
 
     city.nightCallbacks.forEach((cb) => cb(false, false));
     campus.nightCallbacks.forEach((cb) => cb(false, false));

@@ -3,6 +3,7 @@ import { gcj02ToWgs84, haversineKm } from '../geo/gps';
 import type { ChunkData, MemoryItem, NpcSpec, ParcelData, SatelliteMeta } from '../types';
 import { localToWorld, worldToLocal } from '../types';
 import type { GeoProjection } from '../geo/projection';
+import { QuestSystem } from './questSystem';
 
 interface ChatHistoryEntry {
   role: 'user' | 'assistant';
@@ -35,6 +36,18 @@ export class CampusHUD {
   private speedoTicks!: HTMLCanvasElement;
   // 原神风圆形冲刺耐力条
   private staminaRing!: HTMLCanvasElement;
+  // GTA-6 主线任务卡
+  private questProgress!: HTMLElement;
+  private questStage!: HTMLElement;
+  private questTarget!: HTMLElement;
+  private questHint!: HTMLElement;
+  private quest: QuestSystem;
+  // 圆形旋转小地图标注
+  private mapZoneEl!: HTMLElement;
+  private mapRoadEl!: HTMLElement;
+  // 底部键位胶囊栏
+  private keysEl!: HTMLElement;
+  private viewModeBtn!: HTMLButtonElement;
 
   private activeNpc: NpcSpec | null = null;
   private npcHistories = new Map<string, ChatHistoryEntry[]>();
@@ -42,6 +55,7 @@ export class CampusHUD {
   private onPromptClick?: () => void;
   private satImage: HTMLImageElement | null = null;
   private showSatOnMap = true;
+  private questDoneNotified = false;
 
   constructor(
     private chunk: ChunkData,
@@ -58,6 +72,7 @@ export class CampusHUD {
       onTeleport: (id: string) => void;
       onTeleportLatLon: (lat: number, lon: number, aerial?: boolean) => void;
       onToggleMode: () => void;
+      onCycleView: () => void;
       onMemoryAdded: (mem: MemoryItem) => void;
       getPlayerPos: () => { x: number; z: number };
       getGpsPinCount: () => number;
@@ -70,6 +85,7 @@ export class CampusHUD {
         this.satImage = img;
       };
     }
+    this.quest = new QuestSystem(parcel.frame);
     this.mount();
   }
 
@@ -82,50 +98,56 @@ export class CampusHUD {
     root.insertAdjacentHTML(
       'beforeend',
       `
-      <div id="hud-top-left" class="hud-panel">
-        <div class="hud-title">
-          <span>本溪二高 · 太子城校区</span>
-          <span class="hud-badge" style="background:rgba(56,189,248,0.26);color:#bae6fd;border-color:rgba(56,189,248,0.55);">V6.0 轻原神·真城</span>
+      <div id="hud-top-left" class="quest-card">
+        <div class="quest-head">
+          <span class="quest-main">主线任务</span>
+          <span id="quest-progress" class="quest-progress">主线 01/05</span>
         </div>
-        <div class="hud-sub" id="hud-coord">坐标加载中…</div>
+        <div id="quest-stage" class="quest-stage">返校报到 · 2024届 5班/13班</div>
+        <div id="quest-target" class="quest-target">🎯 高三13班教室</div>
+        <div id="quest-hint" class="quest-hint">-- m · 直行</div>
+      </div>
+
+      <div id="hud-top-right" class="hud-panel">
         <div class="hud-row">
           <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">本溪晚霞</span>
           <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="16.5" />
         </div>
         <div class="hud-row">
+          <button id="btn-fullscreen" class="hud-btn">全屏</button>
+          <button id="btn-viewmode" class="hud-btn">视角：第三人称</button>
           <button id="btn-weather" class="hud-btn">雨夜实景</button>
+          <button id="btn-mode" class="hud-btn">步行漫游</button>
+        </div>
+        <div class="hud-row">
           <button id="btn-maplayer" class="hud-btn active">底图：卫星</button>
           <button id="btn-bloom" class="hud-btn active">泛光：开</button>
           <button id="btn-outline" class="hud-btn active">描边：开</button>
         </div>
-        <div class="hud-row" style="margin-top:6px;">
+        <div class="hud-row">
           <button id="btn-vrm-switch" class="hud-btn">换形象 1/2</button>
           <label class="hud-btn" style="cursor:pointer;">导入.vrm<input id="vrm-file-input" type="file" accept=".vrm,.glb" style="display:none;" /></label>
-          <button id="btn-mode" class="hud-btn">步行漫游</button>
           <button id="btn-gps" class="hud-btn">真GPS</button>
-        </div>
-        <div class="hud-row" style="margin-top:6px;">
           <button id="btn-add-mem" class="hud-btn">记回忆</button>
+        </div>
+        <div class="hud-row">
           <a class="hud-btn" href="/forge" target="_blank">夜航战报</a>
           <a class="hud-btn primary" href="/inbox" target="_blank">传素材</a>
+          <span class="hud-sub" id="hud-coord">坐标加载中…</span>
         </div>
+        <details class="tp-collapse">
+          <summary class="hud-btn">传送点</summary>
+          <div class="tp-grid">${tpButtons}</div>
+        </details>
       </div>
 
-      <div id="hud-top-right" class="hud-panel">
-        <canvas id="minimap" width="192" height="192"></canvas>
-        <div class="tp-grid">${tpButtons}</div>
+      <div id="hud-bottom-left" class="minimap-wrap">
+        <canvas id="minimap" width="196" height="196"></canvas>
+        <div class="map-zone" id="map-zone">明山区 · 本溪二高</div>
+        <div class="map-road" id="map-road">峪溪街</div>
       </div>
 
-      <div id="hud-bottom-left" class="hud-panel">
-        <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 移动 ·
-        <span class="kbd">Shift</span> 冲刺 ·
-        <span class="kbd">Q</span> 召唤/切换电动车 ·
-        <span class="kbd">F</span> 上下车 ·
-        <span class="kbd">V</span> 视角 ·
-        <span class="kbd">Space×2</span> 滑翔翼 ·
-        <span class="kbd">鼠标拖拽</span> 转视角 ·
-        <span class="kbd">E</span> 互动/投篮/坐下听课
-      </div>
+      <div id="hud-keys" class="hud-keys"></div>
 
       <div id="hud-speedo">
         <div class="speedo-top">
@@ -173,6 +195,23 @@ export class CampusHUD {
     this.speedoBike = document.getElementById('speedo-bike')!;
     this.speedoTicks = document.getElementById('speedo-ticks') as HTMLCanvasElement;
     this.staminaRing = document.getElementById('stamina-ring') as HTMLCanvasElement;
+    this.questProgress = document.getElementById('quest-progress')!;
+    this.questStage = document.getElementById('quest-stage')!;
+    this.questTarget = document.getElementById('quest-target')!;
+    this.questHint = document.getElementById('quest-hint')!;
+    this.mapZoneEl = document.getElementById('map-zone')!;
+    this.mapRoadEl = document.getElementById('map-road')!;
+    this.keysEl = document.getElementById('hud-keys')!;
+    this.viewModeBtn = document.getElementById('btn-viewmode') as HTMLButtonElement;
+
+    document.getElementById('btn-fullscreen')!.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+    this.viewModeBtn.addEventListener('click', () => this.callbacks.onCycleView());
     this.modalTitle = document.getElementById('modal-title')!;
     this.modalBody = document.getElementById('modal-body')!;
     this.modalFoot = document.getElementById('modal-foot')!;
@@ -412,22 +451,88 @@ export class CampusHUD {
     const local = worldToLocal(playerX, playerZ, this.parcel.frame);
     const fl = getFloorBadgeLabel(playerY, local.u, local.v);
     this.coordEl.textContent = `[${fl}] ${ll.lat.toFixed(5)}°N, ${ll.lon.toFixed(5)}°E · 海拔 ${playerY.toFixed(1)}m`;
+
+    // GTA-6 主线导航：面向角 = yaw + π（forward = (-sin yaw, -cos yaw)）
+    const snap = this.quest.update(playerX, playerZ, playerYaw + Math.PI);
+    this.renderQuest(snap);
+    this.updateZoneLabels(local.u, local.v, playerY);
     this.drawMinimap(playerX, playerZ, playerYaw);
+  }
+
+  private renderQuest(snap: ReturnType<QuestSystem['update']>) {
+    this.questProgress.textContent = snap.progressText;
+    this.questStage.textContent = `${snap.title} · ${snap.subtitle}`;
+    this.questTarget.textContent = `🎯 ${snap.targetLabel}`;
+    this.questHint.textContent = snap.hint;
+    if (snap.advanced && !snap.done) {
+      this.showToast(`主线推进 → ${snap.progressText} ${snap.title}：${snap.targetLabel}`);
+    } else if (snap.done && !this.questDoneNotified) {
+      this.questDoneNotified = true;
+      this.showToast('🎉 主线全部完成！继续自由探索本溪城吧');
+    }
+  }
+
+  private updateZoneLabels(u: number, v: number, y: number) {
+    let zone = '明山区';
+    let road = '滨河北路';
+    if (y < -0.6) {
+      zone = '本溪二高 · 地下层';
+      road = v > 60 ? '地下食堂(-2F)' : '艺术中心(-1F)';
+    } else if (Math.hypot(u - 31.1, v - 476.1) < 130) {
+      zone = '明山区 · 太子河畔';
+      road = '太子河斜拉大桥';
+    } else if (u >= 148 && u <= 190 && v >= -20 && v <= 150) {
+      zone = '明山区 · 峪溪街';
+      road = '峪溪街 / 二高文具';
+    } else if (v > 141) {
+      zone = '明山区 · 富虹·太子城二期';
+      road = '翠溪路';
+    } else if (u >= 0 && u <= 126 && v >= 0 && v <= 141) {
+      zone = '明山区 · 本溪二高';
+      road = '校园环道 · 崇德路';
+    }
+    this.mapZoneEl.textContent = zone;
+    this.mapRoadEl.textContent = road;
+  }
+
+  /** 底部居中键位胶囊栏：随步行/骑行自动切换 */
+  public setKeyBar(riding: boolean) {
+    const k = (t: string) => `<span class="kbd">${t}</span>`;
+    this.keysEl.innerHTML = riding
+      ? `${k('W')}油门 ${k('S')}刹车 ${k('A')}${k('D')}压弯转向 ${k('F')}下车 ${k('Q')}换车 ${k('V')}视角`
+      : `${k('W')}${k('A')}${k('S')}${k('D')}移动 ${k('Shift')}冲刺 ${k('Q')}召唤车 ${k('F')}上车 ${k('V')}视角 ${k('E')}互动`;
+  }
+
+  public setViewModeLabel(mode: string) {
+    const names: Record<string, string> = { tpp: '第三人称', fpp: '第一人称', orbit: '环视镜头' };
+    this.viewModeBtn.textContent = `视角：${names[mode] ?? mode}`;
   }
 
   private drawMinimap(px: number, pz: number, yaw: number) {
     const ctx = this.minimapCtx;
-    const size = 192;
+    const size = 196;
+    const radius = size / 2 - 2;
     const span = 340;
     const scale = size / span;
     const cx = size / 2;
     const cy = size / 2;
-    const toMap = (x: number, z: number) => [cx + x * scale, cy + z * scale] as const;
 
-    ctx.fillStyle = '#0f172a';
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#0b1526';
     ctx.fillRect(0, 0, size, size);
 
-    // Draw georeferenced real Esri Z18 ortho satellite image underneath!
+    // 世界 → 屏幕（以玩家为中心，整体随 -yaw 旋转）
+    const toMap = (x: number, z: number): [number, number] => [cx + (x - px) * scale, cy + (z - pz) * scale];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-yaw);
+    ctx.translate(-cx, -cy);
+
+    // 底图：真实卫星 / 道路网
     if (this.showSatOnMap && this.satImage && this.satMeta) {
       const b = this.satMeta.boundsENU;
       const [sx0, sy0] = toMap(b.minX, b.minZ);
@@ -450,7 +555,7 @@ export class CampusHUD {
       }
     }
 
-    // Real OSM campus boundary outline
+    // 校园边界
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -462,47 +567,81 @@ export class CampusHUD {
     ctx.closePath();
     ctx.stroke();
 
-    // Mark 2024届 高三(13)班, South/East gates, and both underground stairwell entrances
-    const c13 = localToWorld(95, 67, this.parcel.frame);
-    const [c13x, c13y] = toMap(c13.x, c13.z);
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.arc(c13x, c13y, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    // 主线导航线：蓝色=已走过，黄色=剩余路线
+    const route = this.quest.getRoute();
+    if (route.points.length > 1) {
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(56,189,248,0.85)';
+      ctx.beginPath();
+      for (let i = 0; i <= route.cutIndex && i < route.points.length; i++) {
+        const [mx, my] = toMap(route.points[i].x, route.points[i].z);
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(250,204,21,0.95)';
+      ctx.beginPath();
+      const [sx, sy] = toMap(px, pz);
+      ctx.moveTo(sx, sy);
+      for (let i = route.cutIndex; i < route.points.length; i++) {
+        const [mx, my] = toMap(route.points[i].x, route.points[i].z);
+        ctx.lineTo(mx, my);
+      }
+      ctx.stroke();
+    }
 
+    // 关键地点标记
     const drawDot = (u: number, v: number, color: string) => {
       const p = localToWorld(u, v, this.parcel.frame);
       const [mx, my] = toMap(p.x, p.z);
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(mx, my, 3.0, 0, Math.PI * 2);
+      ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawDot(this.parcel.gate.u, this.parcel.gate.v, '#22c55e'); // 南主校门
-    if (this.parcel.eastGate) drawDot(this.parcel.eastGate.u, this.parcel.eastGate.v, '#22c55e'); // 东临街门
-    drawDot(18, 118, '#ef4444'); // 地下食堂口
-    drawDot(16, 16, '#38bdf8');  // 艺术中心口
+    drawDot(this.parcel.gate.u, this.parcel.gate.v, '#22c55e');
+    if (this.parcel.eastGate) drawDot(this.parcel.eastGate.u, this.parcel.eastGate.v, '#22c55e');
+    drawDot(18, 118, '#ef4444');
+    drawDot(16, 16, '#38bdf8');
+    const c13 = localToWorld(95, 67, this.parcel.frame);
+    drawDot(95, 67, '#facc15');
 
-    // Player heading triangle
-    const [pmx, pmy] = toMap(px, pz);
-    ctx.save();
-    ctx.translate(pmx, pmy);
-    ctx.rotate(-yaw);
-    ctx.fillStyle = '#38bdf8';
-    ctx.strokeStyle = '#fff';
+    ctx.restore();
+
+    // 中心玩家三角箭头（地图旋转，箭头永远朝上）
+    ctx.fillStyle = '#7dd3fc';
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(0, -7);
-    ctx.lineTo(5, 5);
-    ctx.lineTo(-5, 5);
+    ctx.moveTo(cx, cy - 8);
+    ctx.lineTo(cx + 5.5, cy + 5);
+    ctx.lineTo(cx - 5.5, cy + 5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // N 指北针（屏幕顶部）
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(cx, 7);
+    ctx.lineTo(cx - 5, 15);
+    ctx.lineTo(cx + 5, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', cx, 25);
+
     ctx.restore();
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillText('北', size - 15, 13);
+    // 外圈描边
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(125,211,252,0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
   }
 
   public openNpcChat(npc: NpcSpec) {
