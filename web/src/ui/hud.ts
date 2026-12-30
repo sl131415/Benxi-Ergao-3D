@@ -49,7 +49,10 @@ export class CampusHUD {
 
   private activeNpc: NpcSpec | null = null;
   private npcHistories = new Map<string, ChatHistoryEntry[]>();
-  private currentTimeLabel = '本溪晚霞';
+  private currentTimeLabel = '晴朗蓝天';
+  private currentHour = 14.5;
+  private initialHour = 14.5;
+  private quickChips: HTMLButtonElement[] = [];
   private onPromptClick?: () => void;
   private satImage: HTMLImageElement | null = null;
   private showSatOnMap = true;
@@ -74,8 +77,11 @@ export class CampusHUD {
       onMemoryAdded: (mem: MemoryItem) => void;
       getPlayerPos: () => { x: number; z: number };
       getGpsPinCount: () => number;
-    }
+    },
+    /** 初始时间（小时，含小数）：由 main.ts 传入 sky.currentHour，保证 HUD 文字/滑杆与真实天空一致 */
+    initialHour = 14.5
   ) {
+    this.initialHour = initialHour;
     if (satMeta) {
       const img = new Image();
       img.src = satMeta.imageUrl;
@@ -85,6 +91,23 @@ export class CampusHUD {
     }
     this.quest = new QuestSystem(parcel.frame);
     this.mount();
+  }
+
+  /** 把小时数格式化成 HH:MM 文案 */
+  private formatHour(h: number): string {
+    const hh = String(Math.floor(h)).padStart(2, '0');
+    const mm = String(Math.floor((h % 1) * 60 + 0.0001)).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  /** 同步时间显示：滑杆位置 + 文字标签 + 快捷按钮高亮（所有时间入口的唯一出口） */
+  private syncTimeUI(hour: number, label: string) {
+    this.currentHour = hour;
+    this.currentTimeLabel = label;
+    this.timeSlider.value = String(hour);
+    this.timeLabelEl.textContent = `${this.formatHour(hour)} ${label}`;
+    const active = this.weatherBtn?.classList.contains('active') ? 'rain' : hour >= 15.8 && hour < 18.6 ? 'sunset' : Math.abs(hour - 14.5) < 0.15 ? 'day' : '';
+    this.quickChips.forEach((chip) => chip.classList.toggle('active', chip.dataset.quick === active));
   }
 
   private mount() {
@@ -108,9 +131,14 @@ export class CampusHUD {
 
       <div id="hud-top-right" class="hud-panel">
         <div class="hud-row">
-          <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">本溪晚霞</span>
+          <span style="font-size:12px;color:#fde68a;font-weight:700;" id="hud-time-label">14:30 晴朗蓝天</span>
           <span class="hud-sub" id="hud-version" style="margin-left:6px;">v0.10.0</span>
-          <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="16.5" />
+          <input id="hud-time-slider" class="hud-slider" type="range" min="0" max="23.9" step="0.1" value="14.5" />
+        </div>
+        <div class="hud-row time-chips">
+          <button class="hud-btn time-chip" data-quick="day">☀️ 晴朗 14:30</button>
+          <button class="hud-btn time-chip" data-quick="sunset">🌇 晚霞 17:12</button>
+          <button class="hud-btn time-chip" data-quick="rain">🌧️ 雨夜 20:30</button>
         </div>
         <div class="hud-row">
           <button id="btn-fullscreen" class="hud-btn">全屏</button>
@@ -215,20 +243,34 @@ export class CampusHUD {
     this.timeSlider.addEventListener('input', () => {
       const h = parseFloat(this.timeSlider.value);
       const label = this.callbacks.onHourChange(h);
-      this.currentTimeLabel = label;
-      const hh = String(Math.floor(h)).padStart(2, '0');
-      const mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
-      this.timeLabelEl.textContent = `${hh}:${mm} ${label}`;
+      this.syncTimeUI(h, label);
     });
 
     this.weatherBtn.addEventListener('click', () => {
       const st = this.callbacks.onToggleRainy();
-      this.currentTimeLabel = st.label;
-      this.timeSlider.value = String(st.hour);
-      this.timeLabelEl.textContent = st.isRainy ? '20:30 雨夜实景' : `16:30 ${st.label}`;
       this.weatherBtn.textContent = st.isRainy ? '切回晴朗' : '雨夜实景';
       this.weatherBtn.classList.toggle('active', st.isRainy);
+      this.syncTimeUI(st.hour, st.label);
     });
+
+    // 三档快捷时间：晴朗蓝天 14:30 / 金色晚霞 17:12 / 雨夜实景 20:30
+    this.quickChips = Array.from(document.querySelectorAll<HTMLButtonElement>('.time-chip'));
+    this.quickChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const kind = chip.dataset.quick;
+        if (kind === 'rain') {
+          if (!this.weatherBtn.classList.contains('active')) this.weatherBtn.click();
+          else this.syncTimeUI(20.5, this.callbacks.onHourChange(20.5));
+        } else {
+          if (this.weatherBtn.classList.contains('active')) this.weatherBtn.click();
+          const h = kind === 'day' ? 14.5 : 17.2;
+          this.syncTimeUI(h, this.callbacks.onHourChange(h));
+        }
+      });
+    });
+
+    // 首次进入：HUD 时间文字 / 滑杆 / 快捷按钮与 sky.currentHour 对齐（不再写死「本溪晚霞 16:30」）
+    this.syncTimeUI(this.initialHour, this.callbacks.onHourChange(this.initialHour));
 
     this.mapBtn.addEventListener('click', () => {
       const isSat = this.callbacks.onToggleMapLayer();

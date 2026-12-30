@@ -232,7 +232,7 @@ async function boot() {
       onMemoryAdded: (mem) => interactables.addMemoryMesh(mem),
       getPlayerPos: () => ({ x: player.position.x, z: player.position.z }),
       getGpsPinCount: () => gpsPins.length,
-    });
+    }, sky.currentHour);
 
     hud.setKeyBar(false);
 
@@ -406,7 +406,7 @@ async function boot() {
       else if (name === 'class12_front' || name === 'class13_front') setLocalView(88.8, 68.0, 1.85, 78.6, 68.0, 1.75, false, 15.0);
       else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);
       else if (name === 'corridor_pubg') setLocalView(79.5, 61.8, 1.9, 109.0, 61.8, 1.6, false, 15.5);
-      else if (name === 'b1_art_center') setLocalView(14.0, 40.0, -1.9, 62.0, 38.0, -2.5, false, 15.5);
+      else if (name === 'b1_art_center') setLocalView(26.0, 40.0, -2.0, 64.0, 32.0, -2.3, false, 15.5);
       else if (name === 'b2_canteen') setLocalView(14.0, 92.0, -5.95, 56.0, 92.0, -6.25, false, 15.5);
       else if (name === 'b2_gym') setLocalView(50.0, 96.0, -5.6, 80.0, 102.0, -5.9, false, 15.5);
       else if (name === 'character_closeup') {
@@ -425,8 +425,8 @@ async function boot() {
       else if (name === 'street_community') setLocalView(132.5, 124, 5.2, 168, 94, 4.0, false, 16.0);
       else if (name === 'wall_south') setLocalView(56.0, 156.0, 3.2, 76.0, 140.6, 1.8, false, 16.2);
       else if (name === 'wall_west') setLocalView(-17.0, 40.0, 3.0, 0.0, 62.0, 1.9, false, 15.8);
-      else if (name === 'taizicheng_west') setLocalView(-72.0, 6.0, 46.0, -34.0, 70.0, 0.0, false, 15.5);
-      else if (name === 'taizicheng_north') setLocalView(36.0, -48.0, 40.0, 74.0, -18.0, 0.0, false, 15.5);
+      else if (name === 'taizicheng_west') setLocalView(-10.0, 120.0, 60.0, -42.0, 90.0, 0.0, false, 15.5);
+      else if (name === 'taizicheng_north') setLocalView(10.0, -2.0, 22.0, 70.0, -26.0, 5.0, false, 15.5);
       else if (name === 'vrm_hero_closeup') {
         player.teleportLocal(28.0, 72.0, 0.0, false);
         player.avatar.visible = true;

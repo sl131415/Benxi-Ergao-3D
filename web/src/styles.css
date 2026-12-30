@@ -164,6 +164,27 @@ canvas.webgl {
   color: #fef08a;
 }
 
+/* 三档快捷时间胶囊：晴朗蓝天 / 金色晚霞 / 雨夜实景 */
+.time-chips {
+  gap: 6px;
+}
+
+.time-chip {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+
+.time-chip.active {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #1f1300;
+  border-color: transparent;
+  font-weight: 800;
+}
+
 #hud-top-right {
   top: 14px;
   right: 14px;
