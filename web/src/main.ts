@@ -1,0 +1,506 @@
+import './styles.css';
+import * as THREE from 'three';
+import type { GpsPhotoPin } from './geo/gps';
+import type { MemoryItem, ParcelData, SatelliteMeta } from './types';
+import { localToWorld, worldToLocal } from './types';
+import { ChunkManager, GeoProjection } from './geo/projection';
+import { SkySystem } from './render/skySystem';
+import { PostFxPipeline } from './render/postFx';
+import { createNameTagSprite } from './render/toonMaterials';
+import { buildTerrainAndCity, createElevationSampler } from './world/terrainAndCity';
+import { buildOvertureCity } from './world/overtureCityBuilder';
+import { buildCloudSea } from './world/cloudSea';
+import { loadBlenderLandmarks } from './world/landmarksLoader';
+import { buildCampus } from './world/campusBuilder';
+import { buildStreetAndCommunity } from './world/streetAndCommunityBuilder';
+import { buildStylizedGrass } from './world/stylizedGrass';
+import { PlayerController } from './player/controller';
+import { buildNpcsAndMemories } from './interaction/npcsAndMemories';
+import { BasketballGame } from './interaction/basketballGame';
+import { CampusHUD } from './ui/hud';
+
+function createLoadingOverlay() {
+  const div = document.createElement('div');
+  div.id = 'loading-overlay';
+  div.innerHTML = `
+    <div class="spinner"></div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 V3.0…</div>
+    <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
+  `;
+  document.getElementById('app')!.appendChild(div);
+  return {
+    setText: (t: string) => {
+      const el = document.getElementById('load-status');
+      if (el) el.textContent = t;
+    },
+    hide: () => {
+      div.classList.add('hidden');
+      setTimeout(() => div.remove(), 450);
+    },
+  };
+}
+
+async function boot() {
+  const loader = createLoadingOverlay();
+  const app = document.getElementById('app')!;
+
+  try {
+    const chunkMgr = new ChunkManager();
+    const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes, detailRes, overtureRes] = await Promise.all([
+      chunkMgr.loadChunk('0_0'),
+      fetch('/api/parcel/benxi_ergao_taizicheng'),
+      fetch('/api/memories'),
+      fetch('/data-assets/satellite/taizicheng_z18_meta.json').catch(() => null),
+      fetch('/api/gis/macro').catch(() => null),
+      fetch('/api/inbox/gps-pins').catch(() => null),
+      fetch('/api/gis/details').catch(() => null),
+      fetch('/api/gis/overture').catch(() => null),
+    ]);
+    if (!parcelRes.ok) throw new Error('未能加载 V6.0 校区蓝图数据');
+    const parcel = (await parcelRes.json()) as ParcelData;
+    const memories: MemoryItem[] = memRes.ok ? ((await memRes.json()).memories || []) : [];
+    const satMeta: SatelliteMeta | null = satRes && satRes.ok ? await satRes.json() : null;
+    const macroData: any = macroRes && macroRes.ok ? await macroRes.json() : null;
+    const gpsPins: GpsPhotoPin[] = gpsRes && gpsRes.ok ? ((await gpsRes.json()).pins || []) : [];
+    const gisDetails: any = detailRes && detailRes.ok ? await detailRes.json() : null;
+    const overtureData: any = overtureRes && overtureRes.ok ? await overtureRes.json() : null;
+
+    loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2('#cbe8fc', 0.00055);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 6500);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.domElement.className = 'webgl';
+    app.appendChild(renderer.domElement);
+
+    const postFx = new PostFxPipeline(renderer, scene, camera);
+    const proj = new GeoProjection(chunk.origin);
+    const sky = new SkySystem(scene);
+    const getHeight = createElevationSampler(chunk);
+
+    const campus = buildCampus(scene, parcel);
+    const city = buildTerrainAndCity(scene, chunk, parcel, getHeight, satMeta, macroData, campus.physics);
+    buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
+    const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, getHeight, city.nightCallbacks) : null;
+    const cloudSea = buildCloudSea(scene);
+    const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
+    let landmarksLoaded: string[] = [];
+    void loadBlenderLandmarks(scene, campus.campusGroup, parcel, parcel.frame).then((list) => { landmarksLoaded = list; });
+    const bball = new BasketballGame(scene, campus.hoopWorldPositions);
+
+    // Place tiny cyan photo-pins at exact EXIF GPS locations from uploaded phone photos!
+    const pinMeshes: Array<{ pin: GpsPhotoPin; worldPos: THREE.Vector3 }> = [];
+    const pinGroup = new THREE.Group();
+    for (const pin of gpsPins) {
+      const py = Math.max(0.18, getHeight(pin.x, pin.z));
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.65, 6),
+        new THREE.MeshBasicMaterial({ color: '#22d3ee' })
+      );
+      cone.rotation.x = Math.PI;
+      cone.position.set(pin.x, py + 0.65, pin.z);
+      pinGroup.add(cone);
+      const t = createNameTagSprite('实景原图点', pin.filename.slice(-11, -5), '#22d3ee');
+      t.position.set(pin.x, py + 1.3, pin.z);
+      t.scale.set(1.5, 0.34, 1);
+      pinGroup.add(t);
+      pinMeshes.push({ pin, worldPos: new THREE.Vector3(pin.x, py, pin.z) });
+    }
+    scene.add(pinGroup);
+
+    sky.onModeChange((isNight, isRainy) => {
+      city.nightCallbacks.forEach((cb) => cb(isNight, isRainy));
+      campus.nightCallbacks.forEach((cb) => cb(isNight, isRainy));
+      postFx.setRainyMood(isRainy, isNight);
+      cloudSea.setMood(isNight, isRainy, sky.currentHour);
+    });
+
+    const interactables = buildNpcsAndMemories(scene, parcel.frame, parcel.npcs, memories, getHeight);
+
+    let hud: CampusHUD;
+    let isSatLayer = Boolean(satMeta);
+    const player = new PlayerController(
+      scene,
+      camera,
+      renderer.domElement,
+      parcel.frame,
+      campus.physics,
+      getHeight,
+      (isAerial) => hud?.setModeLabel(isAerial)
+    );
+
+    const defaultSpawn = parcel.spawnPoints[0];
+    player.teleportLocal(defaultSpawn.u, defaultSpawn.v, defaultSpawn.yaw ?? -1.35, false);
+    player.pitch = 0.14;
+    player.camDist = 6.2;
+
+    hud = new CampusHUD(chunk, parcel, proj, satMeta, {
+      onHourChange: (hour) => {
+        const st = sky.setHour(hour);
+        cloudSea.setMood(st.isNight, st.isRainy, hour);
+        return st.label;
+      },
+      onToggleRainy: () => sky.setRainyNight(!sky.isRainy),
+      onToggleMapLayer: () => {
+        isSatLayer = !isSatLayer;
+        if (city.satellitePlane) city.satellitePlane.visible = isSatLayer;
+        city.roadGroup.visible = !isSatLayer;
+        return isSatLayer;
+      },
+      onToggleBloom: () => {
+        postFx.enabled = !postFx.enabled;
+        return postFx.enabled;
+      },
+      onToggleOutline: () => postFx.toggleOutline(),
+      onSwitchVrm: async (urlOrFile: string | File) => {
+        const ok = await player.switchVrmModel(urlOrFile);
+        hud.showToast(ok ? '已切换真 .vrm 动漫角色（含头发物理与表情）！' : 'VRM 文件加载失败，请检查格式');
+        return ok;
+      },
+      onTeleport: (id) => {
+        const sp = parcel.spawnPoints.find((x) => x.id === id);
+        if (!sp) return;
+        let cy: number | undefined;
+        if (id === 'b1_art') cy = campus.artCenterSpawn.y;
+        else if (id === 'b2_canteen') cy = campus.canteenSpawn.y;
+        else if (id === 'rooftop') cy = 19.0;
+        player.teleportLocal(sp.u, sp.v, sp.yaw ?? 0, Boolean(sp.aerial), cy);
+        if (id === 'class_2022_12') {
+          player.camDist = 2.6;
+          player.pitch = 0.12;
+        } else if (id === 'photo_spot') {
+          player.camDist = 6.2;
+          player.pitch = 0.14;
+        }
+      },
+      onTeleportLatLon: (lat, lon, aerial = true) => {
+        const enu = proj.latLonToENU(lat, lon);
+        player.teleportWorld(enu.x, enu.z, 0, aerial);
+        hud.showToast(`已空降至 ${lat.toFixed(5)}°N, ${lon.toFixed(5)}°E`);
+      },
+      onToggleMode: () => player.setAerial(!player.isAerial),
+      onMemoryAdded: (mem) => interactables.addMemoryMesh(mem),
+      getPlayerPos: () => ({ x: player.position.x, z: player.position.z }),
+      getGpsPinCount: () => gpsPins.length,
+    });
+
+    city.nightCallbacks.forEach((cb) => cb(false, false));
+    campus.nightCallbacks.forEach((cb) => cb(false, false));
+    postFx.setRainyMood(false, false);
+
+    let pendingAction: (() => void) | null = null;
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'KeyE' && !hud.isModalOpen()) {
+        if (player.isSitting) player.standUp();
+        else if (pendingAction) pendingAction();
+      } else if (e.code === 'Escape' && hud.isModalOpen()) hud.closeModal();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      postFx.resize(window.innerWidth, window.innerHeight);
+    });
+
+    const flagGeo = campus.flagMesh.geometry as THREE.PlaneGeometry;
+    const flagBasePos = new Float32Array((flagGeo.attributes.position as THREE.BufferAttribute).array);
+
+    const seatWorld = campus.seatLocal ? localToWorld(campus.seatLocal.u, campus.seatLocal.v, parcel.frame) : null;
+    const seatLook = campus.seatLocal ? localToWorld(campus.seatLocal.lookU, campus.seatLocal.lookV, parcel.frame) : null;
+
+    const clock = new THREE.Clock();
+    const animate = () => {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      if (!hud.isModalOpen()) player.update(dt);
+      sky.updateRain(dt, player.position);
+      cloudSea.update(elapsed, dt);
+      grass.update(elapsed);
+      interactables.update(elapsed, dt, player.position);
+
+      const shotMsg = bball.update(dt);
+      if (shotMsg) hud.showToast(shotMsg);
+
+      for (const t of campus.treeCrowns) {
+        t.mesh.rotation.z = t.baseRotZ + Math.sin(elapsed * 1.15 + t.phase) * 0.032;
+      }
+      for (const fan of campus.ceilingFans) fan.rotation.y += dt * 2.2;
+
+      const blinkOn = Math.sin(elapsed * 3.1) > 0.2;
+      for (let i = 0; i < city.beaconLights.length; i++) {
+        city.beaconLights[i].visible = i % 2 === 0 ? blinkOn : !blinkOn;
+      }
+
+      const fPos = flagGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < fPos.count; i++) {
+        const bx = flagBasePos[i * 3];
+        const by = flagBasePos[i * 3 + 1];
+        const factor = (bx + 1.5) / 3.0;
+        fPos.setZ(i, Math.sin(elapsed * 4.5 + bx * 2.2) * 0.24 * factor);
+        fPos.setY(i, by + Math.cos(elapsed * 3.0 + bx * 1.8) * 0.05 * factor);
+      }
+      fPos.needsUpdate = true;
+
+      pendingAction = null;
+      let promptLabel: string | null = null;
+      if (player.isSitting) {
+        promptLabel = '正在 2024届 高三(13)班 听课 · 按 E 或 WASD 起身';
+      } else if (!player.isAerial) {
+        let bestDist = 5.4;
+        for (const npc of interactables.npcs) {
+          const d = player.position.distanceTo(npc.worldPos);
+          if (d < bestDist) {
+            bestDist = d;
+            promptLabel = `按 E 和「${npc.spec.name}」聊天`;
+            pendingAction = () => hud.openNpcChat(npc.spec);
+          }
+        }
+        for (const mem of interactables.memoryMarkers) {
+          const d = player.position.distanceTo(mem.worldPos);
+          if (d < bestDist) {
+            bestDist = d;
+            promptLabel = `按 E 查看回忆「${mem.item.title}」`;
+            pendingAction = () => hud.openMemoryModal(mem.item);
+          }
+        }
+        for (const pm of pinMeshes) {
+          const d = player.position.distanceTo(pm.worldPos);
+          if (d < 4.0 && d < bestDist) {
+            bestDist = d;
+            promptLabel = '按 E 查看该 GPS 点的实景原图';
+            pendingAction = () => window.open(pm.pin.url, '_blank');
+          }
+        }
+        if (seatWorld && seatLook) {
+          const sd = Math.hypot(player.position.x - seatWorld.x, player.position.z - seatWorld.z);
+          if (sd < 3.6 && sd < bestDist) {
+            bestDist = sd;
+            promptLabel = '按 E 坐下听课（看崇德尚美黑板）';
+            pendingAction = () =>
+              player.sitAtSeat(
+                new THREE.Vector3(seatWorld.x, 0.18, seatWorld.z),
+                new THREE.Vector3(seatLook.x, 1.78, seatLook.z)
+              );
+          }
+        }
+        if (!promptLabel) {
+          const hoop = bball.findNearestHoop(player.position, 11.5);
+          if (hoop) {
+            promptLabel = `按 E 投篮！（当前 ${bball.score}/${bball.attempts}）`;
+            pendingAction = () => bball.shoot(player.position, hoop);
+          }
+        }
+        if (campus.doorToggle) {
+          const localP = worldToLocal(player.position.x, player.position.z, parcel.frame);
+          const dd = Math.hypot(localP.u - campus.doorToggle.position.x, localP.v - campus.doorToggle.position.z);
+          if (dd < 4.0 && dd < bestDist) {
+            promptLabel = campus.doorToggle.isOpen() ? '按 E 关上13班教室门' : '按 E 推开13班教室门';
+            pendingAction = () => campus.doorToggle?.toggle();
+          }
+        }
+      }
+      hud.setPrompt(promptLabel, pendingAction ?? undefined);
+      hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
+
+      postFx.render();
+    };
+
+    hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
+    postFx.render();
+
+    const runtimeErrors: string[] = [];
+    window.addEventListener('error', (ev) => runtimeErrors.push(String(ev.message || ev.error || 'unknown error')));
+    window.addEventListener('unhandledrejection', (ev) => runtimeErrors.push(String(ev.reason || 'unhandledrejection')));
+
+    let debugCamOverride: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
+    const setLocalView = (
+      camU: number, camV: number, camY: number,
+      lookU: number, lookV: number, lookY: number,
+      rainy: boolean, hour?: number
+    ) => {
+      sky.setRainyNight(rainy);
+      if (hour !== undefined && !rainy) sky.setHour(hour);
+      const cp = localToWorld(camU, camV, parcel.frame);
+      const lp = localToWorld(lookU, lookV, parcel.frame);
+      debugCamOverride = { pos: new THREE.Vector3(cp.x, camY, cp.z), look: new THREE.Vector3(lp.x, lookY, lp.z) };
+      player.avatar.visible = false;
+      camera.position.copy(debugCamOverride.pos);
+      camera.lookAt(debugCamOverride.look);
+      hud.update(cp.x, cp.z, camY, Math.atan2(cp.x - lp.x, cp.z - lp.z));
+      postFx.render();
+    };
+
+    const setPreset = (name: string) => {
+      if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 16.3);
+      else if (name === 'photo_rain') setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
+      else if (name === 'class12_front' || name === 'class13_front') setLocalView(88.8, 68.0, 1.85, 78.6, 68.0, 1.75, false, 15.0);
+      else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);
+      else if (name === 'corridor_pubg') setLocalView(79.5, 61.8, 1.9, 109.0, 61.8, 1.6, false, 15.5);
+      else if (name === 'b1_art_center') setLocalView(15.0, 40.0, -1.9, 52.0, 38.0, -2.5, false, 15.5);
+      else if (name === 'b2_canteen') setLocalView(16.0, 91.0, -5.95, 60.0, 91.0, -6.25, false, 15.5);
+      else if (name === 'character_closeup') {
+        const cp = localToWorld(41.5, 60.5, parcel.frame);
+        const lp = localToWorld(44.0, 58.0, parcel.frame);
+        debugCamOverride = { pos: new THREE.Vector3(cp.x, 1.75, cp.z), look: new THREE.Vector3(lp.x, 1.15, lp.z) };
+        player.avatar.visible = false;
+        sky.setRainyNight(false);
+        sky.setHour(15.5);
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        postFx.render();
+      } else if (name === 'aerial_campus') setLocalView(66, 132, 128, 66, 56, 0, false, 14.5);
+      else if (name === 'street_gate') setLocalView(74, 144, 6.5, 96, 98, 7.5, false, 16.8);
+      else if (name === 'underground_entrances') setLocalView(38, 128, 48, 22, 58, -1.0, false, 14.8);
+      else if (name === 'street_community') setLocalView(132.5, 124, 5.2, 168, 94, 4.0, false, 16.0);
+      else if (name === 'vrm_hero_closeup') {
+        player.teleportLocal(28.0, 72.0, 0.0, false);
+        player.avatar.visible = true;
+        player.avatar.position.copy(player.position);
+        player.avatar.rotation.y = parcel.frame.rotationY;
+        if (player.vrmManager.loaded) player.vrmManager.update(0.016, 0, true, false);
+        const cp = localToWorld(28.0, 74.5, parcel.frame);
+        const lp = localToWorld(28.0, 72.0, parcel.frame);
+        debugCamOverride = { pos: new THREE.Vector3(cp.x, 1.32, cp.z), look: new THREE.Vector3(lp.x, 1.15, lp.z) };
+        sky.setRainyNight(false);
+        sky.setHour(14.5);
+        cloudSea.setMood(false, false, 14.5);
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        postFx.render();
+      } else if (name === 'blender_landmark') {
+        setLocalView(59.0, 88.5, 4.6, 68.5, 78.0, 3.8, false, 15.2);
+      } else if (name === 'overture_cloud_aerial') {
+        // High panoramic shot looking across campus, Taizi River Cable Bridge & Pingshan Overture skyline!
+        debugCamOverride = { pos: new THREE.Vector3(460, 260, -320), look: new THREE.Vector3(-420, 12, 320) };
+        player.avatar.visible = false;
+        sky.setRainyNight(false);
+        sky.setHour(16.2);
+        cloudSea.setMood(false, false, 16.2);
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        postFx.render();
+      } else {
+        debugCamOverride = null;
+        player.avatar.visible = !player.isAerial;
+      }
+      return true;
+    };
+
+    const origUpdate = player.update.bind(player);
+    player.update = (dt: number) => {
+      if (debugCamOverride) {
+        camera.position.copy(debugCamOverride.pos);
+        camera.lookAt(debugCamOverride.look);
+        return;
+      }
+      origUpdate(dt);
+    };
+
+    (window as any).__BENXI_DEBUG__ = {
+      ready: true,
+      errors: runtimeErrors,
+      presets: [
+        'photo_day',
+        'photo_rain',
+        'class13_front',
+        'class13_back',
+        'corridor_pubg',
+        'b1_art_center',
+        'b2_canteen',
+        'underground_entrances',
+        'street_community',
+        'vrm_hero_closeup',
+        'blender_landmark',
+        'overture_cloud_aerial',
+        'character_closeup',
+      ],
+      get vrmReady() { return player.isVrmLoaded(); },
+      get overtureCount() { return overtureCity?.count || 0; },
+      get landmarksLoaded() { return landmarksLoaded; },
+      setPreset,
+      testWalkPath: (waypoints: Array<{ u: number; v: number; y?: number }>) => {
+        if (!Array.isArray(waypoints) || waypoints.length < 2) {
+          return { ok: false, blockedSteps: 0, error: '需要至少 2 个路径点' };
+        }
+        let curU = waypoints[0].u;
+        let curV = waypoints[0].v;
+        let curY = waypoints[0].y ?? 0.16;
+        let minY = curY;
+        let maxY = curY;
+        let blockedSteps = 0;
+        let firstBlock: { u: number; v: number; y: number; segment: number } | null = null;
+        const stepSize = 0.35;
+
+        for (let s = 1; s < waypoints.length; s++) {
+          const tgt = waypoints[s];
+          const dist = Math.hypot(tgt.u - curU, tgt.v - curV);
+          const steps = Math.max(1, Math.ceil(dist / stepSize));
+          const du = (tgt.u - curU) / steps;
+          const dv = (tgt.v - curV) / steps;
+          for (let i = 0; i < steps; i++) {
+            const nu = curU + du;
+            const nv = curV + dv;
+            const wp = localToWorld(nu, nv, parcel.frame);
+            const terrainY = Math.max(0.16, getHeight(wp.x, wp.z));
+            const nextY = campus.physics.resolveSurfaceHeight(nu, nv, curY, terrainY);
+            if (campus.physics.isBlocked(nu, nv, nextY)) {
+              blockedSteps++;
+              if (!firstBlock) {
+                firstBlock = { u: Number(nu.toFixed(2)), v: Number(nv.toFixed(2)), y: Number(nextY.toFixed(2)), segment: s };
+              }
+            }
+            curU = nu;
+            curV = nv;
+            curY = nextY;
+            if (curY < minY) minY = curY;
+            if (curY > maxY) maxY = curY;
+          }
+        }
+        return {
+          ok: blockedSteps === 0,
+          blockedSteps,
+          minY: Number(minY.toFixed(2)),
+          maxY: Number(maxY.toFixed(2)),
+          endPos: { u: Number(curU.toFixed(2)), v: Number(curV.toFixed(2)), y: Number(curY.toFixed(2)) },
+          firstBlock,
+        };
+      },
+      setHudVisible: (visible: boolean) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.opacity = visible ? '1' : '0';
+        });
+      },
+      clearOverride: () => {
+        debugCamOverride = null;
+        player.avatar.visible = !player.isAerial;
+      },
+      getStats: () => ({
+        ready: true,
+        errors: runtimeErrors,
+        triangles: renderer.info.render.triangles,
+        calls: renderer.info.render.calls,
+      }),
+    };
+
+    loader.hide();
+    animate();
+  } catch (err: any) {
+    console.error('[Benxi3D] Boot failed:', err);
+    loader.setText(`加载失败：${err?.message || err}`);
+  }
+}
+
+boot();

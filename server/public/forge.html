@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本溪二高 · 夜航自动迭代工厂大屏</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: rgba(30, 41, 59, 0.88);
+      --border: rgba(148, 163, 184, 0.24);
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, #0b1120 55%);
+      color: var(--text); min-height: 100vh;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: 20px; }
+    .links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(15,23,42,0.85); color: var(--text); font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none;
+    }
+    .btn.primary { background: var(--accent); color: #082f49; border-color: transparent; }
+    .btn.warn { background: var(--amber); color: #451a03; border-color: transparent; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .stat .val { font-size: 26px; font-weight: 800; margin-top: 4px; color: #e0f2fe; }
+    .stat .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .ctrl-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input.txt {
+      flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: rgba(15,23,42,0.8); color: var(--text); font-size: 13px;
+    }
+    .iter { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+    .iter:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+    .iter-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .badge { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge.accept { background: rgba(34,197,94,0.2); color: #86efac; }
+    .badge.rollback { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .badge.running { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    @media (max-width: 680px) { .shots { grid-template-columns: 1fr; } }
+    .shot-box { background: rgba(2,6,23,0.65); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .shot-box img { width: 100%; display: block; }
+    .shot-cap { padding: 5px 8px; font-size: 11px; color: var(--muted); }
+    pre.log { background: rgba(2,6,23,0.75); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 11px; color: #cbd5e1; max-height: 200px; overflow: auto; white-space: pre-wrap; margin: 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>🌙 本溪二高 · 夜航自动迭代工厂大屏</h1>
+      <div class="links">
+        <a class="btn primary" href="/">打开 3D 校园</a>
+        <a class="btn" href="/inbox">素材收件箱</a>
+        <button class="btn" id="btnRefresh">立即刷新</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="label">工厂当前状态</div>
+        <div class="val" id="stStatus">待机</div>
+        <div class="sub" id="stPhase">每 6 秒自动刷新</div>
+      </div>
+      <div class="stat">
+        <div class="label">已跑轮次（晋级 / 回滚）</div>
+        <div class="val" id="stIters">0</div>
+        <div class="sub" id="stAccRb">晋级 0 · 回滚 0</div>
+      </div>
+      <div class="stat">
+        <div class="label">累计白嫖学校总 Token</div>
+        <div class="val" id="stTokens">0</div>
+        <div class="sub" id="stReason">其中最高思考推理 0</div>
+      </div>
+      <div class="stat">
+        <div class="label">累计学校调用次数</div>
+        <div class="val" id="stCalls">0</div>
+        <div class="sub">全程锁死最高思考档位</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px;">遥控夜航工厂（不打断后台，随时插队下任务）</div>
+      <div class="ctrl-row">
+        <button class="btn warn" id="btnPause">暂停工厂</button>
+        <input id="queueInput" class="txt" placeholder="插队一条改造需求，比如：在操场边加个电子记分牌和休息长椅" />
+        <button class="btn primary" id="btnEnqueue">加入下一轮</button>
+      </div>
+      <div class="muted" style="margin-top:8px;" id="queueInfo">当前排队任务：0 条</div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:10px;">每轮自动进化战报（最新在上）</div>
+      <div id="historyBox"><div class="muted">暂时还没有完成的夜航轮次，稍候自动刷新…</div></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px;">实时运行日志（最近 30 行）</div>
+      <pre class="log" id="logBox">等待日志…</pre>
+    </div>
+  </div>
+
+  <script>
+    const STATUS_MAP = {
+      running: '正在全速迭代',
+      idle: '待机中',
+      paused: '已暂停',
+      cooldown: '额度/限流冷却中',
+      stopped: '已停止',
+    };
+
+    function fmt(n) {
+      return Number(n || 0).toLocaleString('zh-CN');
+    }
+
+    async function refresh() {
+      try {
+        const r = await fetch('/api/forge/status');
+        const j = await r.json();
+        const st = j.state || {};
+        const ctrl = j.control || {};
+        const usage = j.usageSummary || {};
+
+        document.getElementById('stStatus').textContent = ctrl.paused ? '已暂停' : (STATUS_MAP[st.status] || st.status || '待机');
+        document.getElementById('stPhase').textContent = st.currentPhase || (st.updatedAt ? '最近心跳 ' + st.updatedAt.slice(11, 19) : '等待启动');
+        document.getElementById('stIters').textContent = st.currentIter || 0;
+        document.getElementById('stAccRb').textContent = `晋级 ${st.accepted || 0} · 回滚 ${st.rolledBack || 0}`;
+        document.getElementById('stTokens').textContent = fmt(usage.totalTokens);
+        document.getElementById('stReason').textContent = `其中最高思考推理 ${fmt(usage.reasoningTokens)}`;
+        document.getElementById('stCalls').textContent = fmt(usage.calls);
+
+        const pauseBtn = document.getElementById('btnPause');
+        pauseBtn.textContent = ctrl.paused ? '恢复继续跑' : '暂停工厂';
+        pauseBtn.dataset.paused = ctrl.paused ? '1' : '0';
+
+        const q = ctrl.userQueue || [];
+        document.getElementById('queueInfo').textContent = q.length
+          ? `当前排队任务（${q.length}）：` + q.join(' ｜ ')
+          : '当前排队任务：0 条（将按 6 大轨道自动巡检打磨）';
+
+        const hist = (st.history || []).slice().reverse();
+        const hBox = document.getElementById('historyBox');
+        if (hist.length === 0) {
+          hBox.innerHTML = '<div class="muted">暂无已完成轮次，第 1 轮跑完后会在这里展示前后对比图。</div>';
+        } else {
+          hBox.innerHTML = hist.map(it => {
+            const cls = it.verdict === 'accept' ? 'accept' : 'rollback';
+            const label = it.verdict === 'accept' ? '✅ 已晋级生效' : '↩️ 安全回滚';
+            const view = it.previewPreset || 'photo_day';
+            const beforeUrl = `/forge-runs/${it.dirName}/before/${view}.jpg`;
+            const afterUrl = `/forge-runs/${it.dirName}/after/${view}.jpg`;
+            const shotsHtml = it.hasAfterShots ? `
+              <div class="shots">
+                <div class="shot-box"><img src="${beforeUrl}" loading="lazy" /><div class="shot-cap">修改前（${view}）</div></div>
+                <div class="shot-box"><img src="${afterUrl}" loading="lazy" /><div class="shot-cap">修改后（${view}）</div></div>
+              </div>` : '';
+            return `
+              <div class="iter">
+                <div class="iter-head">
+                  <div><strong>第 ${it.iter} 轮 · ${it.trackName || ''}</strong> <span class="badge ${cls}">${label}</span></div>
+                  <div class="muted">评分 ${it.beforeScore ?? '-'} → ${it.afterScore ?? '-'} · 消耗 ${fmt(it.tokensUsed)} tokens · ${it.file || ''}</div>
+                </div>
+                <div class="muted" style="margin-top:6px;">🎯 ${it.goal || ''}</div>
+                ${it.judgeReason ? `<div class="muted" style="margin-top:4px;">裁判结论：${it.judgeReason}</div>` : ''}
+                ${shotsHtml}
+              </div>
+            `;
+          }).join('');
+        }
+
+        document.getElementById('logBox').textContent = (j.recentLogs || []).join('\n') || '暂无日志';
+      } catch (e) {
+        document.getElementById('stPhase').textContent = '刷新失败：' + e.message;
+      }
+    }
+
+    document.getElementById('btnPause').addEventListener('click', async () => {
+      const currentlyPaused = document.getElementById('btnPause').dataset.paused === '1';
+      await fetch('/api/forge/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paused: !currentlyPaused }),
+      });
+      refresh();
+    });
+
+    document.getElementById('btnEnqueue').addEventListener('click', async () => {
+      const input = document.getElementById('queueInput');
+      const task = input.value.trim();
+      if (!task) return;
+      input.value = '';
+      await fetch('/api/forge/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enqueue: task }),
+      });
+      refresh();
+    });
+
+    document.getElementById('btnRefresh').addEventListener('click', refresh);
+    refresh();
+    setInterval(refresh, 6000);
+  </script>
+</body>
+</html>
