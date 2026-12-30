@@ -65,6 +65,8 @@ export class PlayerController {
       hasBag: true,
       outline: true,
       scale: 1.0,
+      // 主角默认穿 1:1 本溪二高紫色校服（VRM 加载后由叠加层接管）
+      uniformStyle: 'benxi',
     });
     this.avatar.add(this.rig.root);
 
@@ -208,6 +210,13 @@ export class PlayerController {
 
   public isVrmLoaded(): boolean {
     return this.vrmManager.loaded;
+  }
+
+  /** 切换双主角紫色校服外套叠加层，返回切换后的状态 */
+  public toggleUniformOverlay(): boolean {
+    const next = !this.vrmManager.uniformOverlayOn;
+    this.vrmManager.setUniformOverlay(next);
+    return next;
   }
 
   private collidesAt(wx: number, wz: number, y: number): boolean {

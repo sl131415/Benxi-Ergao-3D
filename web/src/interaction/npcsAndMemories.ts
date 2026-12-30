@@ -33,14 +33,17 @@ export function buildNpcsAndMemories(
   for (const spec of npcSpecs) {
     const wp = localToWorld(spec.u, spec.v, frame);
     const gy = spec.y !== undefined ? spec.y : Math.max(0.16, getHeight(wp.x, wp.z));
+    // 学生类 NPC（如小陈）穿 1:1 本溪二高紫色校服；教职工保留职业装配色
+    const isStudentNpc = /学生|同学/.test(spec.role);
     const rig = buildAnimeCharacter({
       jacketColor: spec.shirtColor,
       pantsColor: spec.pantsColor,
       hairColor: spec.hairColor,
       hasBag: false,
       isFemaleHair: Boolean(spec.isFemale),
-      isSkirt: Boolean(spec.isFemale),
+      isSkirt: Boolean(spec.isFemale) && !isStudentNpc,
       outline: true,
+      uniformStyle: isStudentNpc ? 'benxi' : null,
     });
     const mesh = rig.root;
     mesh.position.set(wp.x, gy, wp.z);

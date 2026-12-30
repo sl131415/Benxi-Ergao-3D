@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { toonMat } from '../render/toonMaterials';
 
 /**
  * Real VRoid / VRM Anime Character Controller (@pixiv/three-vrm):
@@ -14,12 +15,15 @@ export class VrmAvatarManager {
   public currentVrm: VRM | null = null;
   public loaded = false;
   public currentUrl = '';
+  /** 本溪二高紫色校服外套叠加层开关（默认开） */
+  public uniformOverlayOn = true;
 
   private loader: GLTFLoader;
   private animTime = 0;
   private blinkTimer = 1.6;
   private blinkState = 0;
   private loadGen = 0;
+  private uniformOverlayMeshes: THREE.Object3D[] = [];
 
   constructor() {
     this.loader = new GLTFLoader();
@@ -92,6 +96,91 @@ export class VrmAvatarManager {
 
     this.currentVrm = vrm;
     this.container.add(vrm.scene);
+
+    // 叠加 1:1 本溪二高紫色校服外套（跟随骨骼，可开关）
+    this.buildUniformOverlay(vrm);
+  }
+
+  /** 切换双主角的紫色校服外套叠加层（白胸紫带黑身 + 白袖黑条纹 + 黑裤白侧条） */
+  public setUniformOverlay(on: boolean) {
+    this.uniformOverlayOn = on;
+    if (this.currentVrm) this.buildUniformOverlay(this.currentVrm);
+  }
+
+  private buildUniformOverlay(vrm: VRM) {
+    for (const m of this.uniformOverlayMeshes) m.removeFromParent();
+    this.uniformOverlayMeshes = [];
+    if (!this.uniformOverlayOn) return;
+
+    const hum = vrm.humanoid;
+    if (!hum) return;
+
+    const U_WHITE = '#F4F5F7';
+    const U_PURPLE = '#6A3FA0';
+    const U_BLACK = '#1B1D24';
+    const U_BADGE_BLUE = '#2563eb';
+    const whiteMat = toonMat(U_WHITE);
+    const purpleMat = toonMat(U_PURPLE);
+    const blackMat = toonMat(U_BLACK);
+    const badgeMat = toonMat(U_BADGE_BLUE);
+
+    const mesh = (
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      bone: string | null,
+      pos: [number, number, number],
+      rx = 0,
+      rz = 0
+    ) => {
+      const node = bone ? hum.getNormalizedBoneNode(bone as Parameters<typeof hum.getNormalizedBoneNode>[0]) : null;
+      if (!node) return;
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(pos[0], pos[1], pos[2]);
+      m.rotation.x = rx;
+      m.rotation.z = rz;
+      m.castShadow = true;
+      m.receiveShadow = false;
+      node.add(m);
+      this.uniformOverlayMeshes.push(m);
+    };
+    const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+    const cyl = (rTop: number, rBot: number, h: number) => new THREE.CylinderGeometry(rTop, rBot, h, 10);
+
+    // 上身三色带：白上胸/肩 → 葡萄紫宽横带(+下缘白嵌线) → 纯黑下衣身
+    mesh(box(0.46, 0.16, 0.30), whiteMat, 'chest', [0, 0.115, 0]);
+    mesh(box(0.475, 0.13, 0.32), purpleMat, 'chest', [0, -0.045, 0]);
+    mesh(box(0.475, 0.014, 0.32), whiteMat, 'chest', [0, -0.125, 0]);
+    mesh(box(0.45, 0.16, 0.30), blackMat, 'spine', [0, 0.02, 0]);
+    // 黑色立领 + 拉链门襟
+    mesh(box(0.14, 0.07, 0.16), blackMat, 'neck', [0, 0.01, 0]);
+    mesh(box(0.02, 0.30, 0.012), blackMat, 'chest', [0, 0.03, 0.145]);
+    // 左胸紫色框校徽 + 紫带蓝白学号胸牌
+    mesh(box(0.085, 0.10, 0.012), purpleMat, 'chest', [-0.135, 0.115, 0.145]);
+    mesh(box(0.062, 0.076, 0.008), whiteMat, 'chest', [-0.135, 0.115, 0.153]);
+    mesh(box(0.028, 0.05, 0.006), purpleMat, 'chest', [-0.135, 0.115, 0.158]);
+    mesh(box(0.056, 0.076, 0.012), badgeMat, 'chest', [-0.135, -0.045, 0.152]);
+    mesh(box(0.042, 0.018, 0.008), whiteMat, 'chest', [-0.135, -0.017, 0.159]);
+
+    // 白袖 + 外侧双黑细条纹 + 黑罗纹袖口（跟随大小臂骨骼）
+    for (const [boneName, sgn] of [['leftUpperArm', 1], ['rightUpperArm', -1]] as const) {
+      mesh(cyl(0.068, 0.062, 0.30), whiteMat, boneName, [0, -0.15, 0]);
+      mesh(box(0.012, 0.28, 0.012), blackMat, boneName, [sgn * 0.052, -0.15, 0.014]);
+      mesh(box(0.012, 0.28, 0.012), blackMat, boneName, [sgn * 0.052, -0.15, -0.014]);
+    }
+    for (const boneName of ['leftLowerArm', 'rightLowerArm']) {
+      mesh(cyl(0.062, 0.056, 0.24), whiteMat, boneName, [0, -0.12, 0]);
+      mesh(cyl(0.064, 0.064, 0.05), blackMat, boneName, [0, -0.235, 0]);
+    }
+
+    // 纯黑运动长裤 + 外侧单白竖条
+    mesh(box(0.34, 0.20, 0.26), blackMat, 'hips', [0, 0.01, 0]);
+    for (const [boneName, sgn] of [['leftUpperLeg', 1], ['rightUpperLeg', -1]] as const) {
+      mesh(cyl(0.100, 0.088, 0.40), blackMat, boneName, [0, -0.20, 0]);
+      mesh(box(0.013, 0.36, 0.013), whiteMat, boneName, [sgn * 0.082, -0.20, 0]);
+    }
+    for (const boneName of ['leftLowerLeg', 'rightLowerLeg']) {
+      mesh(cyl(0.084, 0.074, 0.38), blackMat, boneName, [0, -0.18, 0]);
+    }
   }
 
   public update(dt: number, speedRatio: number, grounded: boolean, isGliding: boolean) {

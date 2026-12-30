@@ -202,7 +202,12 @@ async function boot() {
       if (e.code === 'KeyE' && !hud.isModalOpen()) {
         if (player.isSitting) player.standUp();
         else if (pendingAction) pendingAction();
-      } else if (e.code === 'Escape' && hud.isModalOpen()) hud.closeModal();
+      } else if (e.code === 'Escape' && hud.isModalOpen()) {
+        hud.closeModal();
+      } else if (e.code === 'KeyU' && !hud.isModalOpen()) {
+        const on = player.toggleUniformOverlay();
+        hud.showToast(on ? '已穿上本溪二高紫色校服外套 🟣' : '已脱下紫色校服外套');
+      }
     });
 
     window.addEventListener('resize', () => {

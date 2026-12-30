@@ -27,6 +27,11 @@ export interface AnimeCharOptions {
   isFemaleHair?: boolean;
   outline?: boolean;
   scale?: number;
+  /**
+   * 本溪二高紫色校服 1:1 模式（抖音实拍校准）：
+   * 白上胸/肩/袖 + 葡萄紫宽横带(#6A3FA0, 下缘白嵌线) + 纯黑立领/下衣身/袖口 + 左胸紫框校徽 + 蓝白学号胸牌 + 黑裤白侧条。
+   */
+  uniformStyle?: 'benxi' | null;
 }
 
 export interface AnimeCharRig {
@@ -165,7 +170,16 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
     isFemaleHair = false,
     outline = true,
     scale = 1.0,
+    uniformStyle = null,
   } = opts;
+
+  // === 本溪二高太子城校区 · 真·紫色校服色卡（抖音 1:1 实拍校准）===
+  const UNIFORM = uniformStyle === 'benxi';
+  const U_WHITE = '#F4F5F7';
+  const U_PURPLE = '#6A3FA0';
+  const U_BLACK = '#1B1D24';
+  const U_BADGE_BLUE = '#2563eb';
+  const U_BADGE_WHITE = '#eaf2ff';
 
   const root = new THREE.Group();
   root.scale.setScalar(scale);
@@ -186,8 +200,18 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   const buttonMat = toonMat(BUTTON);
   const hairHiMat = toonMat(HAIR_HI);
 
-  // Pelvis / Skirt
-  if (isSkirt) {
+  // 校服模式专用材质
+  const uWhiteMat = toonMat(U_WHITE);
+  const uPurpleMat = toonMat(U_PURPLE);
+  const uBlackMat = toonMat(U_BLACK);
+  const uBadgeBlueMat = toonMat(U_BADGE_BLUE);
+
+  // Pelvis / Skirt（校服模式一律纯黑运动裤，不穿裙）
+  if (UNIFORM) {
+    const hip = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.22), uBlackMat);
+    hip.position.y = 0.02;
+    addOutlined(bodyGroup, hip, outline, 1.05);
+  } else if (isSkirt) {
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.29, 0.34, 14), pantsMat);
     skirt.position.y = -0.02;
     addOutlined(bodyGroup, skirt, outline, 1.045);
@@ -206,18 +230,92 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   shirtFront.position.set(0, 0.42, 0.01);
   bodyGroup.add(shirtFront);
 
-  // 校服门襟两条竖直薄板 + 三颗纽扣
+  // === 真·本溪二高紫色校服上身（白上胸 + 葡萄紫横带 + 黑衣身 + 立领 + 校徽 + 胸牌）===
+  if (UNIFORM) {
+    torso.visible = false;
+    shirtFront.visible = false;
+
+    // 上胸/肩纯白区（y 0.36~0.53）
+    const uChest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.17, 0.22), uWhiteMat);
+    uChest.position.y = 0.445;
+    addOutlined(bodyGroup, uChest, outline, 1.05);
+
+    // 中胸葡萄紫宽横带（贯穿前胸后背，x/z 略外扩形成带宽）
+    const uBand = new THREE.Mesh(new THREE.BoxGeometry(0.394, 0.12, 0.238), uPurpleMat);
+    uBand.position.y = 0.295;
+    bodyGroup.add(uBand);
+
+    // 紫带下缘极细白嵌线
+    const uPiping = new THREE.Mesh(new THREE.BoxGeometry(0.394, 0.016, 0.238), uWhiteMat);
+    uPiping.position.y = 0.222;
+    bodyGroup.add(uPiping);
+
+    // 紫带以下纯黑衣身
+    const uLower = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.125, 0.22), uBlackMat);
+    uLower.position.y = 0.146;
+    addOutlined(bodyGroup, uLower, outline, 1.05);
+
+    // 两侧斜插袋（暗袋口）
+    [-0.186, 0.186].forEach((px) => {
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.085, 0.115), uBlackMat);
+      pocket.position.set(px, 0.145, 0.012);
+      pocket.rotation.z = px > 0 ? -0.24 : 0.24;
+      bodyGroup.add(pocket);
+    });
+
+    // 纯黑立领（环绕脖颈）
+    const uCollar = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.065, 0.135), uBlackMat);
+    uCollar.position.y = 0.565;
+    bodyGroup.add(uCollar);
+
+    // 黑色拉链门襟竖线（从紫带上缘贯通到衣摆）
+    const uZipper = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.42, 0.012), uBlackMat);
+    uZipper.position.set(0, 0.30, 0.118);
+    bodyGroup.add(uZipper);
+
+    // 左胸紫色框校徽（白区左下）
+    const uBadgeFrame = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.10, 0.012), uPurpleMat);
+    uBadgeFrame.position.set(-0.105, 0.445, 0.122);
+    bodyGroup.add(uBadgeFrame);
+    const uBadgeFill = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.076, 0.006), uWhiteMat);
+    uBadgeFill.position.set(-0.105, 0.445, 0.129);
+    bodyGroup.add(uBadgeFill);
+    const uBadgeMark = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.05, 0.004), uPurpleMat);
+    uBadgeMark.position.set(-0.105, 0.445, 0.133);
+    bodyGroup.add(uBadgeMark);
+
+    // 紫带上的蓝白学号胸牌（校徽正下方）
+    const uTag = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.074, 0.012), uBadgeBlueMat);
+    uTag.position.set(-0.105, 0.295, 0.132);
+    bodyGroup.add(uTag);
+    const uTagWhite = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.018, 0.006), toonMat(U_BADGE_WHITE));
+    uTagWhite.position.set(-0.105, 0.322, 0.139);
+    bodyGroup.add(uTagWhite);
+    const uTagNum = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.028, 0.006), toonMat('#9bb8e8'));
+    uTagNum.position.set(-0.105, 0.286, 0.139);
+    bodyGroup.add(uTagNum);
+  }
+
+  // 校服门襟两条竖直薄板 + 三颗纽扣（校服模式隐藏，改用拉链）
+  const blazerPlackets: THREE.Mesh[] = [];
+  const blazerButtons: THREE.Mesh[] = [];
   [-0.045, 0.045].forEach((px) => {
     const placket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.34, 0.012), jacketDarkMat);
     placket.position.set(px, 0.30, 0.118);
     bodyGroup.add(placket);
+    blazerPlackets.push(placket);
   });
   [0.20, 0.30, 0.40].forEach((by) => {
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 10), buttonMat);
     btn.rotation.x = Math.PI / 2;
     btn.position.set(0, by, 0.128);
     bodyGroup.add(btn);
+    blazerButtons.push(btn);
   });
+  if (UNIFORM) {
+    blazerPlackets.forEach((m) => (m.visible = false));
+    blazerButtons.forEach((m) => (m.visible = false));
+  }
 
   // 领结小方块 + 领带
   const tieKnot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.25), tieMat);
@@ -226,6 +324,10 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   const tie = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.245), tieMat);
   tie.position.set(0, 0.37, 0.015);
   bodyGroup.add(tie);
+  if (UNIFORM) {
+    tieKnot.visible = false;
+    tie.visible = false;
+  }
 
   // White school-uniform collar trim
   const collarL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.24), shirtMat);
@@ -235,6 +337,10 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   collarR.position.x = 0.08;
   collarR.rotation.z = 0.35;
   bodyGroup.add(collarL, collarR);
+  if (UNIFORM) {
+    collarL.visible = false;
+    collarR.visible = false;
+  }
 
   // 外套翻领（深色折叠三角）
   const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.15, 0.02), jacketDarkMat);
@@ -244,6 +350,10 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   lapelR.position.x = 0.085;
   lapelR.rotation.z = 0.42;
   bodyGroup.add(lapelL, lapelR);
+  if (UNIFORM) {
+    lapelL.visible = false;
+    lapelR.visible = false;
+  }
 
   // Stylized backpack with front pocket
   if (hasBag) {
@@ -319,24 +429,43 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   headGroup.add(backHair);
 
   // Multi-segment Arms
+  const sleeveMat = UNIFORM ? uWhiteMat : jacketMat;
+  const cuffMat = UNIFORM ? uBlackMat : jacketDarkMat;
   const makeArm = (side: number) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.25, 0.50, 0);
     bodyGroup.add(shoulder);
 
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.26, 8), jacketMat);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.26, 8), sleeveMat);
     upper.position.y = -0.13;
     addOutlined(shoulder, upper, outline, 1.06);
+
+    // 校服白袖外侧：肩到袖口两条平行黑细条纹
+    if (UNIFORM) {
+      [-0.014, 0.014].forEach((sz) => {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.24, 0.011), uBlackMat);
+        stripe.position.set(side * 0.048, -0.13, sz);
+        shoulder.add(stripe);
+      });
+    }
 
     const elbow = new THREE.Group();
     elbow.position.y = -0.26;
     shoulder.add(elbow);
 
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.24, 8), jacketMat);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.24, 8), sleeveMat);
     fore.position.y = -0.12;
     addOutlined(elbow, fore, outline, 1.06);
 
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), jacketDarkMat);
+    if (UNIFORM) {
+      [-0.012, 0.012].forEach((sz) => {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.22, 0.011), uBlackMat);
+        stripe.position.set(side * 0.042, -0.12, sz);
+        elbow.add(stripe);
+      });
+    }
+
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), cuffMat);
     cuff.position.y = -0.235;
     elbow.add(cuff);
 
@@ -351,22 +480,37 @@ export function buildAnimeCharacter(opts: AnimeCharOptions = {}): AnimeCharRig {
   const aR = makeArm(1);
 
   // Multi-segment Legs + Sneakers
+  const legMat = UNIFORM ? uBlackMat : isSkirt ? skinMat : pantsMat;
+  const calfMat = UNIFORM ? uBlackMat : isSkirt ? shirtMat : pantsMat;
   const makeLeg = (side: number) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.105, 0.0, 0);
     bodyGroup.add(hip);
 
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.38, 8), isSkirt ? skinMat : pantsMat);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.38, 8), legMat);
     thigh.position.y = -0.19;
     addOutlined(hip, thigh, outline, 1.055);
+
+    // 校服纯黑运动长裤：外侧缝单条白色细竖条纹
+    if (UNIFORM) {
+      const tStripe = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.34, 0.013), uWhiteMat);
+      tStripe.position.set(side * 0.066, -0.19, 0);
+      hip.add(tStripe);
+    }
 
     const knee = new THREE.Group();
     knee.position.y = -0.38;
     hip.add(knee);
 
-    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.36, 8), isSkirt ? shirtMat : pantsMat);
+    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.36, 8), calfMat);
     calf.position.y = -0.18;
     addOutlined(knee, calf, outline, 1.055);
+
+    if (UNIFORM) {
+      const cStripe = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.32, 0.013), uWhiteMat);
+      cStripe.position.set(side * 0.053, -0.18, 0);
+      knee.add(cStripe);
+    }
 
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.09, 0.22), shoeMat);
     shoe.position.set(0, -0.38, 0.05);
