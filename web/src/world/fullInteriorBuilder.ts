@@ -73,8 +73,8 @@ export function buildFullWalkableTeachingComplex(
   const roofMat = toonMat(roofColor);
   const glassMat = toonMat('#93c5fd', { transparent: true, opacity: 0.25, side: THREE.DoubleSide });
   const clothMat = toonMat('#f1f5f9');
-  const metalMat = toonMat('#475569');
-  const woodMat = toonMat('#c79a6b');
+  const metalMat = toonMat('#8a8f96');   // 桌腿/金属件：降饱和中性灰
+  const woodMat = toonMat('#c9b79a');    // 课桌木色面板：降饱和暖木色
   const woodDarkMat = toonMat('#4a3122');
   const boardMat = toonMat('#163529');
   const stairMat = toonMat('#64748b');
@@ -303,16 +303,17 @@ export function buildFullWalkableTeachingComplex(
           const deskW: number = 0.56;
           const deskD: number = 0.78;
           // 共享材质/几何（循环外只建一次，避免每桌 new）
-          const deskTopMat = new THREE.MeshStandardMaterial({ color: 0xe9e6dd, roughness: 0.9 });
-          const clothTopMat = new THREE.MeshStandardMaterial({ color: 0xf3f0e7, roughness: 0.95, metalness: 0.0 });
-          const clothSkirtMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d9, roughness: 0.95, metalness: 0.0 });
-          const bookMats: THREE.Material[] = [0xe6e2d6, 0xcdd6de, 0xd8c8a6, 0xbfc9b8].map(
+          const deskTopMat = new THREE.MeshStandardMaterial({ color: 0xC9B79A, roughness: 0.85, metalness: 0 });
+          const clothTopMat = new THREE.MeshStandardMaterial({ color: 0xF2F0EA, roughness: 0.95, metalness: 0 });
+          const clothSkirtMat = new THREE.MeshStandardMaterial({ color: 0xF2F0EA, roughness: 0.95, metalness: 0 });
+          const bookMats: THREE.Material[] = [0xE8E4DA, 0x9AA3AD, 0x7E8C6E, 0xC9C2B4].map(
             (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })
           );
           const bottleMat = new THREE.MeshStandardMaterial({ color: 0xdfeaf2, roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.55 });
           const tissueMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.9 });
-          const clothTopGeo = new THREE.BoxGeometry(1, 1, 1);
-          const bookGeo = new THREE.BoxGeometry(1, 1, 1);
+          const clothTopGeo = new THREE.BoxGeometry(deskW * 1.03, 0.012, deskD * 1.03);
+          const clothSkirtGeo = new THREE.BoxGeometry(deskW * 1.03, 0.10, 0.012);
+          const bookGeo = new THREE.BoxGeometry(0.21, 0.028, 0.15);
           const bottleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.20, 10);
           const tissueGeo = new THREE.BoxGeometry(0.12, 0.06, 0.09);
           for (let col = 0; col < 5; col++) {
@@ -329,34 +330,35 @@ export function buildFullWalkableTeachingComplex(
               const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.42), woodMat);
               ch.position.set(dx + 0.44, y + 0.62, dz);
               g.add(ch);
-              // 白桌布布面（暖白，覆盖桌面并略微外扩）
+              // 白桌布布面（暖白，紧贴桌面上表面，略微外扩）
               const cloth = new THREE.Mesh(clothTopGeo, clothTopMat);
-              cloth.scale.set(deskW + 0.06, 0.018, deskD + 0.06);
-              cloth.position.set(dx, deskTopY + 0.012, dz);
+              cloth.position.set(dx, deskTopY + 0.008, dz);
               cloth.castShadow = false; g.add(cloth);
-              // 垂坠裙边 3 片（前侧 + 左右两侧，后侧不挂）
-              const skirtFront = new THREE.Mesh(clothTopGeo, clothSkirtMat);
-              skirtFront.scale.set(deskW + 0.06, 0.17, 0.012);
-              skirtFront.position.set(dx, deskTopY - 0.075, dz + deskD / 2 + 0.03);
-              skirtFront.castShadow = false; g.add(skirtFront);
+              // 垂边 2 条（桌面前沿 + 后沿，形成参考图那种垂下的白布边）
               for (let s = -1; s <= 1; s += 2) {
-                const skirtSide = new THREE.Mesh(clothTopGeo, clothSkirtMat);
-                skirtSide.scale.set(0.012, 0.17, deskD + 0.06);
-                skirtSide.position.set(dx + s * (deskW / 2 + 0.03), deskTopY - 0.075, dz);
-                skirtSide.castShadow = false; g.add(skirtSide);
+                const skirt = new THREE.Mesh(clothSkirtGeo, clothSkirtMat);
+                skirt.position.set(dx, deskTopY - 0.045, dz + s * (deskD * 1.03) / 2);
+                skirt.castShadow = false; g.add(skirt);
               }
-              // 书堆（确定性伪随机，2~3 本，桌面后左角）
+              // 书堆（确定性伪随机：1~3 摞、每摞 2~4 本，落点限制在桌面内缩 0.06 范围内）
               const h: number = ((col * 37 + row * 17) % 11) / 11;
-              const bookBaseY: number = deskTopY + 0.018 + 0.014;
-              const bookX: number = dx - deskW * 0.22 + h * 0.05;
-              const bookZ: number = dz - deskD * 0.20;
-              const bookCount: number = h > 0.45 ? 3 : 2;
-              for (let k = 0; k < bookCount; k++) {
-                const bk = new THREE.Mesh(bookGeo, bookMats[(i + k) % 4]!);
-                bk.scale.set(0.22, 0.028, 0.30);
-                bk.position.set(bookX + (k === 0 ? 0 : 0.015), bookBaseY + k * 0.028, bookZ + (k === 0 ? 0 : 0.015));
-                bk.rotation.y = k === 0 ? (h - 0.5) * 0.35 : (h - 0.5) * 0.35 - 0.2;
-                bk.castShadow = false; g.add(bk);
+              const seed: number = (i * 73 + 19) % 97;
+              const stackCount: number = 1 + (seed % 3);
+              const insetX: number = deskW / 2 - 0.06 - 0.105;
+              const insetZ: number = deskD / 2 - 0.06 - 0.075;
+              for (let st = 0; st < stackCount; st++) {
+                const s1: number = ((seed * (st + 3) * 31) % 89) / 89;
+                const s2: number = ((seed * (st + 5) * 17) % 83) / 83;
+                const s3: number = ((seed * (st + 7) * 13) % 79) / 79;
+                const stackX: number = dx + (s1 * 2 - 1) * insetX;
+                const stackZ: number = dz + (s2 * 2 - 1) * insetZ;
+                const bookCount: number = 2 + Math.floor(s3 * 3); // 2~4 本
+                for (let k = 0; k < bookCount; k++) {
+                  const bk = new THREE.Mesh(bookGeo, bookMats[(i + st + k) % 4]!);
+                  bk.position.set(stackX, deskTopY + 0.014 + k * 0.030, stackZ);
+                  bk.rotation.y = (((seed + st * 7 + k * 3) % 11) / 11 - 0.5) * 0.30; // ±0.15 rad
+                  bk.castShadow = false; g.add(bk);
+                }
               }
               // 水瓶 / 纸巾盒（稀疏点缀，每桌最多 1 件）
               if ((col + row) % 3 === 0) {
