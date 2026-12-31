@@ -49,23 +49,40 @@ Most browser-based campus demos are hollow exterior boxes—**you cannot enter c
 
 ## Real-Time WebGL Gallery
 
-> Every image below is captured directly from this repository's live Three.js renderer (no concept art).
+> Every screenshot below is captured directly from this repository's live Three.js renderer (no concept art). Full-width showcases covering architecture, enterable classrooms, underground levels, real-DEM city views, and gameplay features:
 
-![Benxi-Ergao-3D v1.0.0 Buildings, Classrooms & Live WebGL Showcase](./docs/images/scenes-showcase.png)
+### 1. Campus Architecture & 1:1 East Main Gate
+![Campus Architecture & 1:1 East Main Gate](./docs/images/showcase-architecture.png)
+
+### 2. Enterable Classrooms & B1/B2 Underground
+![Enterable Classrooms & B1/B2 Underground](./docs/images/showcase-interiors.png)
+
+### 3. Dual-District Real DEM & Benxi Open World
+![Dual-District Real DEM & Benxi Open World](./docs/images/showcase-city.png)
+
+### 4. Gameplay: Anime Combat 2.0, Vehicles & Street Life
+![Gameplay: Anime Combat 2.0, Vehicles & Street Life](./docs/images/showcase-gameplay.png)
+
+<details>
+<summary>Expand 12 standalone 1280×720 screenshots</summary>
 
 <br />
 
 | Clear-Day Main Building · Enterable 1–5F | Rainy-Night Main Building · Glowing Glass Towers |
 | :---: | :---: |
 | ![Main Teaching Building](./docs/images/gallery/01_campus_day.jpg) | ![Rainy-Night Teaching Building](./docs/images/gallery/02_campus_rain.jpg) |
-| **1:1 East Main Gate · Lightboxes & Folding Gate** | **Class 13 Interior · Blackboard & Desks** |
-| ![East Main Gate](./docs/images/gallery/03_east_gate.jpg) | ![Class 13 Interior](./docs/images/gallery/04_class13_interior.jpg) |
-| **B1 Art Center · Easels / Gallery / Piano** | **B2 Canteen & Indoor Basketball Arena** |
-| ![B1 Art Center](./docs/images/gallery/05_b1_art_center.jpg) | ![B2 Canteen and Gym](./docs/images/gallery/06_b2_canteen_gym.jpg) |
-| **Fuhong International Hotel · High-Rise Tower** | **Pingshan 3-Campus · Real DEM Panorama** |
-| ![Fuhong Hotel Tower](./docs/images/gallery/07_fuhong_hotel.jpg) | ![Pingshan DEM Overview](./docs/images/gallery/08_pingshan_dem.jpg) |
+| **1:1 East Main Gate (Day)** | **1:1 East Main Gate (Rainy Night)** |
+| ![East Main Gate Day](./docs/images/gallery/03_east_gate_day.jpg) | ![East Main Gate Rain](./docs/images/gallery/04_east_gate_rain.jpg) |
+| **Class 13 Interior (Front View)** | **Class 13 Interior (Back · Lockers / Teacher)** |
+| ![Class 13 Front](./docs/images/gallery/05_class13_front.jpg) | ![Class 13 Back](./docs/images/gallery/06_class13_back.jpg) |
+| **B1 Art Center · Easels / Gallery / Piano** | **B2 Underground Indoor Basketball Arena** |
+| ![B1 Art Center](./docs/images/gallery/07_b1_art_center.jpg) | ![B2 Basketball Arena](./docs/images/gallery/08_b2_gym.jpg) |
+| **Pingshan 3-Campus · Real DEM Panorama** | **Golden Sunset · Maple Plaza & Monument** |
+| ![Pingshan DEM Overview](./docs/images/gallery/09_pingshan_dem.jpg) | ![Maple Plaza Sunset](./docs/images/gallery/10_maple_plaza.jpg) |
 | **Liao-E Mini EV · Yuxi Commercial Street** | **Anime Combat 2.0 · 6 Purple Lightning Pillars** |
-| ![Liao-E Mini EV](./docs/images/gallery/09_liao_e_street.jpg) | ![Ultimate Lightning Pillars](./docs/images/gallery/10_combat_ult.jpg) |
+| ![Liao-E Mini EV](./docs/images/gallery/11_liao_e_street.jpg) | ![Ultimate Lightning Pillars](./docs/images/gallery/12_combat_ult.jpg) |
+
+</details>
 
 ---
 

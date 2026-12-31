@@ -49,23 +49,40 @@
 
 ## 实机渲染画廊
 
-> 以下全部截图均直接截取自本仓库 Three.js 实时渲染（无 PS · 无概念图）。
+> 以下全部画面均直接截取自本仓库 Three.js 实时渲染（无 PS · 无概念图）。楼体建筑、可步入教室、地下空间、真实山城与特色玩法分区大画幅全量展示：
 
-![Benxi-Ergao-3D v1.0.0 楼体教室与实景全景画廊](./docs/images/scenes-showcase.png)
+### 1. 校园楼体与 1:1 真校门
+![校园楼体与 1:1 真校门](./docs/images/showcase-architecture.png)
+
+### 2. 可步入教室与地下双层空间
+![可步入教室与地下双层空间](./docs/images/showcase-interiors.png)
+
+### 3. 双区五校真 DEM 与本溪山城
+![双区五校真 DEM 与本溪山城](./docs/images/showcase-city.png)
+
+### 4. 特色玩法：无双校园格斗 2.0 与三车驾驶
+![特色玩法：无双校园格斗 2.0 与三车驾驶](./docs/images/showcase-gameplay.png)
+
+<details>
+<summary>点击展开 12 张独立 1280×720 原图画廊</summary>
 
 <br />
 
 | 晴空红砖主楼 · 1–5F 全楼道教室可进入 | 雨夜霓虹教学楼 · 发光玻璃楼梯塔 |
 | :---: | :---: |
 | ![晴空红砖主楼](./docs/images/gallery/01_campus_day.jpg) | ![雨夜霓虹教学楼](./docs/images/gallery/02_campus_rain.jpg) |
-| **东临街 1:1 真校门 · 对联灯箱与伸缩门** | **高三(13)班实景教室 · 黑板与白桌布课桌** |
-| ![东临街 1:1 真校门](./docs/images/gallery/03_east_gate.jpg) | ![高三13班教室实景](./docs/images/gallery/04_class13_interior.jpg) |
-| **地下 -1F 艺术中心 · 画架 / 油画 / 三角钢琴** | **地下 -2F 食堂 & 室内篮球馆连通大厅** |
-| ![地下 -1F 艺术中心](./docs/images/gallery/05_b1_art_center.jpg) | ![地下 -2F 食堂与篮球馆](./docs/images/gallery/06_b2_canteen_gym.jpg) |
-| **富虹国际饭店 · 太子城高层楼体** | **平山三校片区 · 真 DEM 山城全景** |
-| ![富虹国际饭店高层楼体](./docs/images/gallery/07_fuhong_hotel.jpg) | ![平山三校真 DEM 山城全景](./docs/images/gallery/08_pingshan_dem.jpg) |
+| **东临街 1:1 真校门（白天）** | **东临街 1:1 真校门（雨夜灯箱）** |
+| ![东临街 1:1 真校门白天](./docs/images/gallery/03_east_gate_day.jpg) | ![东临街 1:1 真校门雨夜](./docs/images/gallery/04_east_gate_rain.jpg) |
+| **高三(13)班实景教室（前视）** | **高三(13)班实景教室（后视 · 储物柜/班主任）** |
+| ![高三13班教室前视](./docs/images/gallery/05_class13_front.jpg) | ![高三13班教室后视](./docs/images/gallery/06_class13_back.jpg) |
+| **地下 -1F 艺术中心 · 画架 / 油画 / 三角钢琴** | **地下 -2F 室内篮球馆 · 精装桁架与记分牌** |
+| ![地下 -1F 艺术中心](./docs/images/gallery/07_b1_art_center.jpg) | ![地下 -2F 室内篮球馆](./docs/images/gallery/08_b2_gym.jpg) |
+| **平山三校片区 · 真 DEM 山城全景** | **金色晚霞 · 枫叶广场与 Blender 红枫碑** |
+| ![平山三校真 DEM 山城全景](./docs/images/gallery/09_pingshan_dem.jpg) | ![金色晚霞枫叶广场](./docs/images/gallery/10_maple_plaza.jpg) |
 | **辽E 微型电车 · 峪溪街烟火商业街** | **无双校园格斗 2.0 · 紫气东来终极奥义** |
-| ![辽E 微型电车与商业街](./docs/images/gallery/09_liao_e_street.jpg) | ![无双校园格斗紫气东来](./docs/images/gallery/10_combat_ult.jpg) |
+| ![辽E 微型电车与商业街](./docs/images/gallery/11_liao_e_street.jpg) | ![无双校园格斗紫气东来](./docs/images/gallery/12_combat_ult.jpg) |
+
+</details>
 
 ---
 
