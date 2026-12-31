@@ -7,6 +7,8 @@ import { localToWorld, worldToLocal } from './types';
 import { ChunkManager, GeoProjection } from './geo/projection';
 import { SkySystem } from './render/skySystem';
 import { PostFxPipeline } from './render/postFx';
+import { installLightPool, updateLightPool, getLightPoolStats } from './render/lightPool';
+import { pruneShadowCasters, updateRegionCulling, getShadowPruneStats, getCullStats } from './render/performance';
 import { createNameTagSprite } from './render/toonMaterials';
 import { buildTerrainAndCity, createElevationSampler } from './world/terrainAndCity';
 import { buildOvertureCity } from './world/overtureCityBuilder';
@@ -37,7 +39,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.15.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.16.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -58,6 +60,9 @@ async function boot() {
   const app = document.getElementById('app')!;
 
   try {
+    const __bt0 = performance.now();
+    const mark = (name: string) => { if (new URLSearchParams(location.search).get('bootlog') === '1') console.info('[boot-ms]', name, Math.round(performance.now() - __bt0)); };
+    mark('start');
     const chunkMgr = new ChunkManager();
     const [chunk, parcelRes, memRes, satRes, macroRes, gpsRes, detailRes, overtureRes, satDayuRes, satRiverRes] = await Promise.all([
       chunkMgr.loadChunk('0_0'),
@@ -71,7 +76,7 @@ async function boot() {
       fetch(asset('static-data/sat_dayu_meta.json')).catch(() => null),
       fetch(asset('static-data/sat_riverside_meta.json')).catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.15.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.16.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -89,6 +94,7 @@ async function boot() {
     const overtureData: any = await safeJson(overtureRes);
     const satDayuMeta = (await safeJson(satDayuRes)) as RegionalSatMeta | null;
     const satRiversideMeta = (await safeJson(satRiverRes)) as RegionalSatMeta | null;
+    mark('json');
 
     loader.setText('组装风动草地、柔和泛光、6 片篮球场与 2024届 5/13 班…');
 
@@ -106,6 +112,8 @@ async function boot() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
+    // v0.15.5 Phase 1：同步着色器校验会经 ANGLE→D3D11 FXC 卡死主线程；仅 ?debugShader=1 时打开
+    renderer.debug.checkShaderErrors = new URLSearchParams(location.search).get('debugShader') === '1';
     renderer.domElement.className = 'webgl';
     app.appendChild(renderer.domElement);
 
@@ -117,6 +125,8 @@ async function boot() {
     pmrem.dispose();
 
     const postFx = new PostFxPipeline(renderer, scene, camera);
+    // v0.15.5 Phase 1：全场景只创建 6 盏真 PointLight；所有业务灯位改为虚拟池（原 104 盏）
+    installLightPool(scene, { size: 6 });
     const proj = new GeoProjection(chunk.origin);
     const sky = new SkySystem(scene);
     // 高程链（自下而上）：真 DEM → 太子河河床压低（防绿三角戳穿水面）→ 大峪台地融合；道路面层由 dayuRoad 最后叠加。
@@ -125,9 +135,13 @@ async function boot() {
     const baseHeight = createDayuHeightSampler(carvedElevation);
 
     const campus = buildCampus(scene, parcel);
-    const city = buildTerrainAndCity(scene, chunk, parcel, baseHeight, satMeta, macroData, campus.physics);
+    mark('campus');
+    const city = buildTerrainAndCity(scene, chunk, parcel, baseHeight, satMeta, macroData, campus.physics, Boolean(overtureData?.buildings?.length));
+    mark('city');
     const street = buildStreetAndCommunity(campus.campusGroup, campus.physics, city.nightCallbacks, gisDetails);
+    mark('street');
     buildTaizichengDistrict(campus.campusGroup, campus.physics, city.nightCallbacks);
+    mark('district');
     // 过滤与自建校区 / 道路 / 停车场冲突的 Overture 真实建筑（bbox 相交即剔除）。
     // v0.15：大峪片区以东已并入 Overture 真实轮廓（+348 栋）；自建大峪一中的校舍、四条路、停车场位置由本工程
     // 重新建模，落在这些矩形里的真实轮廓（含同源的 6 栋教学楼、检察院、2 栋育龙路旁楼）不重复渲染。
@@ -136,9 +150,13 @@ async function boot() {
       [900, 1700, 1325, 1347], // 滨河南路（含人行道）
       [1290, 1700, 1380, 1396], // 一中街
       [1520, 1536, 1388, 1740], // 育龙路
-      [1282, 1298, 1336, 1388], // 一中街西连接段
-      [1560, 1592, 1352, 1372], // 停车场
-    ];
+    [1282, 1298, 1336, 1388], // 一中街西连接段
+    [1560, 1592, 1352, 1372], // 停车场
+    // v0.15.5 Phase 1：补全滨河自建地标，Overture 真楼不再穿插富虹酒店/富虹广场/枫叶广场
+    [-181, -139, 249, 291], // 富虹国际饭店主楼（halfW20.46/halfD21）
+    [-326, -256, 168, 252], // 富虹广场商业裙楼（69×83.4m）
+    [-461, -399, 367, 413], // 枫叶广场 glb 主体（60×45m）
+  ];
     if (overtureData?.buildings?.length) {
       overtureData.buildings = overtureData.buildings.filter((b: [number, string, number[]]) => {
         const pts = b[2] || [];
@@ -153,10 +171,13 @@ async function boot() {
       overtureData.count = overtureData.buildings.length;
     }
     const overtureCity = overtureData?.count ? buildOvertureCity(scene, overtureData, baseHeight, city.nightCallbacks) : null;
+    mark('overture');
     // 大峪片区：地形补片 + 大峪一中校区 + 一中街/育龙路/滨河南路 + 周边实景楼碰撞（12 栋示意盒子已删，改成 Overture 真实轮廓）
     const dayu = buildDayuDistrict(scene, campus.physics, parcel.frame, city.nightCallbacks, baseHeight, overtureData?.buildings);
+    mark('dayu');
     // 连线道路：二高东门 → 翠溪路 → 峪溪桥 → 滨河南路 → 大峪一中北门（2692m），并把沿路高度并入采样器
     const dayuRoad = buildDayuRoad(scene, baseHeight, parcel.frame, city.nightCallbacks);
+    mark('dayuRoad');
     const getHeight = createRoadAwareHeightSampler(baseHeight, dayuRoad);
     // 滨河人工景观（翠溪路/滨河步道/护栏/长椅/花坛）是 v0.13 按原始地形设计的：河床压低只改「地形+水面」，
     // 这里给滨河构建器保留压低前的原始采样（否则 z≈471 的步道/护栏会跟着河床沉到水下 1.8m）。
@@ -171,14 +192,18 @@ async function boot() {
       satSpecs.push({ meta: satRiversideMeta, imageUrl: asset(`static-data/${satRiversideMeta.file}`) });
     }
     const satBasemaps = buildRegionalSatBasemaps(scene, baseHeight, satSpecs, city.nightCallbacks);
+    mark('satbase');
     // v0.15 实景合龙：默认开启「自建区遮罩版」卫星底图——自建校区/路网/景观带处 alpha=0 露出手绘/铺装地面，
     // 其余区域铺真实 Esri z17 影像（由 satBasemap.ts 的 alphaMap 完成）。自建布局与卫片未完全配准的部分被遮罩隔离，
     // 不再出现「真实学校底图叠在自建操场上」的重影；?satregional=0 或 __BENXI_DEBUG__.setRegionalSat(false) 可关回纯手绘。
     if (satBasemaps) satBasemaps.group.visible = true;
     // 太子城滨河片区：翠溪路 / 滨河步道 + 护栏 + 行道树 / 富虹广场裙楼 / 枫叶广场与富虹饭店周边铺装
     const riverside = buildTaizichengRiverside(scene, riversideLegacyHeight, parcel.frame, city.nightCallbacks, (x, z) => carvedElevation.distanceToWater(x, z) <= 60);
+    mark('riverside');
     const cloudSea = buildCloudSea(scene);
+    mark('cloud');
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
+    mark('grass');
     let landmarksLoaded: string[] = [];
     void loadBlenderLandmarks(scene, campus.campusGroup, parcel, parcel.frame).then((list) => { landmarksLoaded = list; });
     const bball = new BasketballGame(scene, campus.hoopWorldPositions);
@@ -211,6 +236,7 @@ async function boot() {
     });
 
     const interactables = buildNpcsAndMemories(scene, parcel.frame, parcel.npcs, memories, getHeight);
+    mark('interactables');
 
     let hud: CampusHUD;
     let isSatLayer = Boolean(satMeta);
@@ -255,7 +281,7 @@ async function boot() {
 
     // 豆包 Blender .glb manifest 加载器：有 manifest.json 就自动按坐标挂载替换简模，
     // player_ 前缀条目注入为骑行载具替换模型；无文件/404 时静默保留简模
-    const manifestLoader = new GlbManifestLoader(scene);
+    const manifestLoader = new GlbManifestLoader(scene, campus.physics, parcel.frame);
     player.bikeOverride = (type) =>
       manifestLoader.getModel(type === 'ninebot' ? 'ninebot' : type === 'scooter' ? 'scooter' : 'liao_e_car');
     void manifestLoader.load().then((n) => {
@@ -314,6 +340,7 @@ async function boot() {
     }, sky.currentHour);
 
     hud.setKeyBar(false);
+    mark('hud');
 
     // 第 5 轮：GTA 风「本溪爆梗」分支对话 + 摊位消费 + 5 个互动点（自建 DOM 弹窗，不占用 hud 的 modal）
     const story = new StorySystem(scene, parcel, player, { toast: (msg) => hud.showToast(msg) });
@@ -368,13 +395,18 @@ async function boot() {
     const seatLook = campus.seatLocal ? localToWorld(campus.seatLocal.lookU, campus.seatLocal.lookV, parcel.frame) : null;
 
     const clock = new THREE.Clock();
+    let budgetTick = 0;
     const animate = () => {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
 
       if (!hud.isModalOpen() && !story.isOpen()) player.update(dt);
+      updateLightPool(player.position);
       sky.updateRain(dt, player.position);
+      updateRegionCulling(scene, camera);
+      // 异步资产（manifest GLB / AI 车流精模 / 地标）加载后 castShadow 会回升，每 ~40 帧（约 0.7–1.2s）重新压回 140 预算
+      if (++budgetTick % 40 === 0) pruneShadowCasters(scene, 140);
       if (city.updateWater) city.updateWater(elapsed);
       cloudSea.update(elapsed, dt);
       grass.update(elapsed);
@@ -485,8 +517,12 @@ async function boot() {
       postFx.render();
     };
 
+    mark('preprune');
+    pruneShadowCasters(scene, 140);
+    mark('pruned');
     hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
     postFx.render();
+    mark('firstrender');
 
     const runtimeErrors: string[] = [];
     window.addEventListener('error', (ev) => runtimeErrors.push(String(ev.message || ev.error || 'unknown error')));
@@ -755,6 +791,8 @@ async function boot() {
       },
       /** 手机触屏层状态（桌面为 null；?touch=1 可在桌面强制启用做验收） */
       get touch() { return touch ? touch.getState() : null; },
+      /** v0.15.5：GLB 模板缓存命中/唯一加载数 + 自动注册的静态摆件碰撞盒数 */
+      get manifestStats() { return { cacheHits: manifestLoader.cacheHits, uniqueLoads: manifestLoader.uniqueLoads, staticColliders: manifestLoader.staticColliders }; },
       /** 验收探针：给定世界 x,z 返回地形采样（baseHeight 已含河床压低；getHeight 另含道路面层走廊） */
       sampleTerrain: (x: number, z: number) => ({
         baseHeight: Number(baseHeight(x, z).toFixed(2)),
@@ -840,7 +878,7 @@ async function boot() {
         };
       },
       setHudVisible: (visible: boolean) => {
-        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast', 'hud-keys'].forEach((id) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast', 'hud-keys', 'region-jump'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.setProperty('opacity', visible ? '1' : '0', 'important');
         });
@@ -854,9 +892,15 @@ async function boot() {
         errors: runtimeErrors,
         triangles: renderer.info.render.triangles,
         calls: renderer.info.render.calls,
+        lightPool: getLightPoolStats(),
+        shadowPrune: getShadowPruneStats(),
+        cull: getCullStats(),
       }),
     };
 
+    // Phase 1：阴影投射体瘦身改为下一宏任务执行（首次 boundingSphere 计算/排序约 5.5s，不能堵住首屏 ready）；
+    // 先让玩家<3s进场，首次 prune 在 ~30ms 后跑完，之后 animate 每 40 帧维持 140 预算。地下城在 animate 中按相机高度显隐。
+    window.setTimeout(() => { pruneShadowCasters(scene, 140); }, 30);
     loader.hide();
     animate();
   } catch (err: any) {

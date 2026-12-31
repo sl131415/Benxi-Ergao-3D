@@ -10,6 +10,8 @@ import {
   toonMat,
 } from '../render/toonMaterials';
 import type { WalkPhysics } from '../player/walkPhysics';
+import { createPooledLight } from '../render/lightPool';
+import { batchStaticMeshes } from '../render/staticBatcher';
 
 /**
  * PUBG-Style FULL Walkable Multi-Story School Complex (1F ~ 5F + Rooftop):
@@ -378,6 +380,7 @@ export function buildFullWalkableTeachingComplex(
           [rx0 + 2.8, rx0 + 8.0].forEach((fx) => {
             [corrWallV + 2.6, vSouth - 2.4].forEach((fz) => {
               const fan = new THREE.Group();
+              fan.userData.dynamic = true; // v0.15.5：吊扇每帧旋转，不合批
               fan.position.set(fx, y + FLOOR_H - 0.56, fz);
               const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 6), clothMat);
               rod.position.y = 0.2; fan.add(rod);
@@ -394,6 +397,7 @@ export function buildFullWalkableTeachingComplex(
 
           // Interactive classroom door
           const pivot = new THREE.Group();
+          pivot.userData.dynamic = true; // v0.15.5：可交互教室门，不合批
           pivot.position.set(doorCx - 0.85, y, corrWallV);
           const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.2, 0.08), woodDarkMat);
           leaf.position.set(0.58, 1.12, 0);
@@ -415,7 +419,7 @@ export function buildFullWalkableTeachingComplex(
           seatLocal = { u: rx0 + 6.5, v: vSouth - 1.7, y, lookU: rx0 + 0.5, lookV: roomCz };
 
           // Balanced interior ceiling light (zero bloom washout!)
-          const lt = new THREE.PointLight('#fffbeb', 11, 18, 1.35);
+          const lt = createPooledLight('#fffbeb', 11, 18, 1.35);
           lt.position.set(rCx, y + FLOOR_H - 0.5, roomCz);
           g.add(lt);
         } else {
@@ -516,6 +520,9 @@ export function buildFullWalkableTeachingComplex(
   g.add(mainTag);
 
   addPubgInteriorDetails(g, { wings });
+  // v0.15.5 Phase 1：把 1-5F 静态内装小件（门框/灯管/窗框/书架/桌腿…）按材质烘焙合并，吊扇与 13 班交互门保持独立
+  const batch = batchStaticMeshes(g, { castShadow: false });
+  g.userData.batchStats = batch;
   campusGroup.add(g);
   return {
     group: g,
@@ -682,7 +689,7 @@ export function addPubgInteriorDetails(
       }
       // 暖色补光：仅 1-2F 布点，避免灯数爆炸
       if (f <= 1) {
-        const corrLight = new THREE.PointLight(0xffe6c0, 0.55, 14, 2);
+        const corrLight = createPooledLight(0xffe6c0, 0.55, 14, 2);
         corrLight.position.set(w.u, ceilY - 0.35, vNorth + CORR_W / 2);
         root.add(corrLight);
       }
@@ -768,7 +775,7 @@ export function addPubgInteriorDetails(
         }
         // 暖色补光：每间教室 1 个 PointLight（仅 1-2F，控制总灯数）
         if (f <= 1) {
-          const roomLight = new THREE.PointLight(0xffe2b8, 0.5, 9, 2);
+          const roomLight = createPooledLight(0xffe2b8, 0.5, 9, 2);
           roomLight.position.set(rx0 + roomW / 2, ceilY - 0.4, roomCz);
           root.add(roomLight);
         }

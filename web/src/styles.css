@@ -699,3 +699,39 @@ body.touch-mode.touch-menu-open #touch-stick { visibility: hidden; }
 @media (max-width: 520px) and (orientation: portrait) {
   body.touch-mode #interact-prompt { bottom: 266px; }
 }
+
+/* ============================================================================
+   v0.16 明山区 ⇄ 平山区三校片区 · 传送入口（明山侧，顶部居中，不占小地图/交互区）
+   ============================================================================ */
+#region-jump {
+  position: fixed;
+  z-index: 31;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px 7px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.6);
+  background: linear-gradient(135deg, rgba(8, 47, 73, 0.88), rgba(15, 118, 110, 0.86));
+  color: #f0f9ff;
+  text-decoration: none;
+  font: 700 12px/1.2 "Microsoft YaHei", "PingFang SC", sans-serif;
+  letter-spacing: 0.4px;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+#region-jump span { font-size: 15px; line-height: 1; }
+#region-jump b { font-weight: 800; }
+#region-jump i { font-style: normal; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: rgba(253, 230, 138, 0.22); color: #fde68a; border: 1px solid rgba(253, 230, 138, 0.45); }
+#region-jump:hover { transform: translateX(-50%) translateY(-1px); box-shadow: 0 8px 24px rgba(14, 165, 233, 0.5); background: linear-gradient(135deg, rgba(3, 105, 161, 0.95), rgba(13, 148, 136, 0.94)); }
+@media (max-width: 760px) {
+  #region-jump { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 176px); padding: 5px 10px 5px 8px; font-size: 10px; gap: 4px; }
+  #region-jump span { font-size: 12px; }
+  #region-jump i { display: none; }
+}
+body.touch-mode #region-jump { bottom: auto; top: max(48px, calc(env(safe-area-inset-top) + 44px)); }

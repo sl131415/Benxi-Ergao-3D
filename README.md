@@ -8,7 +8,7 @@
 
 *1–5F 教学楼全楼道与教室可进入 · 地下 -2F 食堂 ↔ -1F 艺术中心互通 · Overture 5,474 栋本溪真实建筑轮廓 · 真 VRoid `.vrm` 物理主角 · Blender 4.2 原创地标 · 轻原神描边与云海*
 
-[![Version](https://img.shields.io/badge/Version-v0.15.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.15.0)
+[![Version](https://img.shields.io/badge/Version-v0.16.0-06B6D4?style=flat-square&logo=github)](https://github.com/sl131415/Benxi-Ergao-3D/releases/tag/v0.16.0)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#作者与联系)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Three.js](https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -166,6 +166,14 @@ npm start
 ## 📦 版本更新日志（火影式 · 版本公告）
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
+
+### v0.16.0 · 2026-12-31 「明山提速 · 平山开图 · 三校连通」（可玩雏形）
+<small>
+- ⚡ **明山 Phase 1 性能治理（部分达标）**：真 PointLight 104→**6**（lightPool 虚拟灯位）；postFx 改单遍 RT 深度描边+半分辨率 Bloom；4 大重资产组静态合批（教学楼 1941→93、街景 763→320、地下城 678→161、太子城 409→235 Mesh）；toonMat 参数缓存（783→216 MeshToon）；GLB URL 模板缓存（唯一加载 11 次、命中 8 次）；castShadow 预算 140；实测 **FPS 90.56**、Mesh 2464、材质 828、贴图 220；穿帮修复：去 macro 灰盒重叠、补富虹/枫叶 Overture 剔除、室外滨河低海拔物理/HUD 修复、GLB 摆件 16 个自动碰撞盒。
+- 🗺️ **平山区三校片区开图**：新增独立可玩页 `pingshan.html`（`src/pingshan.ts`）与 `pipeline/fetch_pingshan_geo.py`；Esri z17 正射+OSM 真实路网/学校用地+DEM 数据落盘；本溪高中（东明路91号，教学楼/实验楼/体育馆/心新书院/校史馆）、实验中学（师范街3号，教学楼/实验楼/综合楼/体育馆）、展望学校（环山路8号，教学综合楼/艺术楼/实验楼/行政楼）共14栋风格化建筑 + 3个红跑道操场 + 113树 + 三校门牌/校名石/浮动标签；校内 26m 内弹官方公开信息档案卡。
+- 🚌 **明山⇄平山校车传送**：明山顶部入口→`pingshan.html?from=mingshan`；平山返回明山，0.42s过场+sessionStorage；`?spawn=hub|benxi_high|experimental|zhanwang` 校门前9m直达；平山支持 WASD/Shift/拖拽/手机摇杆、小地图、品牌 HUD。
+- ✅ **验收**：`verify_pingshan.mjs` **16/16 PASS**；`verify_paths` 5/5；`verify_touch` 27/27；明山33机位 0黑/0报错；证据 `forge_runs/v0.16.0_pingshan/`。⚠️ 未达完全体：ready 7.5s、Mesh 2464、材质828、贴图220；平山未接 DEM/共用 PlayerController/载具/昼夜，详见 `docs/CHANGELOG.md`。
+</small>
 
 ### v0.15.0 · 2026-12-31 「清穿帮 · 实景合龙 · 手机可玩」
 <small>

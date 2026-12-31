@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { localToWorld } from '../types';
 import type { CampusFrame } from '../types';
 import { createGranitePlazaTexture, createPermeablePaverTexture } from './pavingTextures';
+import { createPooledLight } from '../render/lightPool';
 
 export interface RiversideResult {
   group: THREE.Group;
@@ -539,7 +540,7 @@ export function buildTaizichengRiverside(
   const lampLights: THREE.PointLight[] = [];
   lampSpots.forEach((l, i) => {
     if (i % 4 !== 0) return;
-    const pl = new THREE.PointLight('#fde68a', 0, 30, 1.4);
+    const pl = createPooledLight('#fde68a', 0, 30, 1.4);
     pl.position.set(l.x, l.y + 5.9, l.z);
     g.add(pl);
     lampLights.push(pl);

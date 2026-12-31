@@ -10,6 +10,7 @@ import {
   createSignTexture,
   toonMat,
 } from '../render/toonMaterials';
+import { createPooledLight } from '../render/lightPool';
 
 function boxWall(
   group: THREE.Group,
@@ -272,10 +273,10 @@ export function buildClass12Interior(
   });
 
   // Interior warm ceiling fluorescent glow (balanced for crisp Bloom)
-  const lightA = new THREE.PointLight('#fffbeb', 9, 16, 1.4);
+  const lightA = createPooledLight('#fffbeb', 9, 16, 1.4);
   lightA.position.set(-2.6, h1 - 0.5, roomCz);
   g.add(lightA);
-  const lightB = new THREE.PointLight('#fffbeb', 9, 16, 1.4);
+  const lightB = createPooledLight('#fffbeb', 9, 16, 1.4);
   lightB.position.set(2.6, h1 - 0.5, roomCz);
   g.add(lightB);
 

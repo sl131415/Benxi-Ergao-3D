@@ -18,11 +18,37 @@ export function toonMat(
   color: string | number,
   opts: Partial<THREE.MeshToonMaterialParameters> = {}
 ): THREE.MeshToonMaterial {
-  return new THREE.MeshToonMaterial({
-    color,
-    gradientMap: getToonGradient(),
-    ...opts,
-  });
+  // v0.15.5 Phase 1：纯参数（颜色 + 基础数值/颜色/整数枚举选项）的 toon 材质按签名缓存复用。
+  // 场景里曾有 43 份同色树冠/树干材质各建一次 → 材质/着色器变体膨胀；带 map/自定义回调等复杂对象不缓存。
+  const key = toonCacheKey(color, opts);
+  if (!key) {
+    return new THREE.MeshToonMaterial({ color, gradientMap: getToonGradient(), ...opts });
+  }
+  const hit = toonCache.get(key);
+  if (hit) return hit;
+  const mat = new THREE.MeshToonMaterial({ color, gradientMap: getToonGradient(), ...opts });
+  toonCache.set(key, mat);
+  return mat;
+}
+
+const toonCache = new Map<string, THREE.MeshToonMaterial>();
+function primitiveKey(v: unknown): string | null {
+  if (v === null || v === undefined) return String(v);
+  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') return typeof v + ':' + String(v);
+  if (v instanceof THREE.Color) return 'col:' + v.getHexString();
+  return null;
+}
+function toonCacheKey(color: string | number | THREE.Color, opts: Record<string, unknown>): string | null {
+  const ck = color instanceof THREE.Color ? 'c:' + color.getHexString() : typeof color + ':' + String(color);
+  const parts: string[] = [ck];
+  for (const k of Object.keys(opts).sort()) {
+    const v = opts[k];
+    if (v === undefined) continue;
+    const pk = primitiveKey(v);
+    if (pk === null) return ''; // map / 函数 / 数组等复杂选项：不走缓存，避免共享被回调改写的材质
+    parts.push(k + '=' + pk);
+  }
+  return parts.join('|');
 }
 
 /**

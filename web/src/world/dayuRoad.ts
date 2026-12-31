@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { localToWorld, type CampusFrame } from '../types';
+import { createPooledLight } from '../render/lightPool';
 
 /**
  * 大峪连线道路：本溪二高（太子城）东门 → 翠溪路 → 峪溪桥（跨太子河）→ 滨河南路 → 红砖巷 → 华程路 → 一中街 → 大峪一中东北门
@@ -684,7 +685,7 @@ export function buildDayuRoad(
   const lampLights: THREE.PointLight[] = [];
   for (let i = 0; i < Math.min(6, lampSpots.length); i++) {
     const l = lampSpots[i];
-    const pl = new THREE.PointLight('#ffd9a0', 0, 36, 2);
+    const pl = createPooledLight('#ffd9a0', 0, 36, 2);
     pl.position.set(l.x, l.y + 6.5, l.z);
     group.add(pl);
     lampLights.push(pl);

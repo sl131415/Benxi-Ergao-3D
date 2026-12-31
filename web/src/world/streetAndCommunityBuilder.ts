@@ -5,6 +5,8 @@ import { TrafficSystem } from './trafficSystem';
 import { PedestrianSystem } from './pedestrianSystem';
 import type { PedestrianSpec } from './pedestrianSystem';
 import { createPermeablePaverTexture } from './pavingTextures';
+import { batchStaticMeshes } from '../render/staticBatcher';
+import { createPooledLight } from '../render/lightPool';
 
 /** 把 BoxGeometry 顶面的 UV 按真实米数展开（tile=2.4m 一格透水砖贴图），避免一张贴图被拉满整条人行道 */
 function tileBoxTopUV(geo: THREE.BoxGeometry, w: number, d: number, tile = 2.4): void {
@@ -757,7 +759,7 @@ export function buildStreetAndCommunity(
     g.add(bulb);
     streetLampBulbs.push(bm);
     if (idx % 2 === 0) {
-      const pl = new THREE.PointLight('#fde68a', 0, 28, 1.4);
+      const pl = createPooledLight('#fde68a', 0, 28, 1.4);
       pl.position.set(lu, 5.8, lv);
       g.add(pl);
       streetLampLights.push(pl);
@@ -1046,7 +1048,7 @@ export function buildStreetAndCommunity(
   g.add(fridge);
   // Cashier counter (east side, keeping walk lane clear at u=163..165, v=104..108!)
   addSolidBox(g, physics, 167.4, 0.55, 106.0, 1.1, 1.1, 3.8, toonMat('#1e3a8a'), '收银台');
-  const shopLight = new THREE.PointLight('#fff4d6', 8.0, 16, 1.4);
+  const shopLight = createPooledLight('#fff4d6', 8.0, 16, 1.4);
   shopLight.position.set(163.5, 3.45, 106.0);
   g.add(shopLight);
 
@@ -1165,7 +1167,7 @@ export function buildStreetAndCommunity(
       g.add(lamp);
     });
     if (ti < 3) {
-      const pl = new THREE.PointLight(0xff3020, 0.6, 12);
+      const pl = createPooledLight(0xff3020, 0.6, 12);
       pl.position.set(tu, th + 1.2, tv);
       g.add(pl);
     }
@@ -1314,7 +1316,7 @@ export function buildStreetAndCommunity(
   maplePost.position.set(0, 0.55, 0);
   mapleGroup.add(maplePost);
   g.add(mapleGroup);
-  const mapleGlow = new THREE.PointLight('#ffb27d', 0, 9, 1.6);
+  const mapleGlow = createPooledLight('#ffb27d', 0, 9, 1.6);
   mapleGlow.position.set(149.6, 3.4, 88.0);
   g.add(mapleGlow);
   nightCallbacks.push((isNight) => {
@@ -1328,6 +1330,8 @@ export function buildStreetAndCommunity(
   g.add(buildRoadSign(-2.0, 157.0, 0, '峪溪街 →', '翠溪路 · 二高南门', '#1d4ed8'));
 
   campusGroup.add(g);
+  // v0.15.5 Phase 1：静态街景（门头/雨棚/护栏/灯笼/台阶…）按材质烘焙合批；traffic/pedestrians 是 InstancedMesh 不受影响
+  g.userData.batchStats = batchStaticMeshes(g);
   return { group: g, traffic, pedestrians };
 }
 

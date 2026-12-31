@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createNameTagSprite, toonMat } from '../render/toonMaterials';
 import type { WalkPhysics } from '../player/walkPhysics';
+import { batchStaticMeshes } from '../render/staticBatcher';
 
 /**
  * v0.9 「二高 · 太子城」：把校外的富虹·太子城社区从一张模糊卫星底图，补成能逛的街区。
@@ -358,5 +359,7 @@ export function buildTaizichengDistrict(
   addTree(40.0, 134.5, 0.85);
   addTag('二高 · 西南口袋公园', '地下食堂入口 · 接送等候区', '#34d399', 26.0, 4.4, 133.4, 6.6);
 
+  // v0.15.5 Phase 1：6 栋板楼/凉亭/停车/长椅/花池等静态件按材质合批（细节几何保持，仅减少独立 Mesh / draw call）
+  g.userData.batchStats = batchStaticMeshes(g);
   campusGroup.add(g);
 }

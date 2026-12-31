@@ -4,6 +4,7 @@ import type { CampusFrame } from '../types';
 import { localToWorld, worldToLocal } from '../types';
 import type { WalkPhysics } from '../player/walkPhysics';
 import { buildDayuCampus } from './dayuCampus';
+import { createPooledLight } from '../render/lightPool';
 
 /**
  * 大峪片区（本溪市第一中学 · 大峪校区 + 一中街 / 育龙路 / 滨河南路大峪段 + 周边居民区）
@@ -766,7 +767,7 @@ export function buildDayuDistrict(
       dummy.updateMatrix();
       bulbs.setMatrixAt(i, dummy.matrix);
       if (i === 1 || i === 5 || i === 9) {
-        const pl = new THREE.PointLight('#fde68a', 0, 36, 1.4);
+        const pl = createPooledLight('#fde68a', 0, 36, 1.4);
         pl.position.set(x, gy + 5.8, z);
         group.add(pl);
         lampLights.push(pl);

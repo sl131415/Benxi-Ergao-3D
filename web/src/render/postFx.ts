@@ -78,8 +78,6 @@ export class PostFxPipeline {
   public enabled = true;
   public outlineEnabled = true;
 
-  private depthTarget: THREE.WebGLRenderTarget;
-
   constructor(
     private renderer: THREE.WebGLRenderer,
     private scene: THREE.Scene,
@@ -88,22 +86,24 @@ export class PostFxPipeline {
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    const depthTex = new THREE.DepthTexture(w, h);
-    depthTex.format = THREE.DepthFormat;
-    depthTex.type = THREE.UnsignedIntType;
-    this.depthTarget = new THREE.WebGLRenderTarget(w, h, {
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: true,
-      depthTexture: depthTex,
-    });
-
+    // v0.15.5 Phase 1：单遍渲染。给 EffectComposer 自己的两张 RT 挂 DepthTexture，
+    // RenderPass 把颜色写进 readBuffer 的同时深度也在 readBuffer.depthTexture 里；描边直接采样它。
+    // 旧版为取深度额外把整个 5,572 Mesh 场景完整渲染一遍（≈50% GPU/CPU 浪费）已删除。
     this.composer = new EffectComposer(renderer);
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      const dt = new THREE.DepthTexture(rt.width, rt.height);
+      dt.format = THREE.DepthFormat;
+      dt.type = THREE.UnsignedIntType;
+      dt.minFilter = THREE.NearestFilter;
+      dt.magFilter = THREE.NearestFilter;
+      rt.depthTexture = dt;
+    }
+    const dpr = renderer.getPixelRatio();
     this.composer.addPass(new RenderPass(scene, camera));
 
     this.outlinePass = new ShaderPass(AnimeOutlineShader);
-    this.outlinePass.uniforms.tDepth.value = depthTex;
-    this.outlinePass.uniforms.uResolution.value.set(w, h);
+    this.outlinePass.uniforms.tDepth.value = this.composer.renderTarget1.depthTexture;
+    this.outlinePass.uniforms.uResolution.value.set(w * dpr, h * dpr);
     this.outlinePass.uniforms.uCameraNear.value = camera.near;
     this.outlinePass.uniforms.uCameraFar.value = camera.far;
     this.composer.addPass(this.outlinePass);
@@ -111,6 +111,9 @@ export class PostFxPipeline {
     // Gentle anime bloom: high threshold so daytime walls never wash out
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.15, 0.32, 1.06);
     this.composer.addPass(this.bloomPass);
+    // 半分辨率 Bloom（旧版全分辨率多级模糊）。addPass 会先设成全尺寸，这里立即覆盖半尺寸；
+    // resize() 里 composer.setSize 之后同样重新压到半分辨率。
+    this.bloomPass.setSize(Math.max(1, Math.floor((w * dpr) / 2)), Math.max(1, Math.floor((h * dpr) / 2)));
     this.composer.addPass(new OutputPass());
   }
 
@@ -141,18 +144,17 @@ export class PostFxPipeline {
 
   resize(width: number, height: number) {
     this.composer.setSize(width, height);
-    this.bloomPass.setSize(width, height);
-    this.depthTarget.setSize(width, height);
-    this.outlinePass.uniforms.uResolution.value.set(width, height);
+    const dpr = this.renderer.getPixelRatio();
+    this.bloomPass.setSize(Math.max(1, Math.floor((width * dpr) / 2)), Math.max(1, Math.floor((height * dpr) / 2)));
+    this.outlinePass.uniforms.uResolution.value.set(width * dpr, height * dpr);
   }
 
   render() {
     if (this.enabled) {
       if (this.outlineEnabled) {
-        // Capture clean linear depth pass for crisp Genshin-lite anime contour lines
-        this.renderer.setRenderTarget(this.depthTarget);
-        this.renderer.render(this.scene, this.camera);
-        this.renderer.setRenderTarget(null);
+        // 单遍：RenderPass 即将把场景画进 composer.readBuffer；描边采样同一张 RT 的深度纹理
+        const rbDepth = (this.composer.readBuffer as THREE.WebGLRenderTarget).depthTexture;
+        if (rbDepth) this.outlinePass.uniforms.tDepth.value = rbDepth;
         this.outlinePass.uniforms.uCameraNear.value = this.camera.near;
         this.outlinePass.uniforms.uCameraFar.value = this.camera.far;
       }

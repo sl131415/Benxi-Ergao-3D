@@ -7,6 +7,7 @@ import { UNDERGROUND_ENTRANCES } from './undergroundBuilder';
 import { TrafficSystem } from './trafficSystem';
 import { buildCampusPerimeterWall } from './campusWall';
 import { createRiverWaterSurface } from './waterSurface';
+import { createPooledLight } from '../render/lightPool';
 
 export function createElevationSampler(chunk: ChunkData) {
   const { size, bbox, baseElevationM, values } = chunk.elevation;
@@ -206,6 +207,8 @@ export interface CityBuildResult {
   traffic: TrafficSystem | null;
   /** 河面 normalMap 滚动动画（主循环每帧传 elapsed 秒） */
   updateWater?: (elapsed: number) => void;
+  /** v0.15.5 探针：有 Overture 时跳过的冗余灰盒数 / 仍渲染数 */
+  macroBuildings?: { skipped: number; rendered: number };
 }
 
 export function buildTerrainAndCity(
@@ -215,13 +218,16 @@ export function buildTerrainAndCity(
   getHeight: (x: number, z: number) => number,
   satMeta?: SatelliteMeta | null,
   macroData?: any,
-  physics?: WalkPhysics
+  physics?: WalkPhysics,
+  /** 真实 Overture 建筑已接入时，旧的 macroData 灰盒楼（98/102 与真楼重叠且未采 DEM）不再渲染 */
+  hasRealOverture = false
 ): CityBuildResult {
   const group = new THREE.Group();
   group.name = 'benxi_city_layer';
   const nightCallbacks: Array<(isNight: boolean, isRainy: boolean) => void> = [];
   const beaconLights: THREE.Mesh[] = [];
   let updateWater: ((elapsed: number) => void) | undefined;
+  let macroBuildingStats = { skipped: 0, rendered: 0 };
 
   // Precompute world quads for the two underground stairwell cutouts
   const holeRects = [UNDERGROUND_ENTRANCES.canteen, UNDERGROUND_ENTRANCES.art];
@@ -412,7 +418,7 @@ export function buildTerrainAndCity(
     obstacle.position.set(0, h + 8.0, 0);
     towerG.add(obstacle);
     beaconLights.push(obstacle);
-    const obstacleLight = new THREE.PointLight(0xff2a1a, 0.6, 25);
+    const obstacleLight = createPooledLight(0xff2a1a, 0.6, 25);
     obstacleLight.position.set(0, h + 8.0, 0);
     towerG.add(obstacleLight);
 
@@ -434,25 +440,29 @@ export function buildTerrainAndCity(
     const farWaterMat = riverWater.material;
     updateWater = riverWater.update;
     for (const r of (macroData.roads || []).slice(0, 180)) {
-      if (r.points?.length >= 2) addRibbon(group, r.points, 12, 0.12, farRoadMat, () => 0, 3200);
+      if (r.points?.length >= 2) addRibbon(group, r.points, 12, 0.12, farRoadMat, (x, z) => getHeight(x, z), 3200);
     }
     for (const w of macroData.waterways || []) {
       // 固定水位 y=-11.85（海拔 111.15m）；104m 宽带；UV 24m 一格供 normalMap 滚动采样
       if (w.points?.length >= 2) addWaterRibbon(group, w.points, 104, -11.85, farWaterMat, 24);
     }
     const farBldgMat = toonMat('#94a3b8');
+    let macroSkipped = 0, macroRendered = 0;
     for (const b of macroData.buildings || []) {
       const p0 = b.points?.[0];
       if (!p0 || Math.hypot(p0.x, p0.z) < 260) continue;
+      if (hasRealOverture) { macroSkipped++; continue; }
       let cx = 0, cz = 0;
       for (const p of b.points) { cx += p.x; cz += p.z; }
       cx /= b.points.length; cz /= b.points.length;
       const bw = Math.min(48, Math.max(12, Math.abs((b.points[1]?.x ?? cx + 10) - p0.x) * 1.6));
       const bh = Math.min(90, Math.max(10, b.height || 18));
       const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw * 0.85), farBldgMat);
-      m.position.set(cx, bh / 2, cz);
+      m.position.set(cx, getHeight(cx, cz) + bh / 2, cz);
       group.add(m);
+      macroRendered++;
     }
+    macroBuildingStats = { skipped: macroSkipped, rendered: macroRendered };
     for (const lm of macroData.landmarks) {
       if (lm.id === 'taizicheng_campus') continue;
       const beam = new THREE.Mesh(
@@ -509,5 +519,5 @@ export function buildTerrainAndCity(
     );
   }
 
-  return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights, traffic: farTraffic, updateWater };
+  return { group, satellitePlane, roadGroup, nightCallbacks, beaconLights, traffic: farTraffic, updateWater, macroBuildings: macroBuildingStats };
 }

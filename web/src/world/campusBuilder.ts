@@ -11,6 +11,7 @@ import {
 import { WalkPhysics } from '../player/walkPhysics';
 import { buildFullWalkableTeachingComplex } from './fullInteriorBuilder';
 import { buildUndergroundWorld, UNDERGROUND_ENTRANCES } from './undergroundBuilder';
+import { createPooledLight } from '../render/lightPool';
 
 function createTrackHoleAlphaMap(
   minU: number,
@@ -712,7 +713,7 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
     bulb.position.set(lu, 5.35, lv); campusGroup.add(bulb);
     lampBulbs.push(bulbMat);
     if (idx % 2 === 0) {
-      const pl = new THREE.PointLight('#fde68a', 0, 32, 1.4);
+      const pl = createPooledLight('#fde68a', 0, 32, 1.4);
       pl.position.set(lu, 5.0, lv); campusGroup.add(pl);
       lampLights.push(pl);
     }

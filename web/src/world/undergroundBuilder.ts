@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createNameTagSprite, createSignTexture, toonMat } from '../render/toonMaterials';
 import type { WalkPhysics } from '../player/walkPhysics';
+import { createPooledLight } from '../render/lightPool';
+import { batchStaticMeshes } from '../render/staticBatcher';
 
 /**
  * Exact surface stairwell footprints in campus-local (u, v) coordinates.
@@ -238,7 +240,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   cSignBack.position.z = 113.65;
   cSignBack.rotation.y = Math.PI;
   g.add(cSignBack);
-  const cEntryLight = new THREE.PointLight('#ffe4c4', 8.0, 18, 1.4);
+  const cEntryLight = createPooledLight('#ffe4c4', 8.0, 18, 1.4);
   cEntryLight.position.set(4.5, 2.4, 122.0);
   g.add(cEntryLight);
 
@@ -268,7 +270,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
   aSignBack.position.z = 29.65;
   aSignBack.rotation.y = Math.PI;
   g.add(aSignBack);
-  const aEntryLight = new THREE.PointLight('#dbeafe', 7.5, 18, 1.4);
+  const aEntryLight = createPooledLight('#dbeafe', 7.5, 18, 1.4);
   aEntryLight.position.set(16.0, 2.4, 39.0);
   g.add(aEntryLight);
 
@@ -413,7 +415,7 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
 
   // 暖色博物馆射灯 + 结构柱
   [[22, 30], [48, 30], [22, 52], [48, 52]].forEach(([lx, lz]) => {
-    const pl = new THREE.PointLight('#ffe8c8', 6.5, 24, 1.4);
+    const pl = createPooledLight('#ffe8c8', 6.5, 24, 1.4);
     pl.position.set(lx, B1_Y + 3.4, lz);
     g.add(pl);
   });
@@ -436,10 +438,10 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     hr.rotation.x = Math.atan2(4.0, 4.0);
     g.add(hr);
   });
-  const connLight1 = new THREE.PointLight('#ffe8b6', 6.0, 16, 1.4);
+  const connLight1 = createPooledLight('#ffe8b6', 6.0, 16, 1.4);
   connLight1.position.set(45.0, -2.6, 67.2);
   g.add(connLight1);
-  const connLight2 = new THREE.PointLight('#ffe8b6', 6.0, 16, 1.4);
+  const connLight2 = createPooledLight('#ffe8b6', 6.0, 16, 1.4);
   connLight2.position.set(45.0, -5.4, 68.8);
   g.add(connLight2);
   const connSign = new THREE.Mesh(
@@ -550,14 +552,14 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
 
   // 食堂吊灯 + 结构柱 + 窗口暖光
   [[14, 80], [30, 80], [14, 96], [30, 96]].forEach(([lx, lz]) => {
-    const pl = new THREE.PointLight('#fff3db', 6.5, 26, 1.4);
+    const pl = createPooledLight('#fff3db', 6.5, 26, 1.4);
     pl.position.set(lx, B2_Y + 6.8, lz);
     g.add(pl);
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, B2_WALL_H, 0.6), toonMat('#64748b'));
     col.position.set(lx + 3, B2_Y + B2_WALL_H / 2, lz); g.add(col);
   });
   [80, 96].forEach((lz) => {
-    const wl = new THREE.PointLight('#ffdfb0', 5.5, 20, 1.4);
+    const wl = createPooledLight('#ffdfb0', 5.5, 20, 1.4);
     wl.position.set(5.0, B2_Y + 6.4, lz);
     g.add(wl);
   });
@@ -784,13 +786,13 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
     rack.position.set(77.6 + (ri % 4) * 2.6, B2_Y + 1.1, 71.6 + Math.floor(ri / 4) * 2.8);
     g.add(rack);
   }
-  const roomLight = new THREE.PointLight('#fff3db', 5.5, 16, 1.4);
+  const roomLight = createPooledLight('#fff3db', 5.5, 16, 1.4);
   roomLight.position.set(82, B2_Y + 6.6, 75);
   g.add(roomLight);
 
   // 体育馆高区吊灯
   [[58, 96], [74, 96], [58, 114], [74, 114]].forEach(([lx, lz]) => {
-    const pl = new THREE.PointLight('#fff3db', 6.5, 30, 1.4);
+    const pl = createPooledLight('#fff3db', 6.5, 30, 1.4);
     pl.position.set(lx, B2_Y + 6.8, lz);
     g.add(pl);
   });
@@ -863,6 +865,8 @@ export function buildUndergroundWorld(campusGroup: THREE.Group, physics: WalkPhy
 
   decorateArtCenter(g, B1_Y, B1_WALL_H);
 
+  // v0.15.5 Phase 1：地下城全部静态装饰合批（整座 B1/B2 仍可一键显隐）；不参与投影
+  g.userData.batchStats = batchStaticMeshes(g, { castShadow: false });
   campusGroup.add(g);
   return {
     group: g,
@@ -1181,7 +1185,7 @@ function decorateArtCenter(g: THREE.Group, B1_Y: number, WALL_H: number) {
     g.add(art_glow);
   }
   [30, 48].forEach((art_lx) => {
-    const art_pl = new THREE.PointLight(0xFFF0D8, 0.6, 9, 1.6);
+    const art_pl = createPooledLight(0xFFF0D8, 0.6, 9, 1.6);
     art_pl.position.set(art_lx, B1_Y + WALL_H - 0.5, 8.5);
     g.add(art_pl);
   });

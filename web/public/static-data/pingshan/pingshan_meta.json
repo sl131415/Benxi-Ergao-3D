@@ -1,0 +1,31 @@
+{
+ "name": "pingshan",
+ "zoom": 17,
+ "w": 1536,
+ "h": 1497,
+ "source": "Esri World Imagery",
+ "file": "pingshan/sat_pingshan.jpg",
+ "bbox": {
+  "south": 41.2785,
+  "north": 41.3005,
+  "west": 123.756,
+  "east": 123.786
+ },
+ "origin": {
+  "lat": 41.2907,
+  "lon": 123.7734,
+  "metersPerDegLat": 111132.0,
+  "metersPerDegLon": 83612.5836
+ },
+ "boundsENU": {
+  "minX": -1454.86,
+  "maxX": 1053.52,
+  "minZ": -1089.09,
+  "maxZ": 1355.81,
+  "widthM": 2508.38,
+  "depthM": 2444.9,
+  "centerX": -200.67,
+  "centerZ": 133.36
+ },
+ "note": "平山独立世界坐标；大峪/太子城的明山 chunk 坐标不适用。sat_pingshan.jpg 为 z17 粗定位底图，可继续换 z18/手工配准。"
+}

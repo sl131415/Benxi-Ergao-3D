@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { asset } from '../assetPath';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { groundAlignModel } from './vehicleGrounding';
+import { worldToLocal, type CampusFrame } from '../types';
+import type { WalkPhysics } from '../player/walkPhysics';
 
 export interface ManifestEntry {
   id?: string;
@@ -25,8 +27,13 @@ export class GlbManifestLoader {
   public loaded = new Map<string, THREE.Group>();
   /** 玩家随身载具替换模型（不挂场景，由骑行系统克隆使用） */
   public playerMounts = new Map<string, THREE.Group>();
+  /** v0.15.5：同一 .glb URL 只下载/解析一次，后续条目 clone(true) 复用 geometry/material */
+  private readonly glbTemplates = new Map<string, Promise<THREE.Group>>();
+  public cacheHits = 0;
+  public uniqueLoads = 0;
+  public staticColliders = 0;
 
-  constructor(private scene: THREE.Scene) {}
+  constructor(private scene: THREE.Scene, private physics?: WalkPhysics, private frame?: CampusFrame) {}
 
   public async load(): Promise<number> {
     try {
@@ -39,8 +46,17 @@ export class GlbManifestLoader {
         const url = e.glb;
         if (!url) continue;
         try {
-          const gltf = await new GLTFLoader().loadAsync(asset(url.startsWith('/') ? url : `models/generated/${url}`));
-          const root = gltf.scene;
+          const resolvedUrl = asset(url.startsWith('/') ? url : `models/generated/${url}`);
+          let pending = this.glbTemplates.get(resolvedUrl);
+          if (!pending) {
+            pending = new GLTFLoader().loadAsync(resolvedUrl).then((g) => g.scene);
+            this.glbTemplates.set(resolvedUrl, pending);
+            this.uniqueLoads++;
+          } else {
+            this.cacheHits++;
+          }
+          const template = await pending;
+          const root = template.clone(true);
           if (e.position) root.position.set(e.position[0], e.position[1], e.position[2]);
           if (e.rotation) root.rotation.set(e.rotation[0], e.rotation[1], e.rotation[2]);
           const s = typeof e.scale === 'number' ? e.scale : e.scale ? e.scale[0] : 1;
@@ -60,6 +76,23 @@ export class GlbManifestLoader {
             this.playerMounts.set(key, root);
           } else {
             this.scene.add(root);
+            root.updateMatrixWorld(true);
+            // v0.15.5 Phase 1：非玩家 GLB 摆件（摊位/停放电动车/轿车…）按真实包围盒自动注册校园局部坐标碰撞盒
+            if (this.physics && this.frame) {
+              const box = new THREE.Box3().setFromObject(root);
+              if (box.isEmpty() === false && Number.isFinite(box.min.x)) {
+                const pts = [
+                  worldToLocal(box.min.x, box.min.z, this.frame),
+                  worldToLocal(box.max.x, box.min.z, this.frame),
+                  worldToLocal(box.min.x, box.max.z, this.frame),
+                  worldToLocal(box.max.x, box.max.z, this.frame),
+                ];
+                const us = pts.map((p) => p.u), vs = pts.map((p) => p.v);
+                const minU = Math.min(...us), maxU = Math.max(...us), minV = Math.min(...vs), maxV = Math.max(...vs);
+                this.physics.addBoxCollider((minU + maxU) / 2, (minV + maxV) / 2, maxU - minU, maxV - minV, box.min.y, box.max.y, `GLB:${key}`);
+                this.staticColliders++;
+              }
+            }
             this.loaded.set(key, root);
           }
           n++;

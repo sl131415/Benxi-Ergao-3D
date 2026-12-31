@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CampusFrame } from '../types';
 import type { WalkPhysics } from '../player/walkPhysics';
 import { createSignTexture, toonMat } from '../render/toonMaterials';
+import { createPooledLight } from '../render/lightPool';
 
 /**
  * 通用校园构建器（参数化）
@@ -919,7 +920,7 @@ export function buildCampusFromKit(
       posts.setMatrixAt(i, m.compose(new THREE.Vector3(lu, 2.6, lv), q, one));
       bulbs.setMatrixAt(i, m.compose(new THREE.Vector3(lu, 5.35, lv), q, one));
       if (i % 3 === 0 && lampLights.length < 6) {
-        const pl = new THREE.PointLight('#fde68a', 0, 32, 1.4);
+        const pl = createPooledLight('#fde68a', 0, 32, 1.4);
         pl.position.set(lu, 5.0, lv);
         group.add(pl);
         lampLights.push(pl);
