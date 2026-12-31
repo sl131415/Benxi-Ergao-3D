@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CampusFrame } from '../types';
-import { localToWorld } from '../types';
+import { localToWorld, worldToLocal } from '../types';
 
 /**
  * Stylized Genshin-like swaying anime grass tufts rendered in 1 SINGLE draw call via InstancedMesh!
@@ -83,6 +83,9 @@ export function buildStylizedGrass(
 
     // v0.15 治水：河床/水面以下（地面采样 ≤ -11.3m）不长草——旧逻辑 max(0.08,h) 会把草尖强行抬到水面上，
     // 是河面里仍能看见「绿色小尖刺」的来源；河床压低后这里直接跳过（世界范围 2600 株少几十株，仍 1 DrawCall）。
+    // v0.17.0：东临街真校门广场/人行道/黄网格/石墩区禁草（原尖刺草穿过路面与门槛）
+    const lp = worldToLocal(x, z, frame);
+    if (lp.u >= 122 && lp.u <= 162 && lp.v >= 50 && lp.v <= 86) continue;
     const groundY = getHeight(x, z);
     if (groundY <= -11.3) continue;
     const y = Math.max(0.08, groundY);

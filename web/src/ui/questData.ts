@@ -138,7 +138,7 @@ export const STAGES: QuestStageV2[] = [
     brief: '出东临街门右转，去二高文具零食摊买瓶水，顺带囤点辣条。',
     hint: '出东临街门沿峪溪街到二高文具摊，按 E 买水',
     waypoints: [
-      { label: '东临街门', u: 125.8, v: 128, radius: 8, roadHint: '右转进入峪溪街', roadHintRange: 400 },
+      { label: '东临街门', u: 125.8, v: 67, radius: 9, roadHint: '右转进入峪溪街', roadHintRange: 400 },
       { label: '二高文具 · 校园小卖部', u: 155.6, v: 94, radius: 6 },
     ],
     require: [{ type: 'interact', id: 'stall_stationery', label: '按 E 在文具摊买瓶水' }],
@@ -201,7 +201,7 @@ export const STAGES: QuestStageV2[] = [
     brief: '晚自习前还有点时间：出东临街门，骑上辽E 去峪溪街商业街兜一圈。',
     hint: '按 Q 召唤辽E 电动车、F 上车，沿峪溪街到商业街和太子城社区',
     waypoints: [
-      { label: '东临街门', u: 125.8, v: 128, radius: 8, roadHint: '右转进入峪溪街', roadHintRange: 400 },
+      { label: '东临街门', u: 125.8, v: 67, radius: 9, roadHint: '右转进入峪溪街', roadHintRange: 400 },
       { label: '峪溪街 · 商业街口', u: 150, v: 106, radius: 12 },
       { label: '富虹·太子城东社区', u: 194, v: 74, radius: 14 },
     ],

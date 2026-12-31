@@ -31,6 +31,9 @@ import { BasketballGame } from './interaction/basketballGame';
 import { StorySystem } from './interaction/storySystem';
 import { CampusHUD } from './ui/hud';
 import { initTouchControls } from './ui/touchControls';
+import { TeleportModal, injectTeleportStyles } from './ui/teleportModal';
+import { getTeleport, type TeleportPoint } from './world/teleportRegistry';
+import { CombatSystem, injectCombatStyles } from './combat/combatSystem';
 import type { TouchControlsHandle } from './ui/touchControls';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -39,7 +42,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.16.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.17.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -76,7 +79,7 @@ async function boot() {
       fetch(asset('static-data/sat_dayu_meta.json')).catch(() => null),
       fetch(asset('static-data/sat_riverside_meta.json')).catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.16.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v0.17.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -341,9 +344,28 @@ async function boot() {
 
     hud.setKeyBar(false);
     mark('hud');
+    injectTeleportStyles();
+    const teleportTo = (p: TeleportPoint) => {
+      let u = p.u ?? 84, v = p.v ?? 146.5, yaw = p.yaw ?? 0, yy: number | undefined = p.y;
+      if (p.world) { const l = worldToLocal(p.world[0], p.world[1], parcel.frame); u = l.u; v = l.v; }
+      if (p.id === 'b1_art') yy = campus.artCenterSpawn.y;
+      if (p.id === 'rooftop') yy = 19.0;
+      player.teleportLocal(u, v, yaw, false, yy);
+      hud.showToast(`🚌 已传送：${p.name}（${p.sub}）`);
+    };
+    const teleport = new TeleportModal({ currentRegion: 'mingshan', onPick: teleportTo, onCrossRegion: (p) => { document.body.style.transition = 'opacity .4s'; document.body.style.opacity = '0'; window.setTimeout(() => { location.href = `./pingshan.html?from=mingshan&spawn=${p.spawn || 'hub'}`; }, 400); } });
+    const spawnParam = new URLSearchParams(location.search).get('spawn');
+    if (spawnParam) {
+      const legacy: Record<string, string> = { main_gate: 'ergao_gate' };
+      const tp = getTeleport(legacy[spawnParam] || spawnParam);
+      if (tp && tp.region !== 'pingshan') window.setTimeout(() => teleportTo(tp), 80);
+    }
 
     // 第 5 轮：GTA 风「本溪爆梗」分支对话 + 摊位消费 + 5 个互动点（自建 DOM 弹窗，不占用 hud 的 modal）
     const story = new StorySystem(scene, parcel, player, { toast: (msg) => hud.showToast(msg) });
+    let combat: CombatSystem | null = null;
+    injectCombatStyles();
+    combat = new CombatSystem(scene, camera, player, campus.physics, parcel.frame, getHeight, { onToast: (s) => hud.showToast(s), onMoney: (n) => story.grantMoney(n) });
 
     // 第 5 轮：任务链 2.0 —— ?story=N 跳关 + 阶段奖励发放（零花钱 → story，buff → 加速）
     const storyParam = new URLSearchParams(location.search).get('story');
@@ -398,15 +420,17 @@ async function boot() {
     let budgetTick = 0;
     const animate = () => {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      const dt = rawDt * (combat?.timeScale ?? 1);
       const elapsed = clock.elapsedTime;
 
-      if (!hud.isModalOpen() && !story.isOpen()) player.update(dt);
+      if (!hud.isModalOpen() && !story.isOpen() && !combat?.isHitstop) player.update(dt);
       updateLightPool(player.position);
       sky.updateRain(dt, player.position);
       updateRegionCulling(scene, camera);
+      combat?.update(rawDt);
       // 异步资产（manifest GLB / AI 车流精模 / 地标）加载后 castShadow 会回升，每 ~40 帧（约 0.7–1.2s）重新压回 140 预算
-      if (++budgetTick % 40 === 0) pruneShadowCasters(scene, 140);
+      if (++budgetTick % 40 === 0) pruneShadowCasters(scene, 110);
       if (city.updateWater) city.updateWater(elapsed);
       cloudSea.update(elapsed, dt);
       grass.update(elapsed);
@@ -517,8 +541,11 @@ async function boot() {
       postFx.render();
     };
 
+    // v0.17.0 收口1：Progressive Reveal —— 首帧只画操场/近景校舍，重资产分组先隐藏，首屏 ready 后每帧揭示1组
+    const deferredGroups: THREE.Object3D[] = [];
+    ['underground_b1_b2', 'pubg_full_walkable_complex', 'dayu_district', 'dayu_road', 'taizicheng_riverside_v1', 'overture_benxi_buildings', 'regional_sat_basemaps', 'genshin_cloud_sea'].forEach((nm) => { const o = scene.getObjectByName(nm); if (o) { o.visible = false; deferredGroups.push(o); } });
     mark('preprune');
-    pruneShadowCasters(scene, 140);
+    pruneShadowCasters(scene, 110);
     mark('pruned');
     hud.update(player.position.x, player.position.z, player.position.y, player.yaw);
     postFx.render();
@@ -593,7 +620,10 @@ async function boot() {
     const setPreset = (name: string) => {
       // v0.15：每个机位先恢复街区 AI 车流；只有需要清场的 hero 机位在分支里临时隐藏
       street.traffic.setVisible(true);
-      if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 14.5);
+    if (name === 'east_gate_day') setLocalView(143.0, 67.2, 1.75, 126.4, 66.8, 4.6, false, 14.5);
+    else if (name === 'east_gate_close') setLocalView(136.5, 65.5, 1.7, 126.1, 63.5, 5.6, false, 14.5);
+    else if (name === 'east_gate_rain') setLocalView(139.0, 67.0, 1.72, 126.4, 67.0, 4.0, true, 20.5);
+    else if (name === 'photo_day') setLocalView(22, 74, 2.2, 92, 46, 10.5, false, 14.5);
       else if (name === 'photo_rain') setLocalView(22, 74, 2.2, 92, 46, 10.5, true);
       else if (name === 'class12_front' || name === 'class13_front') setLocalView(88.8, 68.0, 1.85, 78.6, 68.0, 1.75, false, 15.0);
       else if (name === 'class12_back' || name === 'class13_back') setLocalView(80.5, 68.0, 1.85, 89.2, 68.0, 1.7, false, 15.0);
@@ -744,6 +774,9 @@ async function boot() {
       errors: runtimeErrors,
       presets: [
         'photo_day',
+        'east_gate_day',
+        'east_gate_close',
+        'east_gate_rain',
         'photo_rain',
         'class13_front',
         'class13_back',
@@ -821,6 +854,12 @@ async function boot() {
         sitting: player.isSitting,
         virtualMove: player.getVirtualMove(),
       }),
+      blockersAt: (u: number, v: number, y = 0.16) => campus.physics.colliders.filter((c) => y + 1.68 > c.minY && y + 0.38 < c.maxY && u > c.minU - .34 && u < c.maxU + .34 && v > c.minV - .34 && v < c.maxV + .34).map((c) => ({ label: c.label, minU: +c.minU.toFixed(2), maxU: +c.maxU.toFixed(2), minV: +c.minV.toFixed(2), maxV: +c.maxV.toFixed(2) })),
+      get combat() { return combat ? combat.debugState() : null; },
+      combatTrigger: (move: string) => combat?.trigger(move) ?? false,
+      combatSetRage: (v: number) => combat?.setRage(v),
+      combatTeleportNear: (id: string, side = 1.9) => combat?.teleportNear(id, side) ?? false,
+      combatReset: () => combat?.fighters.resetAll(),
       setLocalView,
       setPreset,
       setCineCamera,
@@ -882,6 +921,8 @@ async function boot() {
           const el = document.getElementById(id);
           if (el) el.style.setProperty('opacity', visible ? '1' : '0', 'important');
         });
+        teleport.setButtonVisible(visible);
+        combat?.setVisible(visible);
       },
       clearOverride: () => {
         debugCamOverride = null;
@@ -900,9 +941,13 @@ async function boot() {
 
     // Phase 1：阴影投射体瘦身改为下一宏任务执行（首次 boundingSphere 计算/排序约 5.5s，不能堵住首屏 ready）；
     // 先让玩家<3s进场，首次 prune 在 ~30ms 后跑完，之后 animate 每 40 帧维持 140 预算。地下城在 animate 中按相机高度显隐。
-    window.setTimeout(() => { pruneShadowCasters(scene, 140); }, 30);
+    window.setTimeout(() => { pruneShadowCasters(scene, 110); }, 30);
     loader.hide();
     animate();
+    // 首帧已出画：后续逐帧揭示（延后到 rAF 回调链，不阻塞 ready 观测）
+    let revealIdx = 0;
+    const revealNext = () => { if (revealIdx >= deferredGroups.length) return; deferredGroups[revealIdx++].visible = true; window.requestAnimationFrame(() => window.setTimeout(revealNext, 34)); };
+    window.requestAnimationFrame(() => window.setTimeout(revealNext, 50));
   } catch (err: any) {
     console.error('[Benxi3D] Boot failed:', err);
     loader.setText(`加载失败：${err?.message || err}`);

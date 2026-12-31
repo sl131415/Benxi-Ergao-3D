@@ -106,11 +106,17 @@ export function buildFullWalkableTeachingComplex(
     if (f > 0) physics.addFlatSurface(110, 126, 8, 116, y);
 
     // Outer east facade wall (solid low dado + glass windows + belt trim)
-    addWall(g, physics, 125.8, y + 0.55, 62, 0.4, 1.1, 108, extMat, true);
+    if (f === 0) {
+      // v0.17.0：东临街真校门开在 v60..74，1F 东外墙/碰撞在此留 14m 真豁口（其余楼层与南北段保持封闭）
+      addWall(g, physics, 125.8, y + 0.55, 34, 0.4, 1.1, 52, extMat, true);
+      addWall(g, physics, 125.8, y + 0.55, 95, 0.4, 1.1, 42, extMat, true);
+    } else {
+      addWall(g, physics, 125.8, y + 0.55, 62, 0.4, 1.1, 108, extMat, true);
+    }
     const eGlass = new THREE.Mesh(new THREE.PlaneGeometry(108, 2.1), glassMat);
     eGlass.rotation.y = Math.PI / 2;
     eGlass.position.set(125.85, y + 2.15, 62);
-    g.add(eGlass);
+    if (f > 0) g.add(eGlass);
     const eBelt = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 108.4), beltMat);
     eBelt.position.set(125.9, y + FLOOR_H - 0.1, 62);
     g.add(eBelt);

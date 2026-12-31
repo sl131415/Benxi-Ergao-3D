@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { asset } from './assetPath';
 import './pingshan.css';
 import { createPooledLight, installLightPool, updateLightPool, getLightPoolStats } from './render/lightPool';
+import { TeleportModal, injectTeleportStyles } from './ui/teleportModal';
 
 /**
  * Benxi3D v0.16 · 平山区「三校片区」独立可玩地图
@@ -691,7 +692,7 @@ const PRESET_VIEWS: Record<string, { pos: [number, number, number]; look: [numbe
 const api = {
   ready: true,
   region: 'pingshan',
-  version: '0.16.0',
+  version: '0.17.0',
   schools: CAMPUSES.map((c) => ({ id: c.id, name: c.name, short: c.short, center: c.center, gate: c.gate, polygon: c.poly })),
   portals: { mingshan: { href: './index.html?from=pingshan' }, pingshan: PORTAL },
   buildingCount: buildingsInfo.length,
@@ -708,11 +709,17 @@ const api = {
     camera.position.copy(debugCam.pos); camera.lookAt(debugCam.look); return true;
   },
   clearPreset() { debugCam = null; },
-  setHudVisible(v: boolean) { hud.classList.toggle('ps-hidden', !v); },
+  setHudVisible(v: boolean) { hud.classList.toggle('ps-hidden', !v); teleport.setButtonVisible(v); },
   goBackToMingshan,
   getStats: () => ({ ready: true, region: 'pingshan', buildings: buildingsInfo.length, osmBuildings: osmBuildingCount, colliders: colliders.length, trees: treeSpots.length, tracks: trackDebug.length, trackDebug, trackPx, lightPool: getLightPoolStats(), triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, errors: runtimeErrors }),
 };
 (window as unknown as { __PINGSHAN_DEBUG__: typeof api }).__PINGSHAN_DEBUG__ = api;
+injectTeleportStyles();
+const teleport = new TeleportModal({
+  currentRegion: 'pingshan',
+  onPick: (p) => { const sp = SPAWN_POINTS[p.spawn || 'hub']; if (sp) { debugCam = null; setPose(sp.x, sp.z, sp.yaw, sp.pitch); Object.assign(START, sp); toast(`🚌 校车直达：${p.name}（${p.sub}）`, 3200); } },
+  onCrossRegion: (p) => { document.body.style.transition = 'opacity .4s'; document.body.style.opacity = '0'; window.setTimeout(() => { location.href = `./index.html?from=pingshan&spawn=${p.id}`; }, 400); },
+});
 
 // 启动
 loading.classList.add('done');

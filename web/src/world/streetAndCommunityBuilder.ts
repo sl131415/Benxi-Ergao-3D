@@ -83,10 +83,13 @@ function buildRoadSign(u: number, v: number, rotY: number, title: string, sub: s
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 8), toonMat('#cbd5e1'));
   pole.position.y = 2.1;
   g.add(pole);
-  const boardMat = new THREE.MeshBasicMaterial({ map: createRoadSignTexture(title, sub, bg), side: THREE.DoubleSide });
+  // v0.17.0：双面各自用正面几何（原 DoubleSide 从背面看 UV 镜像，现场出现「区城子太·高二」反字）
+  const boardMat = new THREE.MeshBasicMaterial({ map: createRoadSignTexture(title, sub, bg), side: THREE.FrontSide });
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.4), boardMat);
   board.position.set(0, 4.1, 0);
   g.add(board);
+  const boardBack = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.4), boardMat);
+  boardBack.position.set(0, 4.1, -0.015); boardBack.rotation.y = Math.PI; g.add(boardBack);
   return g;
 }
 
@@ -904,7 +907,8 @@ export function buildStreetAndCommunity(
   const lanternSpots: Array<[number, number]> = [];
   for (let v = 2; v <= 140; v += 6) {
     if (v > 62 && v < 78) continue; // 社区通道口不挂
-    lanternSpots.push([156.34, v - 0.26], [156.34, v + 0.26]);
+    // 向檐口内收 0.5m，避开人行道行道树绿冠穿插（原 156.34 与树冠重叠）
+    lanternSpots.push([155.84, v - 0.26], [155.84, v + 0.26]);
   }
   const lanBody = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), lanternBodyMat, lanternSpots.length);
   const lanCap = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8), lanternGoldMat, lanternSpots.length * 2);

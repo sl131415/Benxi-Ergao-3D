@@ -12,6 +12,7 @@ import { WalkPhysics } from '../player/walkPhysics';
 import { buildFullWalkableTeachingComplex } from './fullInteriorBuilder';
 import { buildUndergroundWorld, UNDERGROUND_ENTRANCES } from './undergroundBuilder';
 import { createPooledLight } from '../render/lightPool';
+import { buildEastFrontGate } from './eastFrontGate';
 
 function createTrackHoleAlphaMap(
   minU: number,
@@ -644,26 +645,8 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   });
   campusGroup.add(gate);
 
-  if (parcel.eastGate) {
-    const eg = parcel.eastGate;
-    const eGate = new THREE.Group();
-    eGate.position.set(eg.u, 0, eg.v);
-    [-6.0, 6.0].forEach((pz) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.0, 1.4), pMat);
-      p.position.set(0, 2.5, pz); eGate.add(p);
-    });
-    const eBeam = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.7, 13.8), pMat);
-    eBeam.position.set(0, 4.9, 0); eGate.add(eBeam);
-    const eSignTex = createSignTexture(eg.signText, eg.subText, '#7f1d1d', '#fde68a', '#38bdf8');
-    const eSignOut = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 1.8), toonMat('#ffffff', { map: eSignTex }));
-    eSignOut.rotation.y = Math.PI / 2;
-    eSignOut.position.set(0.68, 4.9, 0); eGate.add(eSignOut);
-    const eSignIn = eSignOut.clone(); eSignIn.position.x = -0.68; eSignIn.rotation.y = -Math.PI / 2; eGate.add(eSignIn);
-    // Raised yellow/black barrier arms (open for walking!)
-    const barrier = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.6, 0.16), toonMat('#facc15'));
-    barrier.position.set(0.9, 2.6, -5.0); eGate.add(barrier);
-    campusGroup.add(eGate);
-  }
+  // v0.17.0：东临街真校门（u125.8,v≈67）1:1 复刻——开放式双石柱+灯箱+伸缩门+红砖/玻璃楼梯塔正立面（模块 eastFrontGate.ts）
+  if (parcel.eastGate) buildEastFrontGate(campusGroup, physics, nightCallbacks);
 
   // Exact perimeter fence physics colliders (solid walls, clean openings ONLY at South Gate [76..92] & East Gate [122..134]!)
   const wallH = 2.4;
@@ -675,8 +658,9 @@ export function buildCampus(scene: THREE.Scene, parcel: ParcelData): CampusBuild
   physics.addBoxCollider(41.9, 132.95, 0.45, 15.3, 0, wallH, '西南凹墙');
   physics.addBoxCollider(58.95, 140.6, 34.1, 0.45, 0, wallH, '南围墙西段');
   physics.addBoxCollider(108.95, 140.6, 33.9, 0.45, 0, wallH, '南围墙东段');
-  physics.addBoxCollider(125.8, 61.0, 0.45, 122.0, 0, wallH, '东围墙北段');
-  physics.addBoxCollider(125.8, 137.3, 0.45, 6.6, 0, wallH, '东围墙南段');
+  // v0.17.0 校门纠偏：东围墙真豁口 v60..74（净宽14m，中心67）；原 v128 错位门取消，学校东侧恢复完整围墙
+  physics.addBoxCollider(125.8, 30.0, 0.45, 60.0, 0, wallH, '东围墙北段');
+  physics.addBoxCollider(125.8, 107.3, 0.45, 66.6, 0, wallH, '东围墙南段');
 
   const gh = parcel.guardHouse;
   const guardHouse = new THREE.Mesh(new THREE.BoxGeometry(gh.width, 3.2, gh.depth), toonMat(ec.wallTopWhiteColor));
