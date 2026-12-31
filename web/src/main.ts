@@ -42,7 +42,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v1.0.0-rc1…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v1.0.0…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -79,7 +79,7 @@ async function boot() {
       fetch(asset('static-data/sat_dayu_meta.json')).catch(() => null),
       fetch(asset('static-data/sat_riverside_meta.json')).catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v1.0.0-rc1 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v1.0.0 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -206,6 +206,20 @@ async function boot() {
     const cloudSea = buildCloudSea(scene);
     mark('cloud');
     const grass = buildStylizedGrass(scene, parcel.frame, getHeight);
+    // v1.0.0 三档画质：极速 DPR1/关Bloom/草减半；均衡默认 DPR≤1.5/半强度Bloom；轻原神 DPR≤2/满Bloom/全草
+    type QualityTier = 'low' | 'med' | 'high';
+    const qUrl = new URLSearchParams(location.search).get('quality');
+    let quality: QualityTier = qUrl === 'low' || qUrl === 'med' || qUrl === 'high' ? qUrl : ((localStorage.getItem('benxi3d.quality') as QualityTier) || 'med');
+    if (quality !== 'low' && quality !== 'med' && quality !== 'high') quality = 'med';
+    const grassInst = grass as unknown as THREE.InstancedMesh; const grassMax = grassInst.count || 2600;
+    const applyQuality = (q: QualityTier) => {
+      quality = q; try { localStorage.setItem('benxi3d.quality', q); } catch { /* private mode */ }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'low' ? 1 : q === 'med' ? 1.5 : 2));
+      postFx.bloomPass.enabled = q !== 'low'; postFx.bloomPass.strength = q === 'high' ? .34 : q === 'med' ? .15 : 0;
+      if (grassInst && typeof grassInst.count === 'number') grassInst.count = q === 'low' ? Math.floor(grassMax / 2) : q === 'med' ? Math.floor(grassMax * .75) : grassMax;
+      window.dispatchEvent(new Event('resize'));
+      document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => { b.style.background = b.dataset.quality === q ? '#0ea5e9' : 'rgba(51,65,85,.65)'; b.style.color = b.dataset.quality === q ? '#fff' : '#cbd5e1'; });
+    };
     mark('grass');
     let landmarksLoaded: string[] = [];
     void loadBlenderLandmarks(scene, campus.campusGroup, parcel, parcel.frame).then((list) => { landmarksLoaded = list; });
@@ -343,6 +357,12 @@ async function boot() {
     }, sky.currentHour);
 
     hud.setKeyBar(false);
+    {
+      const bar = document.createElement('div'); bar.id = 'quality-switch'; bar.style.cssText = 'display:flex;align-items:center;gap:4px;margin:6px 0 2px;font-size:11px;color:#cbd5e1';
+      bar.innerHTML = '<span>画质</span>' + ([['low', '极速'], ['med', '均衡'], ['high', '轻原神']] as const).map(([v, l]) => `<button data-quality="${v}" style="border:1px solid rgba(148,163,184,.45);border-radius:7px;padding:3px 7px;cursor:pointer;font-size:11px">${l}</button>`).join('');
+      bar.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.addEventListener('click', () => applyQuality(b.dataset.quality as QualityTier)));
+      const panel = document.getElementById('hud-top-right'); (panel || document.body).appendChild(bar); applyQuality(quality);
+    }
     mark('hud');
     injectTeleportStyles();
     const teleportTo = (p: TeleportPoint) => {
@@ -542,7 +562,7 @@ async function boot() {
       postFx.render();
     };
 
-    // v1.0.0-rc1 收口1：Progressive Reveal —— 首帧只画操场/近景校舍，重资产分组先隐藏，首屏 ready 后每帧揭示1组
+    // v1.0.0 收口1：Progressive Reveal —— 首帧只画操场/近景校舍，重资产分组先隐藏，首屏 ready 后每帧揭示1组
     const deferredGroups: THREE.Object3D[] = [];
     ['underground_b1_b2', 'pubg_full_walkable_complex', 'dayu_district', 'dayu_road', 'taizicheng_riverside_v1', 'overture_benxi_buildings', 'regional_sat_basemaps', 'genshin_cloud_sea'].forEach((nm) => { const o = scene.getObjectByName(nm); if (o) { o.visible = false; deferredGroups.push(o); } });
     mark('preprune');
@@ -929,7 +949,7 @@ async function boot() {
         };
       },
       setHudVisible: (visible: boolean) => {
-        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast', 'hud-keys', 'region-jump'].forEach((id) => {
+        ['hud-top-left', 'hud-top-right', 'hud-bottom-left', 'interact-prompt', 'hud-speedo', 'hud-toast', 'hud-keys', 'region-jump', 'quality-switch'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.setProperty('opacity', visible ? '1' : '0', 'important');
         });
@@ -949,6 +969,8 @@ async function boot() {
         shadowPrune: getShadowPruneStats(),
         cull: getCullStats(),
       }),
+      getQuality: () => ({ tier: quality, dpr: renderer.getPixelRatio(), bloom: postFx.bloomPass.enabled, bloomStrength: postFx.bloomPass.strength, grassCount: grassInst.count || grassMax }),
+      setQuality: (q: QualityTier) => applyQuality(q),
     };
 
     // Phase 1：阴影投射体瘦身改为下一宏任务执行（首次 boundingSphere 计算/排序约 5.5s，不能堵住首屏 ready）；

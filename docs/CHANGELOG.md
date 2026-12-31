@@ -1,5 +1,11 @@
 # Changelog / 更新日志
 
+## v1.0.0 — 2026-12-31「明山满配 · 无双格斗 · 平山真山」
+- **v1.0.0 封版口径**：明山区满配开放世界（真实校门、可走教学楼、地下 B1/B2、太子城/滨河/大峪、18 点传送）+ 无双校园格斗（疯狂拳击、扇大嘴巴子、木叶旋风踢、螺旋丸/千鸟、紫气东来六道紫雷、4 类真多关节对手、33 行人+6 剧情 NPC 均可击飞冒星吐槽/5秒复位、默认无限无双）；平山区接入真 DEM 起伏地形、三校 13 栋建模与单 DrawCall OSM 周边城景；明山⇄平山校车传送（无硬连）。
+- **三档画质**：极速（DPR1.0 / 关 Bloom / 草地减半）/ 均衡（默认，DPR≤1.5 / 半强 Bloom / 75% 草）/ 轻原神（DPR≤2 / 满 Bloom / 全量草），右上角切换，localStorage `benxi3d.quality` 持久化，支持 `?quality=low|med|high`。
+- **实测参考**：明山 rc1 73.4 FPS、6 真灯、110 阴影、0 runtime errors；平山 DEM/城景 `verify_pingshan` 16/16、0 console/page error。平山尚未接共用角色载具/天气/格斗。
+- **v1.1 Roadmap**：平山区载具（九号/鬼火/辽E）与格斗互通；平山共用 PlayerController/SkySystem/PostFx；平山手机 HUD 精修；更多四校近景取证与风格化建筑细部。
+
 ## v0.16.0 — 2026-12-31 「明山提速 · 平山开图 · 三校连通」（DSH 接手第二轮 · 可玩雏形发布）
 > 说明：本版按审计总令先做 v0.15.5 Phase 1 性能与穿帮治理，同时交付平山区三校片区可玩雏形；**尚未达到完全体门禁**（见末尾），版本号提前用于存档可玩里程碑。
 - **明山性能（Phase 1 部分达标）**：新建 `render/lightPool.ts` 全场景固定 6 盏真 PointLight（原 104 盏，104 个业务灯位改为虚拟灯位按玩家距离绑定最近 6 个）；`render/postFx.ts` 改为单遍深度描边（EffectComposer RT 自带 DepthTexture，删掉整场景额外深度渲染）+ 半分辨率 Bloom；`renderer.debug.checkShaderErrors` 默认关闭（`?debugShader=1` 才开）；`render/staticBatcher.ts` 把 `pubg_full_walkable_complex`（1941→93 Mesh，吊扇/13 班交互门标 dynamic 不合批）、`street_commercial_community_v5`（763→320）、`underground_b1_b2`（678→161）、`taizicheng_district_v9`（409→235）静态小件按材质烘焙合并；`toonMat` 纯参数签名缓存（MeshToonMaterial 783→216）；`manifestLoader` GLB URL 模板缓存（19 条目→11 次唯一加载、8 次 cache hit）。实测：PointLight **6**、castShadow **140**（预算140，异步加载后每40帧重压）、FPS **90.56**、独立 Mesh **2,464**、Geometry **2,231**、材质 **828**、贴图 **220**。`?bootlog=1` 可查装配阶段耗时（装配约1.6s；首次 `postFx.render` 同步编译约4.7s）。

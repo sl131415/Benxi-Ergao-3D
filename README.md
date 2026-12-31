@@ -167,6 +167,19 @@ npm start
 
 <small>每次版本更新，这里都会像手游更新公告一样用小字记一笔：更新了什么、手感改了啥、修了哪些 Bug。详细长文见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。</small>
 
+### v1.0.0 · 2026-12-31「明山满配 · 无双格斗 · 平山真山」
+<small>
+- 🦅 **风格化校徽**：顶图 `docs/images/app-icon.png`（飞翼校徽）＋ 中文主标题「本溪二高太子城 3D 开放世界」；English: **Benxi No.2 High School & Pingshan Three-Campus 3D Open World**.
+- 🌐 **在线试玩**：GitHub Pages `https://sl131415.github.io/Benxi-Ergao-3D/`（启用 Pages 后）；本地 `npm --prefix web run dev` 或 `http://127.0.0.1:3880/`。
+- 🎮 **操作表**：WASD 移动/Shift 冲刺/鼠标拖拽视角/E 互动/F 上下载具/Q 召唤载具/V 视角；`M` 全城传送；格斗：`J`/左键疯狂拳击、`K`/右键扇大嘴巴子、`1` 木叶旋风踢、`2` 螺旋丸/粉笔天女散花、`3` 紫气东来终极奥义、`L` 瞬身闪避、`Alt` 格挡/弹反；无双模式默认开启（无限血/体力/怒气，0.2s极速CD），可点 HUD 切竞技模式。
+- 🥋 **格斗 2.0**：四名真人形对手（鬼火小伙/散打学长/搏击教练/太极老大爷），真多关节骨骼动作；33 街头行人 + 6 剧情 NPC 可被打飞、冒星、吐槽并在 5 秒后复位，不破坏 E 对话与主线。零血腥动漫切磋。
+- 🏙️ **双区五校**：明山二高（南校门/东临街真校门）、大峪一中 + 平山三校本溪高中/实验中学/展望学校；平山真 DEM 起伏与单 DrawCall OSM 城景，三校间不硬连，乘校车传送。
+- ⚙️ **三档画质**：右上角 `极速 / 均衡 / 轻原神`，持久化 + `?quality=low|med|high`；极速 DPR1/关 Bloom/草减半，均衡 DPR≤1.5，轻原神 DPR≤2/满特效。
+- 📊 **实测**：明山约 73–84 FPS、6 盏真 PointLight、110 shadowCasters、0 runtime errors；平山 `verify_pingshan` 16/16。
+- 📸 **实机画廊**：东校门 `forge_runs/gate_v17c_day.jpg`；无双拳击 `forge_runs/rc1_02_flurry.jpg`；大嘴巴子 `forge_runs/rc1_03_slap.jpg`；紫气东来 `forge_runs/rc1_05_ult.jpg`；四名对手 `forge_runs/rc1_01_lineup.jpg`；平山真山鸟瞰 `forge_runs/pingshan_v100_overview.jpg`；平山街景 `forge_runs/pingshan_v100_street.jpg`（演示图位于 ignored 的 forge_runs，仓库内 `docs/images/` 为发布版图库）。
+- 🚧 **v1.1 Roadmap**：平山区载具（九号/鬼火/辽E）与格斗互通；平山共用 PlayerController/SkySystem/PostFx；手机横屏 HUD 继续精修；四校近景取证与细部增强。
+</small>
+
 ### v0.16.0 · 2026-12-31 「明山提速 · 平山开图 · 三校连通」（可玩雏形）
 <small>
 - ⚡ **明山 Phase 1 性能治理（部分达标）**：真 PointLight 104→**6**（lightPool 虚拟灯位）；postFx 改单遍 RT 深度描边+半分辨率 Bloom；4 大重资产组静态合批（教学楼 1941→93、街景 763→320、地下城 678→161、太子城 409→235 Mesh）；toonMat 参数缓存（783→216 MeshToon）；GLB URL 模板缓存（唯一加载 11 次、命中 8 次）；castShadow 预算 140；实测 **FPS 90.56**、Mesh 2464、材质 828、贴图 220；穿帮修复：去 macro 灰盒重叠、补富虹/枫叶 Overture 剔除、室外滨河低海拔物理/HUD 修复、GLB 摆件 16 个自动碰撞盒。

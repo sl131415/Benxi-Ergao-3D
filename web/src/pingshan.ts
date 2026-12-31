@@ -724,7 +724,7 @@ const PRESET_VIEWS: Record<string, { pos: [number, number, number]; look: [numbe
 const api = {
   ready: true,
   region: 'pingshan',
-  version: '0.17.0',
+  version: '1.0.0',
   schools: CAMPUSES.map((c) => ({ id: c.id, name: c.name, short: c.short, center: c.center, gate: c.gate, polygon: c.poly })),
   portals: { mingshan: { href: './index.html?from=pingshan' }, pingshan: PORTAL },
   buildingCount: buildingsInfo.length,

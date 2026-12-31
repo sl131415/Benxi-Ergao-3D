@@ -6,7 +6,7 @@ import * as THREE from 'three';
  *  - updateRegionCulling: 地下城 B1/B2（678 Mesh/186 阴影）在地面视角整组隐藏，进入地下或地下机位立即恢复
  */
 let shadowStats = { before: 0, after: 0 };
-export function pruneShadowCasters(scene: THREE.Object3D, budget = 140): { before: number; after: number } {
+export function pruneShadowCasters(scene: THREE.Object3D, budget = 110): { before: number; after: number } {
   scene.updateMatrixWorld(true);
   const all: THREE.Mesh[] = [];
   scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.castShadow) all.push(m); });
