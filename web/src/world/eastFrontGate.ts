@@ -291,11 +291,11 @@ export function buildEastFrontGate(campusGroup: THREE.Group, physics: WalkPhysic
   // ---- 北侧黄褐原石校名石 + 红底白字「家长等待区」立牌 ----
   const rockTex = canvasTex(256, 256, (ctx, W, H) => { ctx.fillStyle = '#b58f66'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 900; i++) { ctx.fillStyle = i % 2 ? 'rgba(255,225,170,.17)' : 'rgba(80,48,25,.16)'; ctx.fillRect((i * 53) % W, (i * 89) % H, 2 + i % 6, 2 + i % 4); } });
   const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, roughness: .96, metalness: 0 });
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 1), rockMat); rock.scale.set(1.1, 1.36, 1.76); rock.rotation.set(.1, .3, .05); rock.position.set(130.2, 1.38, 54.8); g.add(rock);
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 0), rockMat); rock.scale.set(1.35, .66, 2.1); rock.rotation.set(.08, .35, -.06); rock.position.set(130.2, .78, 54.8); g.add(rock);
   const waitTex = makePlateTexture('家长等待区', '#dc2626', '#ffffff', 512, 180);
-  const waitBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 1.1), new THREE.MeshBasicMaterial({ map: waitTex, toneMapped: false })); waitBoard.rotation.y = Math.PI / 2; waitBoard.position.set(130.35, 1.55, 53.4); g.add(waitBoard);
+  const waitBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 1.1), new THREE.MeshBasicMaterial({ map: waitTex, toneMapped: false })); waitBoard.rotation.y = Math.PI / 2; waitBoard.position.set(133.1, 1.55, 53.4); g.add(waitBoard);
   const postMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: .5, metalness: .5 });
-  for (const dz of [-1.25, 1.25]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.25, .07), postMat); p.position.set(130.29, .63, 53.4 + dz); g.add(p); }
+  for (const dz of [-1.25, 1.25]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.25, .07), postMat); p.position.set(133.04, .63, 53.4 + dz); g.add(p); }
 
   // ---- 南侧红底展板「崇德尚美 开智养正」----
   const sloganTex = makePlateTexture('崇德尚美\n开智养正', '#9f1d1d', '#fef3c7', 512, 330);

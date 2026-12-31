@@ -366,6 +366,7 @@ async function boot() {
     let combat: CombatSystem | null = null;
     injectCombatStyles();
     combat = new CombatSystem(scene, camera, player, campus.physics, parcel.frame, getHeight, { onToast: (s) => hud.showToast(s), onMoney: (n) => story.grantMoney(n) });
+    combat.attachWorld({ hitPeds: (px, pz, fx, fz, range, arc, knock, launch) => street.pedestrians.hitInArea(px, pz, fx, fz, range, arc, knock, launch), hitNpcs: (px, pz, fx, fz, range, arc, knock, launch) => interactables.hitInArea(px, pz, fx, fz, range, arc, knock, launch) });
 
     // 第 5 轮：任务链 2.0 —— ?story=N 跳关 + 阶段奖励发放（零花钱 → story，buff → 加速）
     const storyParam = new URLSearchParams(location.search).get('story');
@@ -868,6 +869,9 @@ async function boot() {
       },
       combatLineup: () => { combat?.lineup(); return combat?.debugState() ?? null; },
       combatVisible: (v: boolean) => { combat?.setVisible(v); },
+      teleportLocal: (u: number, v: number, yaw = 0) => { player.teleportLocal(u, v, yaw, false); },
+      worldProbe: (range = 8) => { combat?.worldProbe(range); return combat?.debugState() ?? null; },
+      pedestrianPositions: () => street.pedestrians.debugPositions(),
       setLocalView,
       setPreset,
       setCineCamera,

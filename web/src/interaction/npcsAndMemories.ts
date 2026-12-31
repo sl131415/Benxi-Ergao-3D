@@ -68,6 +68,7 @@ export interface InteractiveNpc {
   rig: AnimeCharRig;
   mesh: THREE.Group;
   worldPos: THREE.Vector3;
+  hitT?: number; hitDX?: number; hitDZ?: number; hitRot?: number;
 }
 
 export interface InteractiveMemory {
@@ -170,6 +171,14 @@ export function buildNpcsAndMemories(
   const update = (time: number, dt: number, playerPos: THREE.Vector3) => {
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
+      if (npc.hitT && npc.hitT > 0) {
+        npc.hitT -= dt; const age = 5 - npc.hitT; const q = Math.min(1, age / .22); const rec = Math.max(0, Math.min(1, (npc.hitT - .4) / 1.2));
+        npc.mesh.position.set(npc.worldPos.x + (npc.hitDX ?? 0) * q, npc.worldPos.y + Math.sin(Math.min(1, age / .8) * Math.PI) * .22 * rec, npc.worldPos.z + (npc.hitDZ ?? 0) * q);
+        npc.mesh.rotation.x = -.34 * rec; npc.mesh.rotation.z = (npc.hitRot ?? 0) * rec;
+        animateAnimeCharacter(npc.rig, dt, 0, true, false);
+        if (npc.hitT <= 0) { npc.hitT = 0; npc.mesh.position.set(npc.worldPos.x, npc.worldPos.y, npc.worldPos.z); npc.mesh.rotation.x = 0; npc.mesh.rotation.z = 0; }
+        continue;
+      }
       animateAnimeCharacter(npc.rig, dt, 0, true, false);
       const dist = playerPos.distanceTo(npc.worldPos);
       if (dist < 14) {
@@ -186,5 +195,12 @@ export function buildNpcsAndMemories(
     }
   };
 
-  return { npcs, memoryMarkers, addMemoryMesh, update };
+  /** 6 名剧情 NPC 统一受击：后仰歪头 + 击退位移 + 本溪味吐槽；5秒归位，worldPos 不变，E 对话与主线始终可用 */
+  const hitInArea = (px: number, pz: number, fx: number, fz: number, range: number, arc: number, knock: number, isLaunch = false): Array<{ x: number; z: number; name: string; line: string }> => {
+    const lines: Record<string, string> = { guard_zhang: '小伙子练过啊！校牌拿出来！', classmate_chen: '别打了兄弟，走，打球去！', auntie_wang: '敢碰阿姨？明天打饭手抖两下！', teacher_li: '上课铃都响了，还在这儿耍拳？', teacher_zhao: '脾气这么冲，来艺术中心画两小时冷静一下。', shopkeeper_liu: '打坏一包辣条，可是要原价赔的啊！' };
+    const out: Array<{ x: number; z: number; name: string; line: string }> = [];
+    for (const npc of npcs) { if (npc.hitT && npc.hitT > 0) continue; const dx = npc.worldPos.x - px, dz = npc.worldPos.z - pz, d = Math.hypot(dx, dz); if (d > range) continue; const dot = d < .05 ? 1 : (dx * fx + dz * fz) / d; if (dot < arc) continue; const id = npc.spec.id; const vx = (dx / (d || 1)) * knock, vz = (dz / (d || 1)) * knock; npc.hitT = 5; npc.hitDX = vx; npc.hitDZ = vz; npc.hitRot = (id === 'auntie_wang' || npc.spec.isFemale) ? .36 : -.28; out.push({ x: npc.worldPos.x, z: npc.worldPos.z, name: npc.spec.name, line: lines[id] || '哎呀！小伙子的拳脚有点东西啊！' }); }
+    return out;
+  };
+  return { npcs, memoryMarkers, addMemoryMesh, update, hitInArea };
 }

@@ -261,6 +261,8 @@ interface PedItem {
   pause: number;
   /** 本实例实际步速（含 ±10% 抖动） */
   speed: number;
+  /** v1.0.0：受击弹飞状态（0=正常巡游；>0 剩余秒数，5秒拍土恢复） */
+  hitT?: number; hitX?: number; hitZ?: number; hitVx?: number; hitVz?: number; hitRot?: number; hitY?: number; hitBaseRotY?: number;
 }
 
 export class PedestrianSystem {
@@ -353,6 +355,15 @@ export class PedestrianSystem {
     for (const it of this.items) {
       const pts = it.spec.points;
       if (pts.length < 2) continue;
+      if (it.hitT && it.hitT > 0) {
+        it.hitT -= dtc; const age = 5 - it.hitT;
+        if (age < 1.05) { const k = 1 - age / 1.05; it.hitX! += it.hitVx! * dtc; it.hitZ! += it.hitVz! * dtc; it.hitVx = it.hitVx! * (1 - 2.2 * dtc); it.hitVz = it.hitVz! * (1 - 2.2 * dtc); it.hitY = Math.sin(Math.min(1, age / 1.05) * Math.PI) * 1.15; it.hitRot = it.hitRot! - dtc * 5.2; }
+        else if (age < 4.25) { it.hitY = 0.18; it.hitRot = -1.45; }
+        else { const q = Math.min(1, (age - 4.25) / .75); it.hitY = 0.18 * (1 - q); it.hitRot = -1.45 * (1 - q); }
+        const r = it.skel.root; r.position.set(it.hitX!, .16 + (it.hitY ?? 0), it.hitZ!); r.rotation.set(it.hitRot ?? 0, it.hitBaseRotY ?? 0, 0); animateAnimeCharacter(it.skel, dtc, 0, true, false); this.writeItem(it);
+        if (it.hitT <= 0) { it.hitT = 0; r.rotation.set(0, it.hitBaseRotY ?? 0, 0); it.pause = .25; }
+        continue;
+      }
       if (it.pause > 0) {
         it.pause -= dtc;
         animateAnimeCharacter(it.skel, dtc, 0, true, false);
@@ -396,5 +407,19 @@ export class PedestrianSystem {
     for (const proto of this.protos) {
       for (const im of proto.inst) im.instanceMatrix.needsUpdate = true;
     }
+  }
+  /** 全城任意街头/校园行人受击：弧内扫射 → 击退弹飞、翻滚躺倒、5秒拍土继续巡游；0新增Mesh/DrawCall/PointLight */
+  public debugPositions(): Array<{ x: number; z: number }> { return this.items.map((it) => { const p = it.spec.points, a = p[Math.max(0, Math.min(it.seg, p.length - 2))], b = p[Math.max(1, Math.min(it.seg + 1, p.length - 1))]; return { x: a.x + (b.x - a.x) * it.t, z: a.z + (b.z - a.z) * it.t }; }); }
+  public hitInArea(px: number, pz: number, fx: number, fz: number, range: number, arc: number, knock: number, isLaunch = false): Array<{ x: number; z: number }> {
+    const hits: Array<{ x: number; z: number }> = [];
+    for (const it of this.items) {
+      if (it.hitT && it.hitT > 0) continue; const pts = it.spec.points; if (pts.length < 2) continue;
+      const a = pts[Math.max(0, Math.min(it.seg, pts.length - 2))], b = pts[Math.max(1, Math.min(it.seg + 1, pts.length - 1))];
+      const x = a.x + (b.x - a.x) * it.t, z = a.z + (b.z - a.z) * it.t; const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz); if (d > range) continue;
+      const dot = d < .05 ? 1 : (dx * fx + dz * fz) / d; if (dot < arc) continue;
+      const vx = (fx * .65 + dx / (d || 1) * .35), vz = (fz * .65 + dz / (d || 1) * .35); const sp = Math.min(12, Math.max(2.8, knock * 1.35));
+      it.hitT = 5; it.hitX = x; it.hitZ = z; it.hitVx = vx * sp; it.hitVz = vz * sp; it.hitY = 0; it.hitRot = 0; it.hitBaseRotY = it.skel.root.rotation.y; hits.push({ x, z });
+    }
+    return hits;
   }
 }

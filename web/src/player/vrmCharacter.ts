@@ -16,7 +16,8 @@ export class VrmAvatarManager {
   public loaded = false;
   public currentUrl = '';
   /** 本溪二高紫色校服外套叠加层开关（默认开） */
-  public uniformOverlayOn = true;
+  /** v1.0.0：已删除刚性 BoxGeometry 校服壳（VRM 原服装保留，避免方盒穿模） */
+  public uniformOverlayOn = false;
 
   private loader: GLTFLoader;
   private animTime = 0;
@@ -103,14 +104,16 @@ export class VrmAvatarManager {
 
   /** 切换双主角的紫色校服外套叠加层（白胸紫带黑身 + 白袖黑条纹 + 黑裤白侧条） */
   public setUniformOverlay(on: boolean) {
-    this.uniformOverlayOn = on;
+    void on; this.uniformOverlayOn = false;
     if (this.currentVrm) this.buildUniformOverlay(this.currentVrm);
   }
 
   private buildUniformOverlay(vrm: VRM) {
     for (const m of this.uniformOverlayMeshes) m.removeFromParent();
     this.uniformOverlayMeshes = [];
+    // v1.0.0：刚性校服方盒已废弃；VRM 使用自带蒙皮服装，不再叠加任何 BoxGeometry 外壳
     if (!this.uniformOverlayOn) return;
+    return;
 
     const hum = vrm.humanoid;
     if (!hum) return;
