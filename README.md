@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/app-icon.png" width="112" height="112" alt="Benxi-Ergao-3D 风格化纪念徽标" />
+<img src="./docs/images/app-icon.png" width="112" height="112" alt="Benxi-Ergao-3D 风格化纪念徽标" />
 
 # 本溪二高太子城 3D 开放世界（Benxi-Ergao-3D）
 
@@ -24,7 +24,7 @@
 
 <br />
 
-<img src="docs/images/hero-banner.png" width="100%" alt="本溪开放世界 3D v1.0.0 Hero Banner" />
+<img src="./docs/images/hero-banner.png" width="100%" alt="本溪开放世界 3D v1.0.0 Hero Banner" />
 
 </div>
 
@@ -32,7 +32,7 @@
 
 ## 为什么做这个项目？
 
-很多校园 3D 演示只是「远看一圈盒子」，**进不去教室、走不出校门、也没有真实城市地形和互动玩法**。**Benxi-Ergao-3D `v1.0.0`** 以**本溪市第二高级中学（太子城校区）**为起点，打通 **明山区（本溪二高 · 太子城 · 滨河 · 大峪一中）⇄ 平山区三校片区（本溪高中 · 本溪市实验中学 · 本溪市展望学校）**，融合 **OSM + Overture Maps + AWS Terrarium 真 DEM + Blender 4.2 + `@pixiv/three-vrm`**，做出一个打开浏览器就能 **走、飞、开、打、传送** 的开源 3D 开放世界。
+很多校园 3D 演示只是「远看一圈盒子」，**进不去教室、走不出校门、也没有真实城市地形和互动玩法**。**Benxi-Ergao-3D `v1.0.0`** 以 **本溪市第二高级中学（太子城校区）** 为起点，打通 **明山区（本溪二高 · 太子城 · 滨河 · 大峪一中）⇄ 平山区三校片区（本溪高中 · 本溪市实验中学 · 本溪市展望学校）**，融合 **OSM + Overture Maps + AWS Terrarium 真 DEM + Blender 4.2 + `@pixiv/three-vrm`**，做出一个打开浏览器就能 **走、飞、开、打、传送** 的开源 3D 开放世界。
 
 | 对比维度 | 普通校园 3D 网页 | 封闭引擎 Demo | **Benxi-Ergao-3D v1.0.0** |
 | :--- | :---: | :---: | :---: |
@@ -51,21 +51,21 @@
 
 > 以下全部截图均直接截取自本仓库 Three.js 实时渲染（无 PS · 无概念图）。
 
-<div align="center">
-<img src="docs/images/scenes-showcase.png" width="100%" alt="Benxi-Ergao-3D v1.0.0 实机渲染全景画廊" />
-</div>
+![Benxi-Ergao-3D v1.0.0 楼体教室与实景全景画廊](./docs/images/scenes-showcase.png)
 
 <br />
 
-| 晴空红砖主楼 · 1–5F 全楼道教室可进入 | 东临街 1:1 真校门 · 对联灯箱与伸缩门 |
+| 晴空红砖主楼 · 1–5F 全楼道教室可进入 | 雨夜霓虹教学楼 · 发光玻璃楼梯塔 |
 | :---: | :---: |
-| <img src="docs/images/gallery/01_campus_day.jpg" width="100%" alt="晴空红砖主楼" /> | <img src="docs/images/gallery/02_east_gate.jpg" width="100%" alt="东临街 1:1 真校门" /> |
-| **无双校园格斗 · 疯狂拳击 / 扇大嘴巴子** | **终极奥义 · 二高紫气东来（6 道紫雷柱）** |
-| <img src="docs/images/gallery/03_combat_flurry.jpg" width="100%" alt="无双校园格斗连击" /> | <img src="docs/images/gallery/04_combat_ult.jpg" width="100%" alt="终极奥义紫气东来" /> |
-| **辽E 微型电车 · 峪溪街烟火商业街** | **平山三校片区 · 真 DEM 山城全景** |
-| <img src="docs/images/gallery/05_liao_e_street.jpg" width="100%" alt="辽E微型电车与商业街" /> | <img src="docs/images/gallery/06_pingshan_dem.jpg" width="100%" alt="平山三校真DEM全景" /> |
-| **地下 -2F 室内篮球馆 · 精装桁架看台** | **金色晚霞 · 枫叶广场与 Blender 红枫碑** |
-| <img src="docs/images/gallery/07_b2_gym.jpg" width="100%" alt="地下室内篮球馆" /> | <img src="docs/images/gallery/08_maple_plaza.jpg" width="100%" alt="金色晚霞枫叶广场" /> |
+| ![晴空红砖主楼](./docs/images/gallery/01_campus_day.jpg) | ![雨夜霓虹教学楼](./docs/images/gallery/02_campus_rain.jpg) |
+| **东临街 1:1 真校门 · 对联灯箱与伸缩门** | **高三(13)班实景教室 · 黑板与白桌布课桌** |
+| ![东临街 1:1 真校门](./docs/images/gallery/03_east_gate.jpg) | ![高三13班教室实景](./docs/images/gallery/04_class13_interior.jpg) |
+| **地下 -1F 艺术中心 · 画架 / 油画 / 三角钢琴** | **地下 -2F 食堂 & 室内篮球馆连通大厅** |
+| ![地下 -1F 艺术中心](./docs/images/gallery/05_b1_art_center.jpg) | ![地下 -2F 食堂与篮球馆](./docs/images/gallery/06_b2_canteen_gym.jpg) |
+| **富虹国际饭店 · 太子城高层楼体** | **平山三校片区 · 真 DEM 山城全景** |
+| ![富虹国际饭店高层楼体](./docs/images/gallery/07_fuhong_hotel.jpg) | ![平山三校真 DEM 山城全景](./docs/images/gallery/08_pingshan_dem.jpg) |
+| **辽E 微型电车 · 峪溪街烟火商业街** | **无双校园格斗 2.0 · 紫气东来终极奥义** |
+| ![辽E 微型电车与商业街](./docs/images/gallery/09_liao_e_street.jpg) | ![无双校园格斗紫气东来](./docs/images/gallery/10_combat_ult.jpg) |
 
 ---
 
