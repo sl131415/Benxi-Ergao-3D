@@ -92,7 +92,7 @@ const SCHOOL_FACTS: Record<string, string[]> = {
     '平山区东明路91号 · 主校区（高三年级）',
     '1953 年成立 · 辽宁省首批重点高中/示范性普通高中',
     '主校区占地 47,350㎡ · 建筑面积 23,747㎡',
-    '官网列：教学楼、实验楼、体育馆、心新书院、校史馆',
+    '官网列教学楼/实验楼/体育馆/校史馆；心新书院为主楼内报告厅，不单列楼',
     '在校生约 3000 人 / 60 个教学班 / 教职工 282 人',
   ],
   experimental: [
@@ -303,17 +303,33 @@ function buildTrees() {
 // 4. 世界：正射底图 + 真实 OSM 道路
 // ------------------------------------------------------------------------------------
 const worldGroup = new THREE.Group(); worldGroup.name = 'pingshan_world'; scene.add(worldGroup);
+// v1.0.0：Terrarium z14 DEM → 平山局部起伏；谷底基准145m；三校用地平整到0，周边自然过渡保留环山路山坡
+type DemFile = { cols: number; rows: number; values: number[][] };
+const dem = await fetch(asset('static-data/pingshan/pingshan_dem.json')).then((r) => r.json() as Promise<DemFile>);
+const DEM_BASE = 145;
+function demRaw(x: number, z: number): number {
+  const fx = Math.max(0, Math.min(dem.cols - 1, (x - b.minX) / (b.maxX - b.minX) * (dem.cols - 1)));
+  const fz = Math.max(0, Math.min(dem.rows - 1, (z - b.minZ) / (b.maxZ - b.minZ) * (dem.rows - 1)));
+  const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+  const a = dem.values[iz]?.[ix] ?? DEM_BASE, c = dem.values[iz]?.[Math.min(dem.cols - 1, ix + 1)] ?? a;
+  const d = dem.values[Math.min(dem.rows - 1, iz + 1)]?.[ix] ?? a, e = dem.values[Math.min(dem.rows - 1, iz + 1)]?.[Math.min(dem.cols - 1, ix + 1)] ?? c;
+  return a + (c - a) * tx + (d - a) * tz + (a - c - d + e) * tx * tz;
+}
+function terrainY(x: number, z: number): number {
+  let y = Math.max(-5, demRaw(x, z) - DEM_BASE);
+  for (const c of CAMPUSES) { const dist = Math.hypot(x - c.center[0], z - c.center[1]); const inner = c.id === 'zhanwang' ? 175 : 190, outer = inner + 170; if (dist < outer) { let k = Math.max(0, Math.min(1, (dist - inner) / (outer - inner))); k = k * k * (3 - 2 * k); y *= k; if (dist <= inner) return 0; } }
+  return y;
+}
 const b = meta.boundsENU;
 {
   const tex = await new THREE.TextureLoader().loadAsync(asset('static-data/pingshan/sat_pingshan.jpg'));
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.needsUpdate = true;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([b.minX, 0, b.minZ, b.maxX, 0, b.minZ, b.minX, 0, b.maxZ, b.maxX, 0, b.maxZ], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
-  geo.setIndex([0, 2, 1, 2, 3, 1]); geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex }));
-  ground.name = 'pingshan_sat_ground'; worldGroup.add(ground);
-  const under = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshBasicMaterial({ color: '#6f8b78' })); under.rotation.x = -Math.PI / 2; under.position.y = -0.6; worldGroup.add(under);
+  const geo = new THREE.BufferGeometry(); const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let j = 0; j < dem.rows; j++) for (let i = 0; i < dem.cols; i++) { const u = i / (dem.cols - 1), v = j / (dem.rows - 1); const x = b.minX + u * (b.maxX - b.minX), z = b.minZ + v * (b.maxZ - b.minZ); pos.push(x, terrainY(x, z), z); uv.push(u, 1 - v); }
+  for (let j = 0; j < dem.rows - 1; j++) for (let i = 0; i < dem.cols - 1; i++) { const a = j * dem.cols + i, c = a + 1, d = a + dem.cols, e = d + 1; idx.push(a, d, c, c, d, e); }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: .97, metalness: 0 })); ground.name = 'pingshan_sat_ground_dem'; worldGroup.add(ground);
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshBasicMaterial({ color: '#687d79' })); under.rotation.x = -Math.PI / 2; under.position.y = -48; worldGroup.add(under);
 }
 
 // OSM 真实道路 → 连续深色带（只覆盖车行/步行主要等级，保留正射细节）
@@ -332,7 +348,7 @@ const b = meta.boundsENU;
       const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)], cur = pts[i];
       let tx = next[0] - prev[0], tz = next[1] - prev[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       const nx = -tz, nz = tx;
-      pos.push(cur[0] + nx * hw, y, cur[1] + nz * hw, cur[0] - nx * hw, y, cur[1] - nz * hw); vi += 2;
+      const lx = cur[0] + nx * hw, lz = cur[1] + nz * hw, rx = cur[0] - nx * hw, rz = cur[1] - nz * hw; pos.push(lx, terrainY(lx, lz) + y, lz, rx, terrainY(rx, rz) + y, rz); vi += 2;
     }
     for (let i = 0; i < pts.length - 1; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
@@ -344,9 +360,26 @@ const b = meta.boundsENU;
 // ------------------------------------------------------------------------------------
 // 5. 三校：校园地面 + 操场 + 建模
 // ------------------------------------------------------------------------------------
-// 5.0 周边 OSM 真实建筑挤出层：试做后发现带名称的公共大楼轮廓过大/屋顶三角剖分观感突兀，v0.16 暂不默认开启（裸卫星更干净）；
-//    后续接入 OSM 全量小区楼群 + 分楼高度时再做，不拿 46 栋公共建筑硬凑。
-const osmBuildingCount = 0;
+// 5.0 周边 OSM 建筑 → 单 BufferGeometry/单材质/1 DrawCall；窗格贴图×vertexColors；逐栋贴 DEM；剔除三校多边形
+let osmBuildingCount = 0;
+{
+  const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = []; let vo = 0;
+  const wallCols = ['#d8c9ad', '#c2cad0', '#e2d4b8', '#aebbc4', '#cdbfa7', '#d9cdbb']; const roofCols = ['#7b6b5a', '#65737d', '#8a7560', '#596978', '#9a8670'];
+  const insidePoly = (x: number, z: number, poly: P2[]): boolean => { let inn = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if (((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi) + xi)) inn = !inn; } return inn; };
+  const c2 = document.createElement('canvas'); c2.width = 64; c2.height = 64; const g2 = c2.getContext('2d')!; g2.fillStyle = '#ffffff'; g2.fillRect(0, 0, 64, 64); g2.fillStyle = '#71869a'; g2.fillRect(8, 13, 18, 32); g2.fillRect(36, 13, 18, 32); g2.fillStyle = '#b7d7e8'; g2.globalAlpha = .36; g2.fillRect(10, 15, 5, 28); g2.fillStyle = '#445566'; g2.globalAlpha = 1; g2.fillRect(0, 0, 64, 7); g2.fillRect(0, 57, 64, 7); const wt = new THREE.CanvasTexture(c2); wt.colorSpace = THREE.SRGBColorSpace; wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
+  osm.buildings.forEach((bld, bi) => {
+    const pts = bld.local; if (!pts || pts.length < 3) return; let cx = 0, cz = 0; for (const p of pts) { cx += p[0]; cz += p[1]; } cx /= pts.length; cz /= pts.length; if (CAMPUSES.some((c) => insidePoly(cx, cz, c.poly))) return;
+    const tags = bld.tags as Record<string, string>; const lv = Number(tags['building:levels']); let floors = Number.isFinite(lv) && lv > 0 ? lv : (tags.building === 'hospital' ? 7 : tags.building === 'residential' ? 6 : 5); floors = Math.max(2, Math.min(12, floors));
+    const h = floors * 3.25 + 0.5, base = terrainY(cx, cz) - 0.15, wc = new THREE.Color(wallCols[bi % wallCols.length]), rc = new THREE.Color(roofCols[(bi * 3) % roofCols.length]); let run = 0;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], d = pts[(i + 1) % pts.length], dx = d[0] - a[0], dz = d[1] - a[1], len = Math.hypot(dx, dz); if (len < .4) continue; const u0 = run / 4.6, u1 = (run + len) / 4.6; run += len;
+      pos.push(a[0], base, a[1], d[0], base, d[1], d[0], base + h, d[1], a[0], base + h, a[1]); uv.push(u0, 0, u1, 0, u1, h / 3.25, u0, h / 3.25);
+      for (let k = 0; k < 4; k++) { const m = k < 2 ? .78 : 1.0; col.push(wc.r * m, wc.g * m, wc.b * m); } idx.push(vo, vo + 1, vo + 2, vo, vo + 2, vo + 3); vo += 4; }
+    try { const contour = pts.map((p) => new THREE.Vector2(p[0], p[1])); const tris = THREE.ShapeUtils.triangulateShape(contour, []); const rb = vo; for (const p of pts) { pos.push(p[0], base + h + .08, p[1]); col.push(rc.r, rc.g, rc.b); uv.push(.02, .02); } for (const [a, b, c] of tris) idx.push(rb + a, rb + c, rb + b); vo += pts.length; } catch { /* skip roof */ }
+    osmBuildingCount++;
+  });
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx); bg.computeVertexNormals();
+  const bm = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: wt, vertexColors: true, side: THREE.DoubleSide })); bm.name = 'pingshan_osm_city_single_mesh'; bm.castShadow = false; bm.receiveShadow = false; worldGroup.add(bm);
+}
 
 function polygonMesh(poly: P2[], y: number, mat: THREE.Material): THREE.Mesh {
   const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -412,8 +445,7 @@ addTrack(145, -28, 82, 50, -0.28, '#a84638', '#4c9a5d', '#377e4d');
 addBuilding({ campusId: 'benxi_high', name: '教学楼', sub: '高三 · 5F', x: 102, z: -116, w: 78, d: 18, floors: 5, rot: -0.52, wall: '#efe3cd', roof: '#9e3d33', glass: '#37617b' });
 addBuilding({ campusId: 'benxi_high', name: '实验楼', sub: '物化生实验室', x: 206, z: -88, w: 48, d: 16, floors: 4, rot: -0.52, wall: '#e2e8ee', roof: '#475c70', glass: '#2e6588' });
 addBuilding({ campusId: 'benxi_high', name: '体育馆', sub: '室内馆', x: 212, z: -32, w: 42, d: 30, floors: 2, rot: -0.52, wall: '#dfe7ea', roof: '#b45309', glass: '#386b7c', labelWidth: 20 });
-addBuilding({ campusId: 'benxi_high', name: '心新书院', sub: '师生综合活动中心', x: 73, z: -42, w: 26, d: 18, floors: 2, rot: -0.52, wall: '#ead8bf', roof: '#8c4a2f', glass: '#3d6b7a', labelWidth: 20 });
-addBuilding({ campusId: 'benxi_high', name: '校史馆', sub: '七十载 · 1953—', x: 130, z: -8, w: 19, d: 13, floors: 1, rot: -0.52, wall: '#f1e6d2', roof: '#7f1d1d', glass: '#4a6b7c', labelWidth: 16, roofCap: false });
+addBuilding({ campusId: 'benxi_high', name: '校史馆', sub: '七十载 · 1953—', x: 246, z: -164, w: 19, d: 13, floors: 1, rot: -0.52, wall: '#f1e6d2', roof: '#7f1d1d', glass: '#4a6b7c', labelWidth: 16, roofCap: false });
 makeGate(CAMPUSES[0], '辽宁省首批重点高中 · 1953 年建校');
 
 // —— 本溪市实验中学（初中；平山区师范街3号）——
@@ -659,7 +691,7 @@ function frame() {
       else if (!collides(player.x, nz)) player.z = nz;
     }
     const bob = moving ? Math.sin(elapsed * (keys.has('ShiftLeft') ? 12 : 8.5)) * 0.035 : 0;
-    camera.position.set(player.x, EYE + bob, player.z);
+    camera.position.set(player.x, terrainY(player.x, player.z) + EYE + bob, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else {
     camera.position.copy(debugCam.pos); camera.lookAt(debugCam.look); moving = false;

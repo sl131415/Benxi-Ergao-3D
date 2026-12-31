@@ -60,3 +60,18 @@ body.ps-touch .ps-btn { font-size: 11px; padding: 7px 10px; }
   .ps-region-badge { top: 54px; font-size: 10px; }
   .ps-title { max-width: 62vw; }
 }
+
+/* v1.0.0 手机横屏：标题/Toast 与右上小地图、传送按钮错层，不盖底部摇杆/提示 */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.ps-touch .ps-title { top: 6px; left: 8px; max-width: 40vw; padding: 6px 9px; }
+  body.ps-touch .ps-title h1 { font-size: 13px; }
+  body.ps-touch .ps-title p { display: none; }
+  body.ps-touch .ps-toast { top: 6px; left: 55%; max-width: 34vw; padding: 6px 10px; font-size: 11px; white-space: normal; text-align: center; }
+  body.ps-touch .ps-minimap-wrap { top: 56px; right: 8px; width: 104px; }
+  body.ps-touch .ps-minimap-wrap canvas { width: 92px; height: 92px; }
+  #global-teleport-btn { top: 8px !important; right: 118px !important; bottom: auto !important; padding: 6px 9px; font-size: 11px; }
+  body.ps-touch .ps-bottom { bottom: 6px; }
+  body.ps-touch .ps-prompt { bottom: 44px; font-size: 11px; padding: 6px 12px; }
+  body.ps-touch .ps-stick { width: 104px; height: 104px; left: 10px; bottom: 10px; }
+  body.ps-touch .ps-ride { top: 8px; right: 8px; }
+}

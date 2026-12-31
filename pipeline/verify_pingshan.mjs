@@ -36,7 +36,7 @@ try {
   const info = await page.evaluate(() => ({ region: window.__PINGSHAN_DEBUG__.region, schools: window.__PINGSHAN_DEBUG__.schools.map((s) => s.name), buildingCount: window.__PINGSHAN_DEBUG__.buildingCount, portals: window.__PINGSHAN_DEBUG__.portals, stats: window.__PINGSHAN_DEBUG__.getStats(), player: window.__PINGSHAN_DEBUG__.getPlayer() }));
   check('点击入口 → 进入平山区三校片区（独立页面）', info.region === 'pingshan' && page.url().includes('pingshan.html') && info.schools.length === 3, `${info.region} ${page.url().split('/').slice(-2).join('/')}`);
   check('三校齐全：本溪市高级中学 / 本溪市实验中学 / 本溪市展望学校', /本溪市高级中学/.test(info.schools.join()) && /本溪市实验中学/.test(info.schools.join()) && /展望学校/.test(info.schools.join()), info.schools.join(' / '));
-  check('三校建模完成（≥14 栋：教学楼/实验楼/体育馆/心新书院/校史馆/艺术楼…）', info.buildingCount >= 14, `buildings=${info.buildingCount} colliders=${info.stats.colliders} trees=${info.stats.trees} tracks=${info.stats.tracks}`);
+  check('三校建模完成（≥13 栋：心新书院已修正为主楼内报告厅）', info.buildingCount >= 13, `buildings=${info.buildingCount} colliders=${info.stats.colliders} trees=${info.stats.trees} tracks=${info.stats.tracks}`);
   check('平山页面 PointLight ≤ 8（复用池）', info.stats.lightPool && info.stats.lightPool.physical <= 8, JSON.stringify(info.stats.lightPool));
   const spawnHub = info.player;
   check('从明山校车抵达默认落在三校枢纽（校车站）', Math.hypot(spawnHub.x - info.portals.pingshan.x, spawnHub.z - info.portals.pingshan.z) < 12, JSON.stringify(spawnHub));
