@@ -42,7 +42,7 @@ function createLoadingOverlay() {
   div.id = 'loading-overlay';
   div.innerHTML = `
     <div class="spinner"></div>
-    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v0.17.0…</div>
+    <div style="font-size:16px;font-weight:800;">正在加载本溪二高 · 太子城开放世界 v1.0.0-rc1…</div>
     <div style="font-size:12px;color:#94a3b8;" id="load-status">加载 6km 本溪地图、真实 GPS 图钉与轻原神渲染管线</div>
   `;
   document.getElementById('app')!.appendChild(div);
@@ -79,7 +79,7 @@ async function boot() {
       fetch(asset('static-data/sat_dayu_meta.json')).catch(() => null),
       fetch(asset('static-data/sat_riverside_meta.json')).catch(() => null),
     ]);
-    if (!parcelRes.ok) throw new Error('未能加载 v0.17.0 校区蓝图数据');
+    if (!parcelRes.ok) throw new Error('未能加载 v1.0.0-rc1 校区蓝图数据');
     const parcel = (await parcelRes.json()) as ParcelData;
     // 可选数据源全部容错解析：公开克隆没有卫星底图/回忆/宏观数据，任何 404/HTML 都静默回退
     const safeJson = async (r: Response | null): Promise<any> => {
@@ -541,7 +541,7 @@ async function boot() {
       postFx.render();
     };
 
-    // v0.17.0 收口1：Progressive Reveal —— 首帧只画操场/近景校舍，重资产分组先隐藏，首屏 ready 后每帧揭示1组
+    // v1.0.0-rc1 收口1：Progressive Reveal —— 首帧只画操场/近景校舍，重资产分组先隐藏，首屏 ready 后每帧揭示1组
     const deferredGroups: THREE.Object3D[] = [];
     ['underground_b1_b2', 'pubg_full_walkable_complex', 'dayu_district', 'dayu_road', 'taizicheng_riverside_v1', 'overture_benxi_buildings', 'regional_sat_basemaps', 'genshin_cloud_sea'].forEach((nm) => { const o = scene.getObjectByName(nm); if (o) { o.visible = false; deferredGroups.push(o); } });
     mark('preprune');
@@ -860,6 +860,14 @@ async function boot() {
       combatSetRage: (v: number) => combat?.setRage(v),
       combatTeleportNear: (id: string, side = 1.9) => combat?.teleportNear(id, side) ?? false,
       combatReset: () => combat?.fighters.resetAll(),
+      combatCloseCam: (angle = .85, dist = 3.4, height = 1.45, lookY = 1.12) => {
+        const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); const rx = -fz, rz = fx;
+        const cp = new THREE.Vector3(player.position.x - fx * Math.cos(angle) * dist + rx * Math.sin(angle) * dist, player.position.y + height, player.position.z - fz * Math.cos(angle) * dist + rz * Math.sin(angle) * dist);
+        const lp = new THREE.Vector3(player.position.x + fx * .65, player.position.y + lookY, player.position.z + fz * .65);
+        debugCamOverride = { pos: cp, look: lp }; player.avatar.visible = true; camera.position.copy(cp); camera.lookAt(lp); postFx.render(); return true;
+      },
+      combatLineup: () => { combat?.lineup(); return combat?.debugState() ?? null; },
+      combatVisible: (v: boolean) => { combat?.setVisible(v); },
       setLocalView,
       setPreset,
       setCineCamera,

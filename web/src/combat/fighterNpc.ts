@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { localToWorld, type CampusFrame } from '../types';
 import { toonMat } from '../render/toonMaterials';
+import { buildAnimeCharacter, type AnimeCharRig } from '../player/animeCharacter';
 
 export type FighterKind = 'spirit' | 'sanda' | 'coach' | 'master';
 export type FighterState = 'idle' | 'alert' | 'windup' | 'strike' | 'stun' | 'down';
-export interface Fighter { id: FighterKind; name: string; kind: FighterKind; mesh: THREE.Mesh; x: number; z: number; y: number; homeX: number; homeZ: number; facing: number; hp: number; maxHp: number; state: FighterState; timer: number; cooldown: number; stars: number; block: boolean; hits: number; label: HTMLDivElement; }
+export interface Fighter { id: FighterKind; name: string; kind: FighterKind; mesh: THREE.Object3D; rig: AnimeCharRig; x: number; z: number; y: number; homeX: number; homeZ: number; facing: number; hp: number; maxHp: number; state: FighterState; timer: number; cooldown: number; stars: number; block: boolean; hits: number; label: HTMLDivElement; }
 
 /** 4 类零血腥动漫切磋 NPC：5 态 AI（待机挑衅→警戒逼近→0.35s 红光蓄力→出招→硬直/冒星倒地 5s 复位） */
 export class FighterNpc {
@@ -20,10 +21,15 @@ export class FighterNpc {
     ];
     defs.forEach((d) => {
       const p = localToWorld(d.u, d.v, frame); const y = Math.max(.2, getHeight(p.x, p.z));
-      const mat = toonMat(d.color); const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(.36 * d.scale, .88 * d.scale, 5, 8), mat);
-      mesh.position.set(p.x, y + 1.05 * d.scale, p.z); mesh.castShadow = false; mesh.name = `fighter_${d.id}`; scene.add(mesh);
+      // v1.0.0-rc1：彻底删除 CapsuleGeometry 药丸——复用 buildAnimeCharacter 真多关节人形（头/脸/发/躯干/双臂大小臂/双腿大小腿/鞋）
+      const look = d.id === 'spirit' ? { hairColor: '#facc15', jacketColor: '#18181b', shirtColor: '#fb923c', pantsColor: '#111827', accentColor: '#f97316', eyeColor: '#f97316' } : d.id === 'sanda' ? { hairColor: '#0f172a', jacketColor: '#2563eb', shirtColor: '#f8fafc', pantsColor: '#e2e8f0', accentColor: '#ef4444', eyeColor: '#1d4ed8' } : d.id === 'coach' ? { hairColor: '#111827', jacketColor: '#dc2626', shirtColor: '#fee2e2', pantsColor: '#1f2937', accentColor: '#fbbf24', eyeColor: '#b91c1c' } : { hairColor: '#e5e7eb', jacketColor: '#d1fae5', shirtColor: '#f8fafc', pantsColor: '#475569', accentColor: '#99f6e4', eyeColor: '#0f766e', isFemaleHair: true, hairStyle: 'ponytail' as const };
+      const rig = buildAnimeCharacter({ ...look, hasBag: false, outline: true, scale: d.scale, uniformStyle: null }); const mesh = rig.root;
+      mesh.position.set(p.x, y, p.z); mesh.name = `fighter_${d.id}`; scene.add(mesh);
+      if (d.id === 'sanda') { for (const arm of [rig.forearmL, rig.forearmR]) { const glove = new THREE.Mesh(new THREE.SphereGeometry(.095, 8, 6), toonMat('#ef4444')); glove.position.y = -.28; arm.add(glove); } }
+      if (d.id === 'coach') { for (const arm of [rig.forearmL, rig.forearmR]) { const guard = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, .2, 8), toonMat('#1f2937')); guard.position.y = -.18; arm.add(guard); } }
+      if (d.id === 'master') { const beard = new THREE.Mesh(new THREE.ConeGeometry(.105, .3, 8), toonMat('#f1f5f9')); beard.position.set(0, -.28, .1); beard.rotation.x = Math.PI; rig.headGroup.add(beard); }
       const label = document.createElement('div'); label.className = 'cb-fighter-tag'; this.overlay.appendChild(label);
-      this.fighters.push({ id: d.id, name: d.name, kind: d.id, mesh, x: p.x, z: p.z, y, homeX: p.x, homeZ: p.z, facing: 0, hp: d.hp, maxHp: d.hp, state: 'idle', timer: 0, cooldown: 1 + Math.random() * 2, stars: 0, block: d.id === 'coach', hits: 0, label });
+      this.fighters.push({ id: d.id, name: d.name, kind: d.id, mesh, rig, x: p.x, z: p.z, y, homeX: p.x, homeZ: p.z, facing: 0, hp: d.hp, maxHp: d.hp, state: 'idle', timer: 0, cooldown: 1 + Math.random() * 2, stars: 0, block: d.id === 'coach', hits: 0, label });
     });
   }
   public resetAll(): void { this.fighters.forEach((f) => { f.hp = f.maxHp; f.state = 'idle'; f.stars = 0; f.timer = 0; f.x = f.homeX; f.z = f.homeZ; }); }
@@ -42,10 +48,10 @@ export class FighterNpc {
       const dx = player.x - f.x, dz = player.z - f.z, dist = Math.hypot(dx, dz);
       if (f.state === 'down') { f.timer += dt; f.mesh.rotation.z += dt * 2.2; f.mesh.position.y = f.y + .45; if (f.timer >= 5) { f.hp = f.maxHp; f.state = 'idle'; f.timer = 0; f.stars = 0; f.x = f.homeX; f.z = f.homeZ; f.mesh.position.set(f.x, f.y + .9, f.z); f.mesh.rotation.set(0, 0, 0); } }
       else if (f.state === 'stun') { f.timer -= dt; f.stars = Math.max(f.stars, f.timer > 0 ? f.timer : 0); f.mesh.rotation.y += dt * 7; if (f.timer <= 0) { f.state = 'idle'; f.timer = 0; f.stars = 0; } }
-      else if (f.state === 'windup') { f.timer -= dt; const m = f.mesh.material as THREE.MeshStandardMaterial; m.emissive.set('#ef4444'); m.emissiveIntensity = 1.2 + Math.sin(performance.now() * .03) * .4; if (f.timer <= 0) { f.state = 'strike'; f.timer = .22; this.onStrike(f); } }
-      else if (f.state === 'strike') { f.timer -= dt; if (f.timer <= 0) { f.state = 'idle'; f.cooldown = f.kind === 'spirit' ? 1.2 : f.kind === 'master' ? .8 : 1.6; (f.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0; } }
+      else if (f.state === 'windup') { f.timer -= dt; if (f.timer <= 0) { f.state = 'strike'; f.timer = .22; this.onStrike(f); } }
+      else if (f.state === 'strike') { f.timer -= dt; if (f.timer <= 0) { f.state = 'idle'; f.cooldown = f.kind === 'spirit' ? 1.2 : f.kind === 'master' ? .8 : 1.6; } }
       else {
-        (f.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0; f.cooldown -= dt;
+        f.cooldown -= dt;
         if (dist < 14) { f.state = 'alert'; f.facing = Math.atan2(dx, dz); f.mesh.rotation.y = f.facing; } else { f.state = 'idle'; if (Math.random() < dt * .25) this.onTalk(); }
         const range = f.kind === 'master' ? 9.2 : 1.55;
         if (f.state === 'alert') { if (dist > range && dist < 14) { const sp = f.kind === 'master' ? 1.5 : f.kind === 'coach' ? 2.0 : 2.3; const nx = f.x + dx / dist * sp * dt, nz = f.z + dz / dist * sp * dt; f.x = nx; f.z = nz; f.mesh.position.x = nx; f.mesh.position.z = nz; } if (dist <= range && f.cooldown <= 0) { f.state = 'windup'; f.timer = .35; } }
