@@ -211,7 +211,7 @@ async function boot() {
     const qUrl = new URLSearchParams(location.search).get('quality');
     let quality: QualityTier = qUrl === 'low' || qUrl === 'med' || qUrl === 'high' ? qUrl : ((localStorage.getItem('benxi3d.quality') as QualityTier) || 'med');
     if (quality !== 'low' && quality !== 'med' && quality !== 'high') quality = 'med';
-    const grassInst = grass as unknown as THREE.InstancedMesh; const grassMax = grassInst.count || 2600;
+    const grassInst = (grass as unknown as { mesh: THREE.InstancedMesh }).mesh; const grassMax = grassInst.count || 2600;
     const applyQuality = (q: QualityTier) => {
       quality = q; try { localStorage.setItem('benxi3d.quality', q); } catch { /* private mode */ }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'low' ? 1 : q === 'med' ? 1.5 : 2));
@@ -361,7 +361,7 @@ async function boot() {
       const bar = document.createElement('div'); bar.id = 'quality-switch'; bar.style.cssText = 'display:flex;align-items:center;gap:4px;margin:6px 0 2px;font-size:11px;color:#cbd5e1';
       bar.innerHTML = '<span>画质</span>' + ([['low', '极速'], ['med', '均衡'], ['high', '轻原神']] as const).map(([v, l]) => `<button data-quality="${v}" style="border:1px solid rgba(148,163,184,.45);border-radius:7px;padding:3px 7px;cursor:pointer;font-size:11px">${l}</button>`).join('');
       bar.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.addEventListener('click', () => applyQuality(b.dataset.quality as QualityTier)));
-      const panel = document.getElementById('hud-top-right'); (panel || document.body).appendChild(bar); applyQuality(quality);
+      const panel = document.getElementById('hud-top-right'); (panel || document.body).appendChild(bar); applyQuality(quality); window.setTimeout(() => applyQuality(quality), 0);
     }
     mark('hud');
     injectTeleportStyles();
