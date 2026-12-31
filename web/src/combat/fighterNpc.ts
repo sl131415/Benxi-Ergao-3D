@@ -5,7 +5,7 @@ import { buildAnimeCharacter, type AnimeCharRig } from '../player/animeCharacter
 
 export type FighterKind = 'spirit' | 'sanda' | 'coach' | 'master';
 export type FighterState = 'idle' | 'alert' | 'windup' | 'strike' | 'stun' | 'down';
-export interface Fighter { id: FighterKind; name: string; kind: FighterKind; mesh: THREE.Object3D; rig: AnimeCharRig; x: number; z: number; y: number; homeX: number; homeZ: number; facing: number; hp: number; maxHp: number; state: FighterState; timer: number; cooldown: number; stars: number; block: boolean; hits: number; label: HTMLDivElement; }
+export interface Fighter { id: FighterKind; name: string; kind: FighterKind; mesh: THREE.Object3D; rig: AnimeCharRig; x: number; z: number; y: number; homeX: number; homeZ: number; facing: number; hp: number; maxHp: number; state: FighterState; timer: number; cooldown: number; stars: number; block: boolean; hits: number; provoked: boolean; label: HTMLDivElement; }
 
 /** 4 类零血腥动漫切磋 NPC：5 态 AI（待机挑衅→警戒逼近→0.35s 红光蓄力→出招→硬直/冒星倒地 5s 复位） */
 export class FighterNpc {
@@ -29,14 +29,14 @@ export class FighterNpc {
       if (d.id === 'coach') { for (const arm of [rig.forearmL, rig.forearmR]) { const guard = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, .2, 8), toonMat('#1f2937')); guard.position.y = -.18; arm.add(guard); } }
       if (d.id === 'master') { const beard = new THREE.Mesh(new THREE.ConeGeometry(.105, .3, 8), toonMat('#f1f5f9')); beard.position.set(0, -.28, .1); beard.rotation.x = Math.PI; rig.headGroup.add(beard); }
       const label = document.createElement('div'); label.className = 'cb-fighter-tag'; this.overlay.appendChild(label);
-      this.fighters.push({ id: d.id, name: d.name, kind: d.id, mesh, rig, x: p.x, z: p.z, y, homeX: p.x, homeZ: p.z, facing: 0, hp: d.hp, maxHp: d.hp, state: 'idle', timer: 0, cooldown: 1 + Math.random() * 2, stars: 0, block: d.id === 'coach', hits: 0, label });
+      this.fighters.push({ id: d.id, name: d.name, kind: d.id, mesh, rig, x: p.x, z: p.z, y, homeX: p.x, homeZ: p.z, facing: 0, hp: d.hp, maxHp: d.hp, state: 'idle', timer: 0, cooldown: 1 + Math.random() * 2, stars: 0, block: d.id === 'coach', hits: 0, provoked: false, label });
     });
   }
-  public resetAll(): void { this.fighters.forEach((f) => { f.hp = f.maxHp; f.state = 'idle'; f.stars = 0; f.timer = 0; f.x = f.homeX; f.z = f.homeZ; }); }
+  public resetAll(): void { this.fighters.forEach((f) => { f.hp = f.maxHp; f.state = 'idle'; f.stars = 0; f.timer = 0; f.x = f.homeX; f.z = f.homeZ; f.provoked = false; f.mesh.position.set(f.x, f.y, f.z); }); }
   public setVisible(v: boolean): void { this.overlay.style.display = v ? '' : 'none'; }
   public hit(f: Fighter, dmg: number, knock: number, stun: number, dirX: number, dirZ: number, breakBlock = false, isBlocked?: (x: number, z: number) => boolean): void {
     if (f.state === 'down' && f.timer > 3.4) { /* still can juggle? no */ }
-    f.hp = Math.max(0, f.hp - (f.block && !breakBlock ? dmg * .3 : dmg)); f.hits++;
+    f.provoked = true; f.hp = Math.max(0, f.hp - (f.block && !breakBlock ? dmg * .3 : dmg)); f.hits++;
     if (f.kind === 'master' && !breakBlock && Math.random() < .32) { f.state = 'idle'; f.timer = .12; return; }
     f.stars = Math.max(f.stars, stun); f.timer = Math.max(f.timer, 0); if (f.hp <= 0 || breakBlock || stun > .6) { f.state = f.hp <= 0 ? 'down' : 'stun'; if (f.state === 'stun') f.timer = Math.max(f.timer, stun); }
     const len = Math.hypot(dirX, dirZ) || 1; const nx = f.x + dirX / len * knock, nz = f.z + dirZ / len * knock;
@@ -46,13 +46,13 @@ export class FighterNpc {
   public update(dt: number, player: THREE.Vector3, camera: THREE.PerspectiveCamera): void {
     for (const f of this.fighters) {
       const dx = player.x - f.x, dz = player.z - f.z, dist = Math.hypot(dx, dz);
-      if (f.state === 'down') { f.timer += dt; f.mesh.rotation.z += dt * 2.2; f.mesh.position.y = f.y + .45; if (f.timer >= 5) { f.hp = f.maxHp; f.state = 'idle'; f.timer = 0; f.stars = 0; f.x = f.homeX; f.z = f.homeZ; f.mesh.position.set(f.x, f.y + .9, f.z); f.mesh.rotation.set(0, 0, 0); } }
+      if (f.state === 'down') { f.timer += dt; f.mesh.rotation.z += dt * 2.2; f.mesh.position.y = f.y + .45; if (f.timer >= 5) { f.hp = f.maxHp; f.state = 'idle'; f.timer = 0; f.stars = 0; f.x = f.homeX; f.z = f.homeZ; f.provoked = false; f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.set(0, 0, 0); } }
       else if (f.state === 'stun') { f.timer -= dt; f.stars = Math.max(f.stars, f.timer > 0 ? f.timer : 0); f.mesh.rotation.y += dt * 7; if (f.timer <= 0) { f.state = 'idle'; f.timer = 0; f.stars = 0; } }
       else if (f.state === 'windup') { f.timer -= dt; if (f.timer <= 0) { f.state = 'strike'; f.timer = .22; this.onStrike(f); } }
       else if (f.state === 'strike') { f.timer -= dt; if (f.timer <= 0) { f.state = 'idle'; f.cooldown = f.kind === 'spirit' ? 1.2 : f.kind === 'master' ? .8 : 1.6; } }
       else {
         f.cooldown -= dt;
-        if (dist < 14) { f.state = 'alert'; f.facing = Math.atan2(dx, dz); f.mesh.rotation.y = f.facing; } else { f.state = 'idle'; if (Math.random() < dt * .25) this.onTalk(); }
+        if (f.provoked && dist < 14) { f.state = 'alert'; f.facing = Math.atan2(dx, dz); f.mesh.rotation.y = f.facing; } else { f.state = 'idle'; if (Math.random() < dt * .25) this.onTalk(); }
         const range = f.kind === 'master' ? 9.2 : 1.55;
         if (f.state === 'alert') { if (dist > range && dist < 14) { const sp = f.kind === 'master' ? 1.5 : f.kind === 'coach' ? 2.0 : 2.3; const nx = f.x + dx / dist * sp * dt, nz = f.z + dz / dist * sp * dt; f.x = nx; f.z = nz; f.mesh.position.x = nx; f.mesh.position.z = nz; } if (dist <= range && f.cooldown <= 0) { f.state = 'windup'; f.timer = .35; } }
       }
